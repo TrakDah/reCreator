@@ -88,13 +88,21 @@ export class AudioEngine {
     if(on)this.begin();else this.onstate();
   }
   prepareSequence(){
+    this.pickSequence();
+    // One list in time order; what sets up a sound goes ahead of the notes.
+    const s=this.sequence;
+    this.items=s.controls?.length
+      ?[...s.controls,...s.notes].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):s.notes;
+  }
+  pickSequence(){
     const valid=this.loop&&Number.isFinite(this.cycleStart)&&this.cycleEnd>this.cycleStart;
     if(valid){
       const start=this.cycleStart,end=this.cycleEnd;
       // Clip held notes at both locators, including notes that began before LEFT.
       const notes=this.timeline.notes.filter(n=>n.tick<end&&n.tick+n.length>start)
         .map(n=>({...n,tick:Math.max(start,n.tick),length:Math.min(end,n.tick+n.length)-Math.max(start,n.tick)}));
-      this.sequence={notes,start,end};
+      const controls=(this.timeline.controls||[]).filter(c=>c.tick>=start&&c.tick<end);
+      this.sequence={notes,controls,start,end};
       if(this.position<start||this.position>=end)this.position=start;
     }else{
       this.sequence=this.timeline;
@@ -118,13 +126,32 @@ export class AudioEngine {
     this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
     this.baseTime=this.now()+.04-this.position*this.secondsPerTick;
-    this.next=this.sequence.notes.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.sequence.notes.length;
+    this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
+    this.chase();
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
       this.voice(note,this.now()+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
     this.schedule();this.ticker.start(()=>this.schedule(),25);
     if(this.sink)this.keepAwake();this.onstate();
+  }
+  // Starting in the middle of a song: every volume, pan, bend and program is first
+  // set to what it would have been, had the song played up to here.
+  chase(){
+    if(!this.sink?.control)return;
+    const state=new Map();
+    for(const c of this.timeline.controls||[]){
+      const key=[c.port,c.channel,c.type,c.type==='control'||c.type==='keypressure'?c.data1:''].join('/');
+      if(c.tick<this.position)state.set(key,c);
+      else if(!state.has(key)){
+        // Set further on, but not yet. Only what has a resting value is put back.
+        const rest=c.type==='bend'?{data1:0,data2:64}:c.type==='pressure'?{data1:0}
+          :c.type==='control'&&(c.data1===1||c.data1===64)?{data2:0}:null;
+        if(rest)state.set(key,{...c,...rest});
+      }
+    }
+    const at=this.now()+.02;
+    for(const c of state.values())this.sink.control(c,at*1000);
   }
   getPosition(){
     if(!this.playing)return this.position;
@@ -153,14 +180,15 @@ export class AudioEngine {
     }
     let guard=0;
     while(guard++<4096){
-      if(this.next>=sequence.notes.length){
+      if(this.next>=this.items.length){
         const nextCycleTime=this.baseTime+(from+(this.cycleIndex+1)*span)*this.secondsPerTick;
-        if(this.loop&&nextCycleTime<limit){this.cycleIndex++;this.next=0;if(!sequence.notes.length)break;}
+        if(this.loop&&nextCycleTime<limit){this.cycleIndex++;this.next=0;if(!this.items.length)break;}
         else break;
       }
-      const note=sequence.notes[this.next];if(!note)break;
+      const note=this.items[this.next];if(!note)break;
       const at=this.baseTime+(note.tick+this.cycleIndex*span)*this.secondsPerTick;
       if(at>=limit)break;
+      if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);this.next++;continue;}
       if(at+note.length*this.secondsPerTick>now){const late=Math.max(0,now-at);this.voice(note,Math.max(at,now),Math.max(.001,note.length*this.secondsPerTick-late));}
       this.next++;
     }

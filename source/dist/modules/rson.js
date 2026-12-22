@@ -1,4 +1,4 @@
-import {PPQ,CHAINS,INSTRUMENTS} from './model.js';
+import {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
 const fail=()=>{throw Error('Invalid RSON project.');};
@@ -29,6 +29,12 @@ function validate(project){
     if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,0)||!integer(n.length,1)||
        !Number.isSafeInteger(n.tick+n.length)||!integer(n.pitch,0,127)||!integer(n.velocity,1,127))fail();
     eventIds.add(n.id);
+   }
+   if(t.controls!==undefined&&!Array.isArray(t.controls))fail();
+   for(const c of t.controls||[]){
+    if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!Object.hasOwn(CONTROL_TYPES,c.type)||
+       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15)))fail();
+    eventIds.add(c.id);
    }
   }
  }

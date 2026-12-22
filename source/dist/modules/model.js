@@ -64,7 +64,7 @@ let counter = 1000;
 export const uid = (prefix = 'id') => `${prefix}-${++counter}`;
 // Imported project IDs must not collide with the next newly created note/entry.
 export function reserveSongIds(song) {
-  const ids=[...song.arrangement.map(e=>e.id),...song.patterns.flatMap(p=>p.tracks.flatMap(t=>t.events.map(n=>n.id)))];
+  const ids=[...song.arrangement.map(e=>e.id),...song.patterns.flatMap(p=>p.tracks.flatMap(t=>[...t.events,...(t.controls||[])].map(n=>n.id)))];
   for(const id of ids){const suffix=/-(\d+)$/.exec(id);if(suffix){const n=Number(suffix[1]);if(Number.isSafeInteger(n))counter=Math.max(counter,n);}}
 }
 export const clone = value => structuredClone(value);
@@ -262,7 +262,7 @@ export function studioRows(song) {
   const seen = new Map();
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
-      if (!track.events.length && !track.ghostOf) continue;
+      if (!trackHasEvents(track) && !track.ghostOf) continue;
       const port = track.port || 'A', channel = track.channel;
       const key = channelKey(port, channel);
       if (!seen.has(key)) seen.set(key, {port, channel, key, tracks: 0, notes: 0});
@@ -313,7 +313,7 @@ export function portsInUse(song) {
   const used = new Set();
   for (const pattern of song.patterns)
     for (const track of pattern.tracks)
-      if (track.events.length || track.ghostOf) used.add(track.port || 'A');
+      if (trackHasEvents(track) || track.ghostOf) used.add(track.port || 'A');
   return PORTS.map(port => ({port, used: used.has(port),
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
@@ -532,7 +532,7 @@ export function ensurePattern(song, number) {
 export function ghostCandidates(song, track) {
   const rows = [];
   for (const pattern of song.patterns) {
-    const usable = pattern.tracks.filter(t => t.events.length && !t.ghostOf && t !== track);
+    const usable = pattern.tracks.filter(t => trackHasEvents(t) && !t.ghostOf && t !== track);
     if (usable.length) rows.push({pattern, tracks: usable});
   }
   return rows;
@@ -588,6 +588,7 @@ export function materialiseGhost(song, pattern, trackId) {
   // own parameters. Playback applies them just as it did for the ghost, so
   // nothing is written into the notes and the copy sounds the same.
   track.events = source.events.map(event => ({...event, id: uid('note')}));
+  track.controls = controlsOf(song, track).map(event => ({...event, id: uid('event')}));
   // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
   track.quantize = trackQuantize(source);
@@ -597,6 +598,34 @@ export function materialiseGhost(song, pattern, trackId) {
   return track;
 }
 
+// Everything in a track that is not a note: controllers, pitch bend, program
+// changes and pressure. They sit beside the notes, so nothing that works on
+// notes has to step around them. An event names its own channel only when it
+// differs from the track's, as in a Notator track set to "original".
+//   {id, tick, type, data1, data2, channel?}
+export const CONTROL_TYPES = {
+  control: {label: 'CONTROL', status: 0xb0, bytes: 2},
+  bend: {label: 'PITCHWH', status: 0xe0, bytes: 2},
+  program: {label: 'PROGRAM', status: 0xc0, bytes: 1},
+  pressure: {label: 'C-PRESS', status: 0xd0, bytes: 1},
+  keypressure: {label: 'P-PRESS', status: 0xa0, bytes: 2},
+};
+export const CONTROLLER_NAMES = {0: 'Bank', 1: 'Modulation', 2: 'Breath', 4: 'Foot pedal', 5: 'Portamento time',
+  6: 'Data entry', 7: 'Volume', 8: 'Balance', 10: 'Pan', 11: 'Expression', 64: 'Sustain', 65: 'Portamento',
+  66: 'Sostenuto', 67: 'Soft pedal', 71: 'Resonance', 74: 'Cutoff', 91: 'Reverb', 93: 'Chorus'};
+export function controlName(event) {
+  if (event.type === 'control') return CONTROLLER_NAMES[event.data1] || `Controller ${event.data1}`;
+  if (event.type === 'bend') return event.data2 === 64 && !event.data1 ? 'Pitch bend, centre' : 'Pitch bend';
+  return {program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure'}[event.type];
+}
+export const controlBytes = event => {
+  const type = CONTROL_TYPES[event.type];
+  return [type.status | event.channel, event.data1, ...(type.bytes === 2 ? [event.data2] : [])];
+};
+export function controlsOf(song, track) {
+  return (ghostSource(song, track) || track).controls || [];
+}
+export const trackHasEvents = track => Boolean(track && (track.events.length || track.controls?.length));
 export function eventsOf(song, track) {
   const source = ghostSource(song, track);
   return source ? source.events : track.events;
@@ -608,7 +637,7 @@ export function canGhost(song, track, patternId, trackId) {
   return !(source === track);
 }
 export function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}) {
-  const notes=[];
+  const notes=[],controls=[];
   const pattern=patternOf(song,patternId);
   const rows=scope==='pattern'&&pattern
     ?[{id:'audition',chain:null,patternId:pattern.id,start:0,muted}]
@@ -627,6 +656,13 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
       const events=resolvedEvents(song,tr),period=trackLoopTicks(song,tr),delay=trackDelay(tr);
       const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
+      for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
+        if(period&&event.tick>=period)continue;
+        const tick=entry.start+repeat*period+event.tick+delay;
+        if(tick<start||tick<entry.start+Math.min(0,delay)||tick>=until)continue;
+        controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
+          trackId:tr.id,trackName:tr.name,port:tr.port||'A',channel:event.channel??tr.channel});
+      }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
         if(period&&event.tick>=period)continue;
         const tick=entry.start+repeat*period+event.tick+delay;
@@ -643,10 +679,11 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
     }
   }
   notes.sort((a,b)=>a.tick-b.tick||a.trackId-b.trackId||a.pitch-b.pitch);
+  controls.sort((a,b)=>a.tick-b.tick||a.trackId-b.trackId);
   const last=notes.reduce((most,n)=>Math.max(most,n.tick+n.length),0);
   // Pattern 00 ends the song. Without one the transport runs on until STOP.
   const marker=scope==='pattern'?Infinity:stop;
-  return {notes,end:Math.max(end,last),start,stop:Number.isFinite(marker)?marker:null};
+  return {notes,controls,end:Math.max(end,last),start,stop:Number.isFinite(marker)?marker:null};
 }
 
 // Import adapters translate a file into this model. Playback and editing never
@@ -710,7 +747,7 @@ export function clearTrack(song, pattern, id) {
   // Every parameter goes back to its default. A leftover HIDE or zone would keep
   // whatever is written here next from being heard.
   Object.assign(track, {name:'', instrument:'piano', channel:0, port:'A', transpose:0, velocityOffset:0,
-    compress:1, quantize:1, groove:null, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[]});
+    compress:1, quantize:1, groove:null, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[], controls:[]});
   delete track.ghostOf;
   for (const entry of song.arrangement)
     if (entry.patternId === pattern.id) entry.muted = entry.muted.filter(x => x !== id);
@@ -718,7 +755,7 @@ export function clearTrack(song, pattern, id) {
 }
 export function initTrack(pattern, id) {
   const track = trackOf(pattern, id);
-  if (!track || track.name || track.events.length) return track;
+  if (!track || track.name || trackHasEvents(track)) return track;
   track.name = `Track ${String(id).padStart(2, '0')}`;
   return track;
 }
@@ -734,7 +771,9 @@ export function swapTracks(song, pattern, a, b) {
       if (t.ghostOf.trackId === a) t.ghostOf.trackId = b;
       else if (t.ghostOf.trackId === b) t.ghostOf.trackId = a;
     }
-  for (const key of ['name','instrument','channel','transpose','velocityOffset','loop','events','ghostOf']) {
+  // Everything but the slot number moves, the port and QUANTIZE included.
+  for (const key of new Set([...Object.keys(first), ...Object.keys(second)])) {
+    if (key === 'id') continue;
     const held = first[key];
     if (second[key] === undefined) delete first[key]; else first[key] = second[key];
     if (held === undefined) delete second[key]; else second[key] = held;

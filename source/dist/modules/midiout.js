@@ -1,3 +1,5 @@
+import {controlBytes} from './model.js';
+
 // Real MIDI output. The browser hands us a list of ports; the Microsoft GS
 // Wavetable Synth, a virtual cable and a hardware interface are all just
 // entries in it. Nothing here is specific to any one of them.
@@ -152,6 +154,15 @@ export class MidiOut {
       if (back.waiting.length > 500) back.waiting.shift();
     }
     device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
+  }
+
+  // A controller, bend, program change or pressure, a moment ahead of any note at
+  // the same place. A program needs longer, because the synth has to load it.
+  control(event, when) {
+    const device = this.deviceFor(event.port);
+    if (!device) return;
+    const lead = event.type === 'program' ? PROGRAM_LEAD : 1;
+    device.send(controlBytes(event), Math.max(performance.now(), when - lead));
   }
 
   allNotesOff() {

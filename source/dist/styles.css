@@ -413,3 +413,6 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .son-fold{display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px}
 .son-fold input{height:auto}
 .port-flow{display:block}
+.control-row td{color:#6b4a12}
+.event-list tbody tr.control-row.selected td{color:var(--white)}
+.event-blip{position:absolute;top:25%;width:4px;height:50%;background:#b48736}

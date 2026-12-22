@@ -1,4 +1,4 @@
-import {PPQ,compile,channelProgram,sendsProgram,DRUM_CHANNEL} from './model.js';
+import {PPQ,compile,controlBytes,channelProgram,sendsProgram,DRUM_CHANNEL} from './model.js';
 const text=new TextEncoder();
 const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
 function int(n,size){return Array.from({length:size},(_,i)=>(n>>>((size-i-1)*8))&255);}
@@ -24,6 +24,15 @@ export function exportMidi(song){
     const events=groups.get(key).events;
     events.push({tick:n.tick-shift,order:1,bytes:[0x90|n.channel,n.pitch,n.velocity]},
       {tick:n.tick+n.length-shift,order:0,bytes:[0x80|n.channel,n.pitch,0]});
+  }
+  // Controllers join the notes of their own track, or make one where there are none.
+  for(const c of built.controls){
+    let group=[...groups.entries()].find(([key,g])=>key.startsWith(`${c.trackId}/`)&&(g.port||'A')===c.port&&g.channel===c.channel)?.[1];
+    if(!group){
+      group={name:c.trackName||'Controllers',channel:c.channel,port:c.port,events:[]};
+      groups.set(`${c.trackId}/controls/${c.port}/${c.channel}`,group);
+    }
+    group.events.push({tick:c.tick-shift,order:.5,bytes:controlBytes(c)});
   }
   const tracks=[conductor];
   const severalPorts=new Set([...groups.values()].map(g=>g.port||'A')).size>1;

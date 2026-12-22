@@ -5,6 +5,8 @@
 // Nothing here writes to a project; sonToSong builds a fresh one and inspectSon
 // says what was understood and what was not.
 
+import {controlName, trackHasEvents} from './model.js';
+
 const PPQ = 192;
 const ORIGIN = 7680;
 const POINTER_TABLE = 0x440;
@@ -41,10 +43,13 @@ const u16 = (d, o) => (d[o] << 8) | d[o + 1];
 const u32 = (d, o) => ((d[o] << 24) | (d[o + 1] << 16) | (d[o + 2] << 8) | d[o + 3]) >>> 0;
 const signed = (v) => (v < 128 ? v : v - 256);
 
+// The Atari's own characters below the space: names used its arrows.
+const ATARI_LOW = {1: '\u2191', 2: '\u2193', 3: '\u2192', 4: '\u2190', 8: '\u2713'};
 function label(bytes) {
   let out = '';
   for (const b of bytes) {
     if (b === 0) break;
+    if (b < 32) { out += ATARI_LOW[b] || ''; continue; }
     out += b < 128 ? String.fromCharCode(b) : CP437_HIGH[b - 128];
   }
   return out.trim();
@@ -298,7 +303,7 @@ function trackEvents(track, warn) {
       continue;
     }
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) {
-      if (warn) {
+      if (warn && !CONTROL_KINDS[kind]) {
         warn.add('caution', 'event types',
           'Event type 0x' + kind.toString(16) + ' is not understood and was left out of the MIDI. Nothing was guessed in its place.');
       }
@@ -639,6 +644,21 @@ function pairNotes(track, warn) {
   return notes;
 }
 
+const CONTROL_KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
+function readControls(track, channel) {
+  const controls = [];
+  track.records.forEach((record, index) => {
+    const type = CONTROL_KINDS[record.kind];
+    if (record.continuation || !type) return;
+    const event = {id: `son-${track.pointer}-c${index}`, tick: Math.max(0, record.tick), type,
+      data1: record.data1, data2: record.value & 127};
+    // A track set to "original" sends each event on the channel it was played on.
+    if (track.channel_override === null && record.original_channel !== channel) event.channel = record.original_channel;
+    controls.push(event);
+  });
+  return controls;
+}
+
 function channelOf(track) {
   if (track.channel_override !== null) return track.channel_override;
   const counts = new Map();
@@ -652,7 +672,7 @@ function channelOf(track) {
 function emptyTrack(id) {
   return {id, name: '', instrument: 'piano', channel: 0, port: 'A', transpose: 0,
     velocityOffset: 0, compress: 1, quantize: 1, groove: null, loop: 0,
-    delay: 0, lowest: null, highest: null, hidden: false, events: []};
+    delay: 0, lowest: null, highest: null, hidden: false, events: [], controls: []};
 }
 
 export function sonToSong(decoded, warn) {
@@ -684,8 +704,9 @@ export function sonToSong(decoded, warn) {
         track.velocityOffset = 0;
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
+        track.controls = readControls(from, track.channel);
       }
-      if (!track.events.length) track.name = '';
+      if (!trackHasEvents(track)) track.name = '';
       tracks.push(track);
     }
     song.patterns.push({id: `p${number}`, number,
@@ -761,27 +782,26 @@ export function applyPortPlan(song, plan) {
   if (song.studio) Object.assign(song.studio, moved);
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
+      // Events with a channel of their own follow that channel to its new number.
+      track.controls = (track.controls || []).flatMap(event => {
+        if (event.channel === undefined) return [event];
+        const own = plan.map.get(`${track.port}:${event.channel}`);
+        return own === undefined ? [] : [{...event, channel: own}];
+      });
       const to = plan.map.get(`${track.port}:${track.channel}`);
-      if (to === undefined) continue;
+      if (to === undefined) { track.controls = track.controls.filter(event => event.channel !== undefined); track.port = 'A'; continue; }
       track.channel = to;
       track.port = 'A';
     }
   return song;
 }
 
-// Tracks hold notes only so far, so what an import leaves behind is counted
-// and shown rather than dropped in silence.
-const CONTROLLERS = {1: 'modulation', 7: 'volume', 10: 'pan', 11: 'expression', 64: 'sustain'};
-function otherEvents(decoded) {
+// What came along besides the notes, counted by name for the import report.
+function countControls(song) {
   const counts = new Map();
-  for (const pattern of decoded.patterns) for (const track of pattern.tracks)
-    for (const record of track.records) {
-      if (record.continuation || record.kind === 0x80 || record.kind === 0x90) continue;
-      if (record.kind === 0x40 && (parseInt(record.raw.slice(10, 12), 16) & 15) === 0) continue;
-      const name = record.kind === 0xb0 ? CONTROLLERS[record.data1] || `controller ${record.data1}`
-        : record.kind === 0xa0 || record.kind === 0xd0 ? 'pressure'
-        : record.kind === 0xc0 ? 'program change'
-        : record.kind === 0xe0 ? 'pitch bend' : 'other';
+  for (const pattern of song.patterns) for (const track of pattern.tracks)
+    for (const event of track.controls) {
+      const name = controlName(event).toLowerCase().replace(/, centre$/, '');
       counts.set(name, (counts.get(name) || 0) + 1);
     }
   return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
@@ -799,7 +819,7 @@ export function inspectSon(bytes, name) {
   for (const p of song.patterns) for (const t of p.tracks) if (t.events.length) ports.add(t.port);
   const chains = new Set(song.arrangement.map(e => e.chain));
   const evidence = muteEvidence(decoded);
-  const others = otherEvents(decoded);
+  const others = countControls(song);
   const stop = song.patterns.find(p => p.number === 0);
   return {
     decoded, song,

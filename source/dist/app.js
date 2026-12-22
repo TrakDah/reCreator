@@ -2,7 +2,7 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {exportMidi} from './modules/midi.js';
@@ -20,7 +20,7 @@ function setSessionName(name){
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
 midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
-const state={song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
+const state={song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,showOther:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
 let caughtEntry=null;
@@ -28,6 +28,7 @@ let selection=new Set(),matrixSpec=null,dragNote=null,velDrag=null,lenDrag=null,
 const currentPattern=()=>patternOf(state.song,state.patternId);
 const currentTrack=()=>trackOf(currentPattern(),state.trackId);
 const currentEntry=()=>entryOf(state.song,state.entryId);
+const currentControl=(id=state.noteId)=>currentTrack()?.controls?.find(c=>c.id===id);
 const currentNote=()=>currentTrack()?.events.find(n=>n.id===state.noteId);
 const activeMutes=()=>currentEntry()?currentEntry().muted:[];
 const playbackOptions=()=>({scope:state.scope,patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:state.leftLocator??0,cycleEnd:state.rightLocator});
@@ -35,8 +36,8 @@ function normalizeSelection(){
   if(!currentPattern())state.patternId=state.song.patterns[0].id;
   if(!currentTrack())state.trackId=1;
   if(state.entryId&&!currentEntry())state.entryId=null;
-  selection=new Set([...selection].filter(id=>currentTrack().events.some(n=>n.id===id)));
-  if(!currentNote())state.noteId=currentTrack().events.slice().sort((a,b)=>a.tick-b.tick)[0]?.id||null;
+  selection=new Set([...selection].filter(id=>currentTrack().events.some(n=>n.id===id)||currentControl(id)));
+  if(!currentNote()&&!currentControl())state.noteId=currentTrack().events.slice().sort((a,b)=>a.tick-b.tick)[0]?.id||null;
 }
 normalizeSelection();
 selection=new Set(state.noteId?[state.noteId]:[]);
@@ -142,7 +143,7 @@ function renderMuteStrip(){
   const set=activeMutes();
   const cells=[];
   for(let id=1;id<=16;id++){
-    const track=trackOf(pattern,id),has=!!track?.events.length,on=set.includes(id);
+    const track=trackOf(pattern,id),has=trackHasEvents(track),on=set.includes(id);
     cells.push(`<button class="mute-cell" data-mute="${id}" aria-pressed="${on}" `+
       `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entry.start/barTicks(state.song)+1)}">`+
       `${on?'\u00d7':(has?'':'\u00b7')}</button>`);
@@ -158,7 +159,7 @@ function renderTracks(){
     .map(x=>`<option value="${pad(x.number)}">${esc(x.name||'empty')}</option>`).join('');
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
   $('trackList').innerHTML=p.tracks.map(t=>{
-    const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0;
+    const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
     return `<div class="track-row ${state.trackId===t.id?'selected':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}${channelUnmapped(state.song,t.port,t.channel)?'. Name from the .SON, not mapped yet':''}">${t.port||'A'}${(l=>l?`<small${channelUnmapped(state.song,t.port,t.channel)?' class="unmapped"':''}> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
   }).join('');
 }
@@ -214,6 +215,16 @@ function timeBarHTML(note){
   const g=eventBar(note,barTicks(state.song));
   return `<span class="event-time-bar ${g.continues?'continues':''}" data-time-body style="left:${g.left}%;width:${g.width}%" title="${noteName(note.pitch)} · ${Number((note.length/PPQ).toFixed(3))} quarter notes${g.continues?' · continues into the next bar':''}. Drag the body to move in time."><span class="event-resize" data-time-resize title="Drag the right edge to change length" aria-hidden="true"></span>${g.continues?'<span class="event-continuation" aria-hidden="true">›</span>':''}</span>`;
 }
+function controlRow(c,pos,track){
+  const type=CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=controlName(c);
+  const at=c.tick%barTicks(state.song)/barTicks(state.song)*100;
+  return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
+    `<td class="event-time-cell"><div class="event-time-lane"><span class="event-blip" style="left:${at}%"></span></div></td>`+
+    ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
+    `<td>${type.label}</td><td data-edit="chan">${(c.channel??track.channel)+1}</td>`+
+    `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
+    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`;
+}
 function renderEvents(){
   const p=currentPattern(),t=currentTrack(),note=currentNote(),song=state.song;
   $('eventSubtitle').textContent=`P${pad(p.number)} / ${t.name||'Track '+t.id}`;
@@ -229,10 +240,15 @@ function renderEvents(){
   $('eventListScroll').style.setProperty('--divlines',grid.perBar);
   $('eventListScroll').style.setProperty('--beats',song.beatsPerBar);
   $('eventListScroll').style.setProperty('--divs',divs);
-  $('eventRows').innerHTML=sorted.length?sorted.map(n=>{
+  const others=state.showOther?(t.controls||[]):[];
+  $('showOther').textContent=`OTHER ${t.controls?.length||''}`.trim();
+  // At the same place, what sets up a sound comes before the notes it is for.
+  const rows=others.length?[...others,...sorted].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):sorted;
+  $('eventRows').innerHTML=rows.length?rows.map(n=>{
     const pos=positionParts(song,n.tick,state.grid);
+    if(n.type)return controlRow(n,pos,t);
     return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
-  }).join(''):'<tr class="empty-events"><td colspan="10">No notes in this track.<br>Shift-click the matrix to add one.</td></tr>';
+  }).join(''):'<tr class="empty-events"><td colspan="10">Nothing in this track.<br>Shift-click the matrix to add a note.</td></tr>';
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
   renderMatrix();
@@ -732,7 +748,7 @@ function askGhostCopy(track){
   $('ghostCopyText').textContent=
     `Track ${pad(track.id)} is a ghost of P${pad(from.number)} / ${pad(source.id)} and holds no events of its own.`;
   $('ghostCopyDetail').innerHTML=[
-    `${source.events.length} notes are copied in, and the link to the source is dropped.`,
+    `${source.events.length} notes${source.controls?.length?` and ${source.controls.length} other events`:''} are copied in, and the link to the source is dropped.`,
     'The track keeps its own settings, and takes LOOP and QUANTIZE from the source.',
     'Later edits to the source will no longer reach this track.',
   ].map(line=>`<li>${esc(line)}</li>`).join('');
@@ -930,23 +946,23 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Delete'){
     e.preventDefault();
     const track=trackOf(currentPattern(),id);
-    if(!track||(!track.name&&!track.events.length))return message(`Track ${pad(id)} is already empty.`);
+    if(!track||(!track.name&&!trackHasEvents(track)))return message(`Track ${pad(id)} is already empty.`);
     change(`Track ${pad(id)} cleared.`,()=>clearTrack(state.song,currentPattern(),id));
   }else if(e.key==='Insert'){
     e.preventDefault();
     const track=trackOf(currentPattern(),id);
-    if(track&&(track.name||track.events.length))return message(`Track ${pad(id)} is in use.`);
+    if(track&&(track.name||trackHasEvents(track)))return message(`Track ${pad(id)} is in use.`);
     change(`Track ${pad(id)} created.`,()=>{initTrack(currentPattern(),id);state.trackId=id;});
   }
 });
 $('addTrack').onclick=()=>{
   const id=state.trackId,track=trackOf(currentPattern(),id);
-  if(track&&(track.name||track.events.length))return message(`Track ${pad(id)} is in use.`);
+  if(track&&(track.name||trackHasEvents(track)))return message(`Track ${pad(id)} is in use.`);
   change(`Track ${pad(id)} created.`,()=>{initTrack(currentPattern(),id);});
 };
 $('removeTrack').onclick=()=>{
   const id=state.trackId,track=trackOf(currentPattern(),id);
-  if(!track||(!track.name&&!track.events.length))return message(`Track ${pad(id)} is already empty.`);
+  if(!track||(!track.name&&!trackHasEvents(track)))return message(`Track ${pad(id)} is already empty.`);
   change(`Track ${pad(id)} cleared.`,()=>clearTrack(state.song,currentPattern(),id));
 };
 $('trackList').addEventListener('dragstart',e=>{
@@ -1159,12 +1175,55 @@ $('expandEditor').onclick=()=>{
 };
 $('deleteNote').onclick=()=>{
   const ids=new Set(selection);if(!ids.size)return;
-  change(`${ids.size} note${ids.size===1?'':'s'} deleted.`,()=>{
+  const what=[...ids].some(id=>currentControl(id))?'event':'note';
+  change(`${ids.size} ${what}${ids.size===1?'':'s'} deleted.`,()=>{
+    if(currentTrack().controls)currentTrack().controls=currentTrack().controls.filter(c=>!ids.has(c.id));
     currentTrack().events=currentTrack().events.filter(n=>!ids.has(n.id));
     selection=new Set();state.noteId=null;
   });
 };
+// Every value of a controller, bend, program or pressure event but its kind.
+function applyControlEdit(event,kind,text){
+  const number=Math.round(Number(text));
+  if(kind==='d1'&&event.type==='keypressure'){
+    const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
+    if(pitch===null||!(pitch>=0&&pitch<=127))return renderEvents();
+    return change('Key changed.',()=>{event.data1=pitch;});
+  }
+  if(!Number.isFinite(number)||String(text).trim()==='')return renderEvents();
+  if(kind==='chan'){
+    if(!(number>=1&&number<=16)){message('A channel is 1\u201316.');return renderEvents();}
+    return change('Event channel changed.',()=>{
+      if(number-1===currentTrack().channel)delete event.channel;else event.channel=number-1;});
+  }
+  if(kind==='d1'||kind==='d2'){
+    if(!(number>=0&&number<=127)){message('Enter a value from 0 to 127.');return renderEvents();}
+    return change('Event changed.',()=>{event[kind==='d1'?'data1':'data2']=number;});
+  }
+  if(number<1)return renderEvents();
+  const q=positionParts(state.song,event.tick,state.grid);q[kind]=number;
+  const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
+  if(tick===null)return renderEvents();
+  change('Event moved.',()=>{event.tick=clamp(tick,0,editorTicks(state.song,currentPattern())-1);});
+}
+// A new event lands where the selected one is, or at the start of the pattern.
+$('addControl').onchange=e=>{
+  const [type,data1,data2]=e.target.value.split(':');e.target.value='';
+  if(!type)return;
+  const at=(currentNote()||currentControl())?.tick??0;
+  state.showOther=true;$('showOther').setAttribute('aria-pressed','true');
+  change('Event added. Click its values to change them.',()=>{
+    const track=currentTrack(),event={id:uid('event'),tick:at,type,data1:Number(data1),data2:Number(data2)};
+    track.controls=[...(track.controls||[]),event];
+    if(!track.name)track.name=`Track ${pad(track.id)}`;
+    state.noteId=event.id;selection=new Set([event.id]);
+  });
+  revealSelectedRow();
+};
+$('showOther').onclick=()=>{state.showOther=!state.showOther;
+  $('showOther').setAttribute('aria-pressed',String(state.showOther));renderEvents();};
 function applyEdit(id,kind,text){
+  const control=currentControl(id);if(control)return applyControlEdit(control,kind,text);
   const note=currentTrack().events.find(n=>n.id===id);if(!note)return renderEvents();
   const end=editorTicks(state.song,currentPattern());
   if(kind==='d1'){const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
@@ -1443,7 +1502,7 @@ $('sonFile').onchange=async e=>{
     line('Patterns',r.patterns,''),
     line('Tracks with notes',r.tracks,''),
     line('Notes',r.notes,''),
-    line('Other events',r.otherTotal||'none',r.otherTotal?`left out for now: ${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
+    line('Other events',r.otherTotal||'none',r.otherTotal?`${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
