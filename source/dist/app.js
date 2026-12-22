@@ -44,6 +44,16 @@ selection=new Set(state.noteId?[state.noteId]:[]);
 engine.setSong(state.song,playbackOptions());
 
 function snapshot(){return {scope:state.scope,leftLocator:state.leftLocator,rightLocator:state.rightLocator,song:clone(state.song),patternId:state.patternId,trackId:state.trackId,entryId:state.entryId,noteId:state.noteId};}
+// Every number keeps the room of its largest value, so nothing moves sideways
+// as the numbers change.
+const room=(value,width)=>String(value).padStart(width,'\u00a0');
+const barText=bar=>bar<0?`-${pad(-bar)}`:pad(bar,3);
+function steadyPosition(tick,bar=null){
+  const p=positionParts(state.song,tick,state.grid);
+  return [bar??room(p.bar,3),room(p.beat,String(state.song.beatsPerBar).length),
+    room(p.div,String(Math.ceil(beatTicks(state.song)/state.grid)).length),
+    room(p.tick,String(state.grid).length)].join('\u00a0');
+}
 function message(text){$('transportMessage').textContent=text;}
 function change(label,fn){
   const before=snapshot();
@@ -131,10 +141,10 @@ function renderArrange(){
   if(document.activeElement!==$('patLength'))
     $('patLength').value=!selected?''
       :openEnded?'\u2014'
-      :`${Math.round((slotEnd(song,selected)-selected.start)/barTicks(song))} 0 0 0`;
+      :`${room(Math.round((slotEnd(song,selected)-selected.start)/barTicks(song)),3)} 0 0 0`;
   $('patLength').disabled=!selected||openEnded;
   if(document.activeElement!==$('patPosition'))
-    $('patPosition').value=selected?formatPosition(song,selected.start,state.grid):'';
+    $('patPosition').value=selected?steadyPosition(selected.start):'';
   $('patPosition').disabled=!selected;
 }
 function renderMuteStrip(){
@@ -311,9 +321,9 @@ function renderTransport(){
   $('play').disabled=$('cont').disabled=state.starting;
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
-    const e2=position(state.song,right);$('rightLocator').value=`${pad(e2.bar,3)} ${e2.beat}`;}
+    const e2=position(state.song,right);$('rightLocator').value=`${barText(e2.bar)} ${room(e2.beat,String(state.song.beatsPerBar).length)}`;}
   if(document.activeElement!==$('leftLocator')){
-    const l=position(state.song,left);$('leftLocator').value=`${pad(l.bar,3)} ${l.beat}`;}
+    const l=position(state.song,left);$('leftLocator').value=`${barText(l.bar)} ${room(l.beat,String(state.song.beatsPerBar).length)}`;}
 }
 engine.onstate=renderTransport;
 // Notator's transport. START always begins at its start position: the left
@@ -673,8 +683,8 @@ function flowText(port){
   if(!midiOut.active)return '';
   const f=midiOut.flow(port);
   if(!f.sent)return '';
-  if(!f.measured||f.uneven===null)return `${f.sent} notes sent`;
-  return `${f.sent} notes sent \u00b7 delay ${f.delay.toFixed(1)} ms \u00b7 uneven by up to ${f.uneven.toFixed(1)} ms`;
+  if(!f.measured||f.uneven===null)return `${room(f.sent,5)} notes sent`;
+  return `${room(f.sent,5)} notes sent \u00b7 delay ${room(f.delay.toFixed(1),5)} ms \u00b7 uneven by up to ${room(f.uneven.toFixed(1),5)} ms`;
 }
 setInterval(()=>{
   if($('studioDialog').open)
@@ -807,7 +817,7 @@ $('timingRun').onclick=async()=>{
   timingRun=new TimingRun({
     output,input,
     clock:()=>performance.now(),   // the clock MIDI playback runs on
-    onProgress:(sent,total,got)=>{$('timingStatus').textContent=`Running\u2026 ${sent}/${total} sent, ${got} received.`;},
+    onProgress:(sent,total,got)=>{$('timingStatus').textContent=`Running\u2026 ${room(sent,String(total).length)}/${total} sent, ${room(got,String(total).length)} received.`;},
     onDone:report,
   });
   timingRun.start({seconds:Number($('timingSecs').value)||30,
@@ -1586,10 +1596,11 @@ function frame(now){
   requestAnimationFrame(frame);if(now-lastFrame<45)return;lastFrame=now;
   const tick=engine.getPosition(),pos=position(state.song,tick);
   const parts=positionParts(state.song,tick,state.grid);
-  $('position').value=`${pad(parts.bar,3)} ${parts.beat} ${parts.div} ${parts.tick}`;
+  $('position').value=steadyPosition(tick,barText(parts.bar));
   $('positionLegend').textContent=positionLegend(state.song,state.grid);
   const seconds=tick/PPQ*60/state.song.bpm;
-  $('smpte').value=`${pad(Math.floor(seconds/60))} ${pad(Math.floor(seconds%60))}.${String(Math.floor(seconds%1*1000)).padStart(3,'0')}`;
+  const ms=Math.floor(Math.abs(seconds)*1000);
+  $('smpte').value=`${seconds<0?'-':'\u00a0'}${pad(Math.floor(ms/60000))}\u00a0${pad(Math.floor(ms/1000)%60)}.${String(ms%1000).padStart(3,'0')}\u00a0`;
   if(document.activeElement!==$('sigBeats'))$('sigBeats').value=state.song.beatsPerBar;
   if(document.activeElement!==$('sigUnit'))$('sigUnit').value=state.song.beatUnit||4;
   const sounding=engine.playing?engine.timeline.notes.filter(n=>n.tick<=tick&&n.tick+n.length>tick):[];
