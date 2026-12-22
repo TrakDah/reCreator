@@ -23,3 +23,26 @@ test('Without a worker the page timer takes over',async()=>{
   ticker.stop();
   assert.equal(ticker.timer,null);
 });
+
+test('MIDI keeps time without any sound device, and switching clocks keeps the place',async()=>{
+  const {AudioEngine}=await import('../dist/modules/audio.js');
+  const {createDemo}=await import('../dist/modules/demo.js');
+  const song=createDemo(),sent=[];
+  const e=new AudioEngine(),sink={play:(n,at)=>sent.push([n.tick,at]),allNotesOff(){}};
+  e.setSink(sink);
+  await e.play(song,{scope:'arrange'});             // no AudioContext exists here
+  e.ticker.stop();
+  assert.equal(e.playing,true);
+  assert.ok(sent.length>0);
+  for(const [tick,at] of sent)
+    assert.ok(Math.abs(at/1000-(e.baseTime+tick*e.secondsPerTick))<1e-6,'every note sits exactly on the grid');
+  const real=performance.now;let shift=0;
+  performance.now=()=>real.call(performance)+shift;
+  try{
+    shift=1000;const before=e.getPosition();
+    e.context={currentTime:5,state:'running'};e.voice=()=>{};
+    e.setSink(null);await new Promise(r=>setTimeout(r));e.ticker.stop();
+    assert.equal(e.playing,true,'the built-in synth takes over');
+    assert.ok(Math.abs(e.position-before)<20,'from the same place');
+  }finally{performance.now=real;e.playing=false;e.ticker.stop();}
+});

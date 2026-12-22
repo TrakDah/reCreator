@@ -86,28 +86,33 @@ export class AudioEngine {
       this.position=Math.max(this.sequence.start||0,this.position);
     }
   }
+  // Seconds on the clock the notes are timed by. MIDI runs on the system clock,
+  // so a sound device that another program holds, or that stalls, cannot drag it.
+  // The built-in synth has to follow its own audio clock.
+  now(){return this.sink?performance.now()/1000:this.context?this.context.currentTime:0;}
   async play(song,options){
-    await this.unlock();this.loadTimeline(song,options);this.prepareSequence();
+    if(!this.sink)await this.unlock();
+    this.loadTimeline(song,options);this.prepareSequence();
     if(this.position>=this.sequence.end)this.position=this.sequence.start||0;
     this.begin();
   }
   begin(){
-    if(!this.context)return;
+    if(!this.sink&&!this.context)return;
     this.prepareSequence();
     this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
-    this.baseTime=this.context.currentTime+.04-this.position*this.secondsPerTick;
+    this.baseTime=this.now()+.04-this.position*this.secondsPerTick;
     this.next=this.sequence.notes.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.sequence.notes.length;
     this.cycleIndex=0;
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
-      this.voice(note,this.context.currentTime+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
+      this.voice(note,this.now()+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
     this.schedule();this.ticker.start(()=>this.schedule(),25);this.onstate();
   }
   getPosition(){
-    if(!this.playing||!this.context)return this.position;
+    if(!this.playing)return this.position;
     const from=this.sequence.start||0,span=Math.max(1,this.sequence.end-from);
-    const raw=Math.max(this.position,(this.context.currentTime-this.baseTime)/this.secondsPerTick);
+    const raw=Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick);
     return this.loop?from+((raw-from)%span+span)%span:raw;
   }
   pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.silence();this.onstate();}
@@ -122,7 +127,7 @@ export class AudioEngine {
   }
   schedule(){
     if(!this.playing)return;
-    const now=this.context.currentTime,limit=now+.13;
+    const now=this.now(),limit=now+.13;
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){
@@ -163,26 +168,24 @@ export class AudioEngine {
     }
     this.voices.clear();
   }
-  async audition(note,instrument='piano'){await this.unlock();this.voice({...note,instrument},this.context.currentTime+.008,Math.min(.65,note.length/PPQ*60/this.bpm));}
-  // currentTime and performance.now() are separate clocks and drift apart.
-  // getOutputTimestamp reports both from one instant, which is the only correct
-  // way to convert an audio deadline into a MIDI timestamp.
-  performanceTimeFor(contextTime){
-    const stamp=this.context&&this.context.getOutputTimestamp?this.context.getOutputTimestamp():null;
-    if(stamp&&Number.isFinite(stamp.contextTime)&&Number.isFinite(stamp.performanceTime))
-      return stamp.performanceTime+(contextTime-stamp.contextTime)*1000;
-    return performance.now()+(contextTime-this.context.currentTime)*1000;
-  }
+  async audition(note,instrument='piano'){if(!this.sink)await this.unlock();this.voice({...note,instrument},this.now()+.008,Math.min(.65,note.length/PPQ*60/this.bpm));}
+  // Changing between MIDI and the built-in synth changes the clock, so a running
+  // song is stopped on the old one and picked up at the same place on the new.
   setSink(sink){
-    if(this.sink&&this.sink!==sink)this.sink.allNotesOff();
-    this.silence();
-    this.sink=sink||null;
+    const next=sink||null;
+    if(this.sink===next){this.silence();return;}
+    const wasPlaying=this.playing;
+    if(wasPlaying)this.pause();else this.silence();
+    this.sink=next;
+    if(!wasPlaying)return;
+    if(next)this.begin();
+    else this.unlock().then(()=>{if(!this.playing&&!this.sink)this.begin();}).catch(()=>{});
   }
   voice(note,at,duration){
     if(this.sink){
       // Real MIDI out replaces the built-in synth for playback.
-      if(!this.context||!Number.isFinite(at)||!Number.isFinite(duration)||duration<=0)return;
-      this.sink.play(note,this.performanceTimeFor(at),duration*1000);
+      if(!Number.isFinite(at)||!Number.isFinite(duration)||duration<=0)return;
+      this.sink.play(note,at*1000,duration*1000);
       return;
     }
     if(note.instrument==='percussion'){

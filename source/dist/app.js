@@ -639,8 +639,7 @@ function bindPorts(){
   const key=JSON.stringify(ids);
   if(key===boundPorts)return;
   boundPorts=key;
-  engine.setSink(null);            // releases whatever still sounds on the old route
-  const active=midiOut.route(ids);
+  const active=midiOut.route(ids);   // releases whatever still sounds on the old route
   engine.setSink(active?midiOut:null);
 }
 // Opening a project or undoing can change the wiring as well as the music.
@@ -775,13 +774,11 @@ $('timingRun').onclick=async()=>{
       'They must be the same loopback port, or nothing comes back to measure.';
     return;
   }
-  try{await engine.unlock();}catch(error){$('timingStatus').textContent=error.message;return;}
   $('timingRows').innerHTML='';$('timingHist').textContent='';
   $('timingRun').disabled=true;$('timingStop').disabled=false;
   timingRun=new TimingRun({
     output,input,
-    // the same clock conversion playback uses, so this measures the real path
-    clock:()=>engine.performanceTimeFor(engine.context.currentTime),
+    clock:()=>performance.now(),   // the clock MIDI playback runs on
     onProgress:(sent,total,got)=>{$('timingStatus').textContent=`Running\u2026 ${sent}/${total} sent, ${got} received.`;},
     onDone:report,
   });
