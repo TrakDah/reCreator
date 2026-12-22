@@ -14,6 +14,8 @@ export class MidiOut {
     this.access = null;
     this.port = null;          // the one device, when every port shares it
     this.routes = new Map();   // 'A'..'F' -> device, when ports have their own
+    this.sent = {};            // 'A'..'F' -> notes sent since the last routing
+    this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
     this.onports = () => {};
   }
@@ -77,7 +79,46 @@ export class MidiOut {
       const device = this.portFor(id, 'outputs');
       if (device) this.routes.set(letter, device);
     }
+    this.listen();
     return this.active;
+  }
+
+  // A loopback cable is also an input, so it can tell when each note really came
+  // out at the far end. A synth has no such input and is simply not measured.
+  listen() {
+    for (const back of this.returns.values()) back.input.removeEventListener('midimessage', back.heard);
+    this.returns.clear();
+    this.sent = {};
+    if (!this.access) return;
+    for (const device of this.devices()) {
+      const input = Array.from(this.access.inputs?.values() || []).find(p => p.name === device.name);
+      if (!input || !input.addEventListener) continue;
+      const back = { input, waiting: [], late: [], count: 0 };
+      back.heard = event => {
+        const [status, pitch, velocity] = event.data;
+        if ((status & 0xf0) !== 0x90 || !velocity) return;
+        const key = (status & 15) << 7 | pitch;
+        const found = back.waiting.findIndex(w => w.key === key);
+        if (found < 0) return;
+        const [{ at }] = back.waiting.splice(found, 1);
+        back.count += 1;
+        back.late.push(event.timeStamp - at);
+        if (back.late.length > 200) back.late.shift();
+      };
+      input.addEventListener('midimessage', back.heard);
+      if (input.open) Promise.resolve(input.open()).catch(() => {});
+      this.returns.set(device, back);
+    }
+  }
+
+  // For one port letter: notes sent, notes heard back, and how unevenly.
+  flow(letter) {
+    const back = this.returns.get(this.deviceFor(letter));
+    const late = back ? back.late.slice().sort((a, b) => a - b) : [];
+    const middle = late[late.length >> 1];
+    return { sent: this.sent[letter] || 0, measured: Boolean(back), back: back ? back.count : 0,
+      delay: late.length ? middle : null,
+      uneven: late.length ? Math.max(late[late.length - 1] - middle, middle - late[0]) : null };
   }
 
   deviceFor(letter) { return this.routes.get(letter || 'A') || this.port; }
@@ -104,6 +145,12 @@ export class MidiOut {
       device.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
     }
     device.send([0x90 | channel, pitch, velocity], at);
+    this.sent[note.port || 'A'] = (this.sent[note.port || 'A'] || 0) + 1;
+    const back = this.returns.get(device);
+    if (back) {
+      back.waiting.push({ key: channel << 7 | pitch, at });
+      if (back.waiting.length > 500) back.waiting.shift();
+    }
     device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
   }
 
@@ -116,6 +163,8 @@ export class MidiOut {
     // that queue first. Otherwise queued Note Ons still sound after STOP, and
     // queued Note Offs arrive during the next run and cut notes short.
     if (typeof device.clear === 'function') device.clear();
+    const back = this.returns.get(device);
+    if (back) back.waiting.length = 0;
     for (let channel = 0; channel < 16; channel += 1) {
       device.send([0xb0 | channel, 123, 0]);
       device.send([0xb0 | channel, 120, 0]);

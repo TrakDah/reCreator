@@ -404,7 +404,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .studio-body{max-width:620px;max-height:64vh;overflow:auto;padding:2px}
 .studio-heading{font-size:11px;letter-spacing:.07em;margin:16px 0 6px;color:var(--dim)}
 .port-row,.chan-row{display:grid;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line)}
-.port-row{grid-template-columns:22px 1fr 52px 96px}
+.port-row{grid-template-columns:22px 1fr 52px 170px}
 .chan-row{grid-template-columns:46px 1fr 130px 60px}
 .port-row b{font-size:14px}
 .port-row small,.chan-row small{color:var(--dim);font-size:11px}
@@ -420,13 +420,14 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .track-row.selected .track-port small.unmapped{color:#ffc978}
 .son-fold{display:flex;gap:8px;align-items:center;margin:12px 0;font-size:13px}
 .son-fold input{height:auto}
+.port-flow{display:block}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <section class="window" aria-label="reCreator sequencer">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v36</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -1399,6 +1400,8 @@ class MidiOut {
     this.access = null;
     this.port = null;          // the one device, when every port shares it
     this.routes = new Map();   // 'A'..'F' -> device, when ports have their own
+    this.sent = {};            // 'A'..'F' -> notes sent since the last routing
+    this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
     this.onports = () => {};
   }
@@ -1462,7 +1465,46 @@ class MidiOut {
       const device = this.portFor(id, 'outputs');
       if (device) this.routes.set(letter, device);
     }
+    this.listen();
     return this.active;
+  }
+
+  // A loopback cable is also an input, so it can tell when each note really came
+  // out at the far end. A synth has no such input and is simply not measured.
+  listen() {
+    for (const back of this.returns.values()) back.input.removeEventListener('midimessage', back.heard);
+    this.returns.clear();
+    this.sent = {};
+    if (!this.access) return;
+    for (const device of this.devices()) {
+      const input = Array.from(this.access.inputs?.values() || []).find(p => p.name === device.name);
+      if (!input || !input.addEventListener) continue;
+      const back = { input, waiting: [], late: [], count: 0 };
+      back.heard = event => {
+        const [status, pitch, velocity] = event.data;
+        if ((status & 0xf0) !== 0x90 || !velocity) return;
+        const key = (status & 15) << 7 | pitch;
+        const found = back.waiting.findIndex(w => w.key === key);
+        if (found < 0) return;
+        const [{ at }] = back.waiting.splice(found, 1);
+        back.count += 1;
+        back.late.push(event.timeStamp - at);
+        if (back.late.length > 200) back.late.shift();
+      };
+      input.addEventListener('midimessage', back.heard);
+      if (input.open) Promise.resolve(input.open()).catch(() => {});
+      this.returns.set(device, back);
+    }
+  }
+
+  // For one port letter: notes sent, notes heard back, and how unevenly.
+  flow(letter) {
+    const back = this.returns.get(this.deviceFor(letter));
+    const late = back ? back.late.slice().sort((a, b) => a - b) : [];
+    const middle = late[late.length >> 1];
+    return { sent: this.sent[letter] || 0, measured: Boolean(back), back: back ? back.count : 0,
+      delay: late.length ? middle : null,
+      uneven: late.length ? Math.max(late[late.length - 1] - middle, middle - late[0]) : null };
   }
 
   deviceFor(letter) { return this.routes.get(letter || 'A') || this.port; }
@@ -1489,6 +1531,12 @@ class MidiOut {
       device.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
     }
     device.send([0x90 | channel, pitch, velocity], at);
+    this.sent[note.port || 'A'] = (this.sent[note.port || 'A'] || 0) + 1;
+    const back = this.returns.get(device);
+    if (back) {
+      back.waiting.push({ key: channel << 7 | pitch, at });
+      if (back.waiting.length > 500) back.waiting.shift();
+    }
     device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
   }
 
@@ -1501,6 +1549,8 @@ class MidiOut {
     // that queue first. Otherwise queued Note Ons still sound after STOP, and
     // queued Note Offs arrive during the next run and cut notes short.
     if (typeof device.clear === 'function') device.clear();
+    const back = this.returns.get(device);
+    if (back) back.waiting.length = 0;
     for (let channel = 0; channel < 16; channel += 1) {
       device.send([0xb0 | channel, 123, 0]);
       device.send([0xb0 | channel, 120, 0]);
@@ -2527,7 +2577,23 @@ class Ticker {
 }
 
 class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.onstate=()=>{};}
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};}
+  // Chrome and Windows give a silent program in the background coarse timers and
+  // low priority, and MIDI is silent to them. A tone far below hearing keeps
+  // reCreator counted as a program that is playing. Timing never depends on it.
+  async keepAwake(){
+    if(this.hum)return;
+    const hum=this.hum={};
+    try{
+      await this.unlock();
+      if(this.hum!==hum)return;
+      const tone=this.context.createOscillator(),level=this.context.createGain();
+      tone.frequency.value=25;level.gain.value=.001;
+      tone.connect(level);level.connect(this.context.destination);tone.start();
+      hum.stop=()=>{tone.stop();tone.disconnect();level.disconnect();};
+    }catch{/* no sound device: MIDI plays on regardless */}
+  }
+  letSleep(){const hum=this.hum;this.hum=null;if(hum?.stop)hum.stop();}
   async unlock(){
     if(!this.context){
       const C=globalThis.AudioContext||globalThis.webkitAudioContext;
@@ -2600,7 +2666,8 @@ class AudioEngine {
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
       this.voice(note,this.now()+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
-    this.schedule();this.ticker.start(()=>this.schedule(),25);this.onstate();
+    this.schedule();this.ticker.start(()=>this.schedule(),25);
+    if(this.sink)this.keepAwake();this.onstate();
   }
   getPosition(){
     if(!this.playing)return this.position;
@@ -2608,7 +2675,7 @@ class AudioEngine {
     const raw=Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick);
     return this.loop?from+((raw-from)%span+span)%span:raw;
   }
-  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.silence();this.onstate();}
+  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.letSleep();this.silence();this.onstate();}
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
   seek(tick){
     const on=this.playing;this.pause();this.position=tick;this.prepareSequence();
@@ -3499,6 +3566,18 @@ function studySummary(){
     ?`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`
     :'BUILT-IN SYNTH';
 }
+// What each port is really doing, so a silent or uneven cable shows itself.
+function flowText(port){
+  if(!midiOut.active)return '';
+  const f=midiOut.flow(port);
+  if(!f.sent)return '';
+  if(!f.measured||f.uneven===null)return `${f.sent} notes sent`;
+  return `${f.sent} notes sent \u00b7 delay ${f.delay.toFixed(1)} ms \u00b7 uneven by up to ${f.uneven.toFixed(1)} ms`;
+}
+setInterval(()=>{
+  if($('studioDialog').open)
+    for(const el of $('studioPorts').querySelectorAll('[data-flow]'))el.textContent=flowText(el.dataset.flow);
+},500);
 function drawStudio(){
   const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
   $('studioPorts').innerHTML=resolved.map(p=>{
@@ -3508,7 +3587,7 @@ function drawStudio(){
       :p.state==='bound'?'<span class="port-state">bound</span>'
       :p.state==='unassigned'&&p.used?'<span class="port-state">falls back</span>':'';
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
-      `<span><small>${esc(p.note)}</small> ${state_}</span>`+
+      `<span><small>${esc(p.note)}</small> ${state_}<small class="port-flow" data-flow="${p.port}">${esc(flowText(p.port))}</small></span>`+
       `<label class="gm-tick"><input type="checkbox" data-gm="${p.port}"${portIsGM(state.song,p.port)?' checked':''}>GM</label>`+
       `<select data-port-out="${p.port}">${options.join('')}</select></div>`;
   }).join('');

@@ -34,7 +34,23 @@ export class Ticker {
 }
 
 export class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.onstate=()=>{};}
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};}
+  // Chrome and Windows give a silent program in the background coarse timers and
+  // low priority, and MIDI is silent to them. A tone far below hearing keeps
+  // reCreator counted as a program that is playing. Timing never depends on it.
+  async keepAwake(){
+    if(this.hum)return;
+    const hum=this.hum={};
+    try{
+      await this.unlock();
+      if(this.hum!==hum)return;
+      const tone=this.context.createOscillator(),level=this.context.createGain();
+      tone.frequency.value=25;level.gain.value=.001;
+      tone.connect(level);level.connect(this.context.destination);tone.start();
+      hum.stop=()=>{tone.stop();tone.disconnect();level.disconnect();};
+    }catch{/* no sound device: MIDI plays on regardless */}
+  }
+  letSleep(){const hum=this.hum;this.hum=null;if(hum?.stop)hum.stop();}
   async unlock(){
     if(!this.context){
       const C=globalThis.AudioContext||globalThis.webkitAudioContext;
@@ -107,7 +123,8 @@ export class AudioEngine {
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
       this.voice(note,this.now()+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
-    this.schedule();this.ticker.start(()=>this.schedule(),25);this.onstate();
+    this.schedule();this.ticker.start(()=>this.schedule(),25);
+    if(this.sink)this.keepAwake();this.onstate();
   }
   getPosition(){
     if(!this.playing)return this.position;
@@ -115,7 +132,7 @@ export class AudioEngine {
     const raw=Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick);
     return this.loop?from+((raw-from)%span+span)%span:raw;
   }
-  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.silence();this.onstate();}
+  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.letSleep();this.silence();this.onstate();}
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
   seek(tick){
     const on=this.playing;this.pause();this.position=tick;this.prepareSequence();

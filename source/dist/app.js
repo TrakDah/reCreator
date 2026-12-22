@@ -652,6 +652,18 @@ function studySummary(){
     ?`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`
     :'BUILT-IN SYNTH';
 }
+// What each port is really doing, so a silent or uneven cable shows itself.
+function flowText(port){
+  if(!midiOut.active)return '';
+  const f=midiOut.flow(port);
+  if(!f.sent)return '';
+  if(!f.measured||f.uneven===null)return `${f.sent} notes sent`;
+  return `${f.sent} notes sent \u00b7 delay ${f.delay.toFixed(1)} ms \u00b7 uneven by up to ${f.uneven.toFixed(1)} ms`;
+}
+setInterval(()=>{
+  if($('studioDialog').open)
+    for(const el of $('studioPorts').querySelectorAll('[data-flow]'))el.textContent=flowText(el.dataset.flow);
+},500);
 function drawStudio(){
   const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
   $('studioPorts').innerHTML=resolved.map(p=>{
@@ -661,7 +673,7 @@ function drawStudio(){
       :p.state==='bound'?'<span class="port-state">bound</span>'
       :p.state==='unassigned'&&p.used?'<span class="port-state">falls back</span>':'';
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
-      `<span><small>${esc(p.note)}</small> ${state_}</span>`+
+      `<span><small>${esc(p.note)}</small> ${state_}<small class="port-flow" data-flow="${p.port}">${esc(flowText(p.port))}</small></span>`+
       `<label class="gm-tick"><input type="checkbox" data-gm="${p.port}"${portIsGM(state.song,p.port)?' checked':''}>GM</label>`+
       `<select data-port-out="${p.port}">${options.join('')}</select></div>`;
   }).join('');
