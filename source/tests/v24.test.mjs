@@ -57,7 +57,7 @@ test('CYCLE clips notes at both locators and schedules repeats at LEFT',()=>{
     e.timeline={start:0,end:1000,notes:[
       {id:'before',tick:0,length:30}, {id:'held',tick:50,length:200},
       {id:'inside',tick:150,length:20}, {id:'after',tick:200,length:50}]};
-    e.bpm=60;e.setCycleRange(100,200);e.setLoop(true);e.begin();clearInterval(e.timer);
+    e.bpm=60;e.setCycleRange(100,200);e.setLoop(true);e.begin();e.ticker.stop();
     assert.deepEqual(e.sequence.notes.map(n=>[n.id,n.tick,n.length]),[['held',100,100],['inside',150,20]]);
     assert.equal(e.getPosition(),100,'starts at LEFT instead of wrapping into the final cycle');
     e.context.currentTime=e.baseTime+190*e.secondsPerTick;e.schedule();
@@ -71,11 +71,11 @@ test('CYCLE clips notes at both locators and schedules repeats at LEFT',()=>{
 test('Empty locator ranges remain silent and wrap, and seek respects a changed range',()=>{
   const {engine:e,calls}=audioHarness();
   try{
-    e.timeline={start:0,end:1000,notes:[]};e.setCycleRange(200,400);e.setLoop(true);e.begin();clearInterval(e.timer);
+    e.timeline={start:0,end:1000,notes:[]};e.setCycleRange(200,400);e.setLoop(true);e.begin();e.ticker.stop();
     e.context.currentTime=e.baseTime+410*e.secondsPerTick;e.schedule();
     assert.ok(Math.abs(e.getPosition()-210)<1e-8);assert.equal(calls.length,0);
-    e.setCycleRange(500,600);clearInterval(e.timer);assert.equal(e.getPosition(),500);
-    e.seek(900);clearInterval(e.timer);assert.equal(e.getPosition(),500);
+    e.setCycleRange(500,600);e.ticker.stop();assert.equal(e.getPosition(),500);
+    e.seek(900);e.ticker.stop();assert.equal(e.getPosition(),500);
   }finally{e.pause();}
 });
 test('Song rebuilds retain locator range and arrange compilation remains complete',()=>{

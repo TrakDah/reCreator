@@ -2493,8 +2493,41 @@ return {MELODY,createDemo};
 modules["audio"] = (()=>{
 const {PPQ,compile} = modules["model"];
 
+// Browsers slow a page's own timers to about one tick a second when its window is
+// covered, which is where reCreator sits while a VST host is in front. A worker's
+// timer is left alone. Where workers are missing, the page's timer has to do.
+class Ticker {
+  constructor(){this.worker=undefined;this.timer=null;this.fn=null;}
+  start(fn,ms){
+    this.stop();this.fn=fn;
+    if(this.worker===undefined)this.worker=this.makeWorker();
+    if(this.worker)this.worker.postMessage(ms);else this.timer=setInterval(fn,ms);
+    this.ms=ms;
+  }
+  stop(){
+    this.fn=null;clearInterval(this.timer);this.timer=null;
+    if(this.worker)this.worker.postMessage(0);
+  }
+  makeWorker(){
+    if(typeof Worker!=='function'||typeof document==='undefined')return null;
+    const code='let t;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),e.data);}';
+    let url=null;
+    try{
+      url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      worker.onmessage=()=>{if(this.fn)this.fn();};
+      worker.onerror=()=>{
+        this.worker=null;
+        if(this.fn&&!this.timer)this.timer=setInterval(this.fn,this.ms);
+      };
+      return worker;
+    }catch{return null;}
+    finally{if(url)setTimeout(()=>URL.revokeObjectURL(url),5000);}
+  }
+}
+
 class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.timer=null;this.cycleIndex=0;this.next=0;this.sink=null;this.onstate=()=>{};}
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.onstate=()=>{};}
   async unlock(){
     if(!this.context){
       const C=globalThis.AudioContext||globalThis.webkitAudioContext;
@@ -2554,7 +2587,7 @@ class AudioEngine {
   begin(){
     if(!this.context)return;
     this.prepareSequence();
-    clearInterval(this.timer);this.silence();this.playing=true;
+    this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
     this.baseTime=this.context.currentTime+.04-this.position*this.secondsPerTick;
     this.next=this.sequence.notes.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.sequence.notes.length;
@@ -2562,7 +2595,7 @@ class AudioEngine {
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
       this.voice(note,this.context.currentTime+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
-    this.schedule();this.timer=setInterval(()=>this.schedule(),25);this.onstate();
+    this.schedule();this.ticker.start(()=>this.schedule(),25);this.onstate();
   }
   getPosition(){
     if(!this.playing||!this.context)return this.position;
@@ -2570,7 +2603,7 @@ class AudioEngine {
     const raw=Math.max(this.position,(this.context.currentTime-this.baseTime)/this.secondsPerTick);
     return this.loop?from+((raw-from)%span+span)%span:raw;
   }
-  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;clearInterval(this.timer);this.timer=null;this.silence();this.onstate();}
+  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.silence();this.onstate();}
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
   seek(tick){
     const on=this.playing;this.pause();this.position=tick;this.prepareSequence();
@@ -2719,7 +2752,7 @@ class AudioEngine {
   }
 }
 
-return {AudioEngine};
+return {Ticker,AudioEngine};
 })();
 modules["midi"] = (()=>{
 const {PPQ,compile,channelProgram,sendsProgram,DRUM_CHANNEL} = modules["model"];
