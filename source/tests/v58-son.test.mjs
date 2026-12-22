@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {inspectSon} from '../dist/modules/son.js';
-import {compile,songTicks,songStop,barTicks,validateSong,patternOf} from '../dist/modules/model.js';
+import {inspectSon,applyPortPlan} from '../dist/modules/son.js';
+import {saveRson,openRson} from '../dist/modules/rson.js';
+import {channelLabel,setChannelLabel,channelUnmapped,setPortOutput,repatchChannel,compile,songTicks,songStop,barTicks,validateSong,patternOf} from '../dist/modules/model.js';
 
 const FILE=new URL('./CYBER.SON',import.meta.url);
 const bytes=()=>new Uint8Array(readFileSync(FILE));
@@ -73,21 +74,55 @@ test('A file that is not a Notator song is refused or flagged',()=>{
   assert.equal(flagged,true,'either refused, or read as doubtful rather than silently wrong');
 });
 
-test('Each port and channel keeps a channel of its own',{skip:!existsSync(FILE)},()=>{
+test('Ports and channels arrive as they were, with their names',{skip:!existsSync(FILE)},()=>{
+  const {song}=inspectSon(bytes(),'CYBER.SON');
+  const heard=new Set(compile(song).notes.map(n=>`${n.port}${n.channel+1}`));
+  for(const at of ['A1','B1','D1','B14'])assert.ok(heard.has(at),`${at} is still ${at}`);
+  assert.equal(channelLabel(song,'B',13),'E-Snare');
+  assert.equal(channelLabel(song,'A',0),'D-110 1');
+  assert.equal(channelLabel(song,'D',1),'','a factory placeholder is not a name');
+  assert.doesNotThrow(()=>openRson(saveRson(song)));
+});
+
+test('An imported name is marked until its channel is mapped',{skip:!existsSync(FILE)},()=>{
+  const fresh=()=>inspectSon(bytes(),'CYBER.SON').song;
+  let song=fresh();
+  assert.equal(channelUnmapped(song,'B',13),true);
+  assert.equal(channelUnmapped(openRson(saveRson(song)).song,'B',13),true,'the mark is saved');
+  setPortOutput(song,'B','loopMIDI Port');
+  assert.equal(channelUnmapped(song,'B',13),false,'connecting the port maps all its channels');
+  assert.equal(channelUnmapped(song,'A',0),true,'but no other port');
+  setPortOutput(song,'B','');
+  assert.equal(channelUnmapped(song,'B',13),true,'disconnecting brings the mark back');
+  setChannelLabel(song,'B',13,'My snare');
+  assert.equal(channelUnmapped(song,'B',13),false,'renaming settles it');
+  song=fresh();repatchChannel(song,'B',13,'E');
+  assert.equal(channelLabel(song,'E',13),'E-Snare','the name follows a re-patch');
+  assert.equal(channelUnmapped(song,'E',13),false);
+});
+
+test('On one synth, each port and channel gets a channel of its own',{skip:!existsSync(FILE)},()=>{
   const {song,report}=inspectSon(bytes(),'CYBER.SON');
   const plan=report.portPlan;
   assert.equal(plan.fits,true);
-  assert.equal(plan.pairs,16,'three ports, sixteen pairs, and sixteen channels to hold them');
-  const to=new Set(plan.legend.map(l=>l.to));
-  assert.equal(to.size,16,'no two pairs share a channel');
-  // three ports all used channel 1; folding them together would have merged them
-  const ones=plan.legend.filter(l=>/^[A-F]1$/.test(l.fromLabel));
-  assert.ok(ones.length>1,'more than one port used channel 1');
-  assert.equal(new Set(ones.map(l=>l.to)).size,ones.length,'and they stay apart');
-  const drums=plan.legend.find(l=>l.to===10);
-  assert.ok(drums,'something sits on the General MIDI drum channel');
-  const sounding=new Set(compile(song).notes.map(n=>n.channel));
-  assert.equal(sounding.size,16,'and all sixteen sound separately');
+  assert.equal(plan.pairs,16);
+  assert.equal(new Set(plan.legend.map(l=>l.to)).size,16,'no two pairs share a channel');
+  assert.ok(plan.legend.find(l=>l.to===10),'something sits on the General MIDI drum channel');
+  applyPortPlan(song,plan);
+  assert.equal(new Set(compile(song).notes.map(n=>n.channel)).size,16,'and all sixteen sound separately');
   for(const p of song.patterns)for(const t of p.tracks)
-    if(t.events.length)assert.equal(t.port,'A','everything now speaks to one output');
+    if(t.events.length)assert.equal(t.port,'A');
+  const snare=plan.legend.find(l=>l.fromLabel==='B14').to-1;
+  assert.equal(channelLabel(song,'A',snare),'E-Snare','the names follow');
+});
+
+// The tables move when the block before them has grown, as in one of the songs
+// this was checked against. Rebuild that situation from the reference file.
+test('Names are found when the block before them has grown',{skip:!existsSync(FILE)},()=>{
+  const old=bytes(),by=0x28a,at=0x21be,data=new Uint8Array(old);
+  data.set(old.subarray(at,at+0x508),at+by);
+  data.fill(0,at,at+by);
+  const view=new DataView(data.buffer);view.setUint32(0x41c,view.getUint32(0x41c)+by);
+  const {song}=inspectSon(data,'moved.SON');
+  assert.equal(song.patterns.find(p=>p.number===2).name,'Drums');
 });

@@ -53,6 +53,11 @@ function validate(project){
    for(const [key,value] of Object.entries(labels))
     if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||typeof value!=='string'||value.length>24)fail();
   }
+  if(s.studio.imported!==undefined){
+   if(!object(s.studio.imported))fail();
+   for(const [key,value] of Object.entries(s.studio.imported))
+    if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||value!==true)fail();
+  }
   if(s.studio.gm!==undefined){
    if(!object(s.studio.gm))fail();
    for(const [key,value] of Object.entries(s.studio.gm))

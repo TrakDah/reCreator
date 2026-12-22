@@ -45,7 +45,19 @@ export function previewVoice(program, channel) {
   if (program >= 8 && program < 16) return 'bell';
   return 'piano';
 }
+// In the original, drums often sat on a sampler's own channels. Without that
+// sampler, the preview picks a drum from the track name instead of a piano.
+export function drumByName(name) {
+  const text = String(name || '');
+  if (/hat|hh|cymb|ride|crash/i.test(text)) return 'hihat';
+  if (/snare|sd|clap|perc|rim|tom/i.test(text)) return 'snare';
+  if (/bd|kick|drum/i.test(text)) return 'kick';
+  return null;
+}
 export function channelSound(song, track) {
+  const chosen = song.channelSounds?.[channelKey(track.port, track.channel)] !== undefined;
+  const drum = song.drumsByName && !chosen && track.channel !== DRUM_CHANNEL ? drumByName(track.name) : null;
+  if (drum) return drum;
   return previewVoice(channelProgram(song, track.port, track.channel), track.channel);
 }
 let counter = 1000;
@@ -199,8 +211,15 @@ export function setChannelLabel(song, port, channel, name) {
   const studio = studioOf(song);
   const key = channelKey(port, channel);
   const clean = String(name || '').trim().slice(0, 24);
+  if (!studio.labels) studio.labels = {};
   if (clean) studio.labels[key] = clean; else delete studio.labels[key];
+  if (studio.imported) delete studio.imported[key];   // named by hand now
   return clean;
+}
+// A name that came from a .SON says what used to be there. It stays marked until
+// its port is connected to a device here, or the channel is renamed or re-patched.
+export function channelUnmapped(song, port, channel) {
+  return Boolean(song.studio?.imported?.[channelKey(port, channel)]) && !portOutput(song, port || 'A');
 }
 // Being General MIDI is a property of the cable, not of each channel: a Sound
 // Canvas on port B makes all sixteen of B's channels GM, kit included. Most
@@ -253,6 +272,7 @@ export function studioRows(song) {
     .sort((a, b) => PORTS.indexOf(a.port) - PORTS.indexOf(b.port) || a.channel - b.channel)
     .map(row => ({...row,
       label: channelLabel(song, row.port, row.channel),
+      unmapped: channelUnmapped(song, row.port, row.channel),
       program: channelProgram(song, row.port, row.channel),
       output: portOutput(song, row.port)}));
 }
@@ -277,6 +297,7 @@ export function repatchChannel(song, fromPort, channel, toPort) {
   // something is already at the destination, which we must not overwrite.
   if (studio.labels?.[from] && !studio.labels[to]) studio.labels[to] = studio.labels[from];
   if (studio.labels?.[from]) delete studio.labels[from];
+  if (studio.imported) { delete studio.imported[from]; delete studio.imported[to]; }
   const sounds = song.channelSounds;
   if (sounds && sounds[from] !== undefined) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];

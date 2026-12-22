@@ -1,8 +1,8 @@
 import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
-import {inspectSon} from './modules/son.js';
+import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {exportMidi} from './modules/midi.js';
@@ -159,7 +159,7 @@ function renderTracks(){
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
   $('trackList').innerHTML=p.tracks.map(t=>{
     const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0;
-    return `<div class="track-row ${state.trackId===t.id?'selected':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}">${t.port||'A'}${(l=>l?`<small> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
+    return `<div class="track-row ${state.trackId===t.id?'selected':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}${channelUnmapped(state.song,t.port,t.channel)?'. Name from the .SON, not mapped yet':''}">${t.port||'A'}${(l=>l?`<small${channelUnmapped(state.song,t.port,t.channel)?' class="unmapped"':''}> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
   }).join('');
 }
 function renderSettings(){
@@ -670,7 +670,7 @@ function drawStudio(){
   $('studioChannels').innerHTML=rows.length?rows.map(r=>{
     const gm=portIsGM(state.song,r.port);
     return `<div class="chan-row"><b>${r.port}${r.channel+1}</b>`+
-      `<input data-label="${r.key}" value="${esc(r.label)}" maxlength="24" placeholder="what is on this channel">`+
+      `<input data-label="${r.key}" ${r.unmapped?'class="unmapped" title="Name from the .SON, not mapped yet" ':''}value="${esc(r.label)}" maxlength="24" placeholder="what is on this channel">`+
       (gm?`<button data-prog="${r.key}">${esc(r.channel===9?'Drum Kit':GM_PROGRAMS[r.program])}</button>`
          :`<small>${r.tracks} track${r.tracks===1?'':'s'}</small>`)+
       '</div>';
@@ -698,6 +698,7 @@ $('studioChannels').addEventListener('change',e=>{
   const [port,channel]=field.dataset.label.split(':');
   change(`${port}${Number(channel)+1} named.`,
     ()=>{setChannelLabel(state.song,port,Number(channel),field.value);});
+  drawStudio();
 });
 $('studioChannels').addEventListener('click',e=>{
   const button=e.target.closest('[data-prog]');
@@ -1414,9 +1415,8 @@ $('sonFile').onchange=async e=>{
     line('Notes',r.notes,''),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
-      r.portPlan.fits
-        ? 'each was a separate synth, so each port and channel gets its own MIDI channel'
-        : `${r.portPlan.pairs} port and channel pairs, more than the sixteen a project holds`),
+      `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
+    line('Channel names',r.channelNames||'none',r.channelNames?'shown in amber until they are mapped':''),
     line('Pre-roll',r.preRollBars?`${r.preRollBars} bar`:'none','a bar before 1, for setup data'),
     line('Stop marker',r.stopMarker?'yes':'no','pattern 00 ends the song'),
     line('Per-occurrence mutes',`${r.mutes.rows-r.mutes.all_on} of ${r.mutes.rows}`,
@@ -1427,12 +1427,6 @@ $('sonFile').onchange=async e=>{
           : 'varied, but without strong corroboration'),
   ];
   const notes=[];
-  if(r.portPlan.legend)
-    notes.push('Channels reassigned: '+r.portPlan.legend
-      .map(l=>`${l.fromLabel}\u2192${l.to}`).join(', ')+
-      '. Folding the ports together instead would put three different synths on channel 1.');
-  else if(!r.portPlan.fits)
-    notes.push('This song uses more port and channel pairs than one project can hold, so the original channel numbers were kept and some instruments will share one.');
   if(r.confidence!=='high')
     notes.push('This file does not carry the bytes the reference song starts with, so every offset below is a guess.');
   if(r.warnings.length)
@@ -1441,12 +1435,16 @@ $('sonFile').onchange=async e=>{
     `Read but not understood, so left off: ${r.unread.join(', ')}.`);
   notes.push('The mute reading is corroborated by the music it produces but has never been checked against original hardware. Listen before trusting it.');
   $('sonReport').innerHTML=`<p><b>${esc(r.name)}</b></p><table id="timingTable"><tbody>${rows.join('')}</tbody></table>`+
+    (r.portPlan.fits&&r.ports.some(p=>p!=='A')
+      ?'<label class="son-fold"><input type="checkbox" id="sonFold"> I only have one synth: move everything to port A and renumber the channels</label>':'')+
     notes.map(n=>`<p class="small-note">${esc(n)}</p>`).join('');
   $('sonDialog').showModal();
 };
 $('sonOpen').onclick=()=>{
   if(!sonPending)return;
-  const loaded=sonPending;sonPending=null;$('sonDialog').close();
+  const loaded=sonPending;sonPending=null;
+  if($('sonFold')?.checked)applyPortPlan(loaded.song,loaded.report.portPlan);
+  $('sonDialog').close();
   engine.stop();engine.setLoop(false);
   change('SON file opened. Undo restores the previous project.',()=>{
     state.song=loaded.song;

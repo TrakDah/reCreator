@@ -8,7 +8,18 @@
 const PPQ = 192;
 const ORIGIN = 7680;
 const POINTER_TABLE = 0x440;
-const PATTERN_NAMES = 0x21be;
+// A block that can grow sits before these tables, so they are found from the
+// pointer to it. In a song where it has its usual size, the pattern names are
+// at 0x21be and the names for ports E and F at 0x25a6.
+const FRONT_BLOCK_POINTER = 0x41c;
+const FRONT_BLOCK_USUAL = 0x2092;
+const PATTERN_NAMES_AFTER = 0x12c;
+const UNITOR_NAMES_AFTER = 0x514;
+// Channel names are nine bytes each: eight characters and a zero. The first is
+// the word "original", then A1 to A16, B1 to B16 and so on.
+const CHANNEL_NAMES = 0x64;
+const CHANNEL_NAME_SIZE = 9;
+const PATTERN_NAMES = FRONT_BLOCK_USUAL + PATTERN_NAMES_AFTER;
 const ARRANGE_POINTER = 0x40c;
 const MIN_TRACK_POINTER = 0x1d40;
 const MAX_PATTERNS = 100;
@@ -118,6 +129,27 @@ function readTrack(data, pointer, warn) {
   };
 }
 
+// The factory names say only which box would add the port, so they are not names.
+const PLACEHOLDER = /^\*\s*(ExPort|UNIT\.[EF])$/i;
+function readChannelNames(data, unitorNames) {
+  const names = {};
+  const read = (at, port, count) => {
+    const entries = [];
+    for (let i = 0; i < count; i += 1) {
+      const from = at + i * CHANNEL_NAME_SIZE;
+      if (data[from + 8] !== 0) return;          // not a table of names after all
+      entries.push(label(data.subarray(from, from + 8)).replace(/\s+/g, ' '));
+    }
+    entries.forEach((name, i) => {
+      if (/[\p{L}\p{N}]/u.test(name) && !PLACEHOLDER.test(name))
+        names[`${portLetter(port + (i >> 4))}:${i & 15}`] = name;
+    });
+  };
+  read(CHANNEL_NAMES + CHANNEL_NAME_SIZE, 0, 64);
+  if (unitorNames + 32 * CHANNEL_NAME_SIZE <= data.length) read(unitorNames, 4, 32);
+  return names;
+}
+
 function readSong(bytes, filename) {
   const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const warn = new Warnings();
@@ -131,6 +163,10 @@ function readSong(bytes, filename) {
       'The first two bytes are 0x' + magic.toString(16).padStart(4, '0') +
       ', not the 0x3b9e seen in the reference song. This is probably a different Notator version, and every offset below is a guess.');
   }
+
+  const front = u32(data, FRONT_BLOCK_POINTER);
+  const frontBlock = front >= MIN_TRACK_POINTER && front + UNITOR_NAMES_AFTER < data.length ? front : FRONT_BLOCK_USUAL;
+  const patternNames = frontBlock + PATTERN_NAMES_AFTER;
 
   const patterns = [];
   const cache = new Map();
@@ -149,7 +185,7 @@ function readSong(bytes, filename) {
     if (tracks.length) {
       patterns.push({
         number: p,
-        name: label(data.subarray(PATTERN_NAMES + p * 8, PATTERN_NAMES + p * 8 + 8)),
+        name: label(data.subarray(patternNames + p * 8, patternNames + p * 8 + 8)),
         tracks,
       });
     }
@@ -190,7 +226,7 @@ function readSong(bytes, filename) {
         offset: pos,
         raw: Array.from(raw, (b) => b.toString(16).padStart(2, '0')).join(''),
         pattern,
-        pattern_name: label(data.subarray(PATTERN_NAMES + pattern * 8, PATTERN_NAMES + pattern * 8 + 8)),
+        pattern_name: label(data.subarray(patternNames + pattern * 8, patternNames + pattern * 8 + 8)),
         chain: 'ABCD'[raw[5]],
         tick,
         bar_assuming_4_4: 1 + tick / 768,
@@ -232,6 +268,7 @@ function readSong(bytes, filename) {
     ticks_per_bar_header: u16(data, 0x22),
     stored_tick_origin_assumed: ORIGIN,
     stop_tick: stop,
+    channel_names: readChannelNames(data, frontBlock + UNITOR_NAMES_AFTER),
     patterns,
     arrangement,
     warnings: warn.items.map(({ severity, area, message, count }) => ({ severity, area, message, count })),
@@ -625,6 +662,11 @@ export function sonToSong(decoded, warn) {
     bpm: decoded.bpm_used, beatsPerBar: Math.max(1, Math.round(barTicks / PPQ)), beatUnit: 4,
     quantizeMode: 'musical2', capture: {range: 24, strength: 100},
     channelSounds: {}, patterns: [], arrangement: [],
+    // The built-in synth has no kit on these channels, so it goes by track name.
+    drumsByName: true,
+    // Names from the file stay marked until the channel is mapped in the studio.
+    studio: {labels: {...decoded.channel_names}, outputs: {},
+      imported: Object.fromEntries(Object.keys(decoded.channel_names || {}).map(key => [key, true]))},
   };
   const wanted = new Set(decoded.arrangement.map(row => row.pattern));
   for (const source of decoded.patterns) wanted.add(source.number);
@@ -668,8 +710,9 @@ export function sonToSong(decoded, warn) {
 const beatTicksOf = song => PPQ * 4 / (song.beatUnit || 4);
 
 
-// The original addressed several MIDI outputs, each a separate synth, and one
-// project here speaks to a single output of sixteen channels. Folding the ports
+// The original addressed several MIDI outputs, each a separate synth. Ports and
+// channels are kept as they were; this plan is for playing such a song on one
+// synth of sixteen channels, on request. Simply folding the ports
 // together would collide them -- three ports using channel 1 would become one
 // sound. Instead each port/channel pair is given a channel of its own, which
 // fits whenever a song uses sixteen pairs or fewer.
@@ -708,6 +751,14 @@ export function planPorts(song) {
 
 export function applyPortPlan(song, plan) {
   if (!plan.fits) return song;
+  // The names and their marks follow the channels to their new numbers.
+  const {labels = {}, imported = {}} = song.studio || {};
+  const moved = {labels: {}, imported: {}};
+  for (const [from, to] of plan.map) {
+    if (labels[from]) moved.labels[`A:${to}`] = labels[from];
+    if (imported[from]) moved.imported[`A:${to}`] = true;
+  }
+  if (song.studio) Object.assign(song.studio, moved);
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
       const to = plan.map.get(`${track.port}:${track.channel}`);
@@ -724,7 +775,6 @@ export function inspectSon(bytes, name) {
   const decoded = readSong(bytes, name);
   const {song, preRoll} = sonToSong(decoded, warn);
   const plan = planPorts(song);
-  applyPortPlan(song, plan);
   const notes = song.patterns.reduce((sum, p) =>
     sum + p.tracks.reduce((n, t) => n + t.events.length, 0), 0);
   const ports = new Set();
@@ -742,8 +792,8 @@ export function inspectSon(bytes, name) {
       chains: Array.from(chains).sort(),
       ports: Array.from(ports).sort(),
       preRollBars: preRoll ? Math.abs(preRoll) / (song.beatsPerBar * PPQ) : 0,
-      ports: plan.legend ? plan.legend.map(l => l.fromLabel.replace(/\d+$/, '')).filter((v, i, a) => a.indexOf(v) === i).sort() : [],
       portPlan: plan,
+      channelNames: Object.keys(song.studio.labels).length,
       stopMarker: Boolean(stop && song.arrangement.some(e => e.patternId === stop.id)),
       mutes: evidence,
       warnings: decoded.warnings,

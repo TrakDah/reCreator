@@ -19,15 +19,18 @@ export function exportMidi(song){
   const conductor=chunk([{tick:0,bytes:meta(3,song.title)},{tick:0,bytes:meta(81,int(Math.round(60000000/song.bpm),3))},
     {tick:0,bytes:meta(88,[song.beatsPerBar,Math.log2(song.beatUnit||4),24,8])}],built.end-shift);
   for(const n of built.notes){
-    const key=`${n.trackId}/${n.instrument}/${n.channel}`;
+    const key=`${n.trackId}/${n.instrument}/${n.port||'A'}/${n.channel}`;
     if(!groups.has(key))groups.set(key,{name:n.trackName||n.instrument,instrument:n.instrument,channel:n.channel,port:n.port,events:[]});
     const events=groups.get(key).events;
     events.push({tick:n.tick-shift,order:1,bytes:[0x90|n.channel,n.pitch,n.velocity]},
       {tick:n.tick+n.length-shift,order:0,bytes:[0x80|n.channel,n.pitch,0]});
   }
   const tracks=[conductor];
+  const severalPorts=new Set([...groups.values()].map(g=>g.port||'A')).size>1;
   for(const g of groups.values()){
     g.events.unshift({tick:0,order:-3,bytes:meta(3,g.name)});
+    // B1 and A1 are different synths; the port event keeps them apart in the file.
+    if(severalPorts)g.events.unshift({tick:0,order:-4,bytes:meta(33,[Math.max(0,'ABCDEF'.indexOf(g.port||'A'))])});
     // One program change per channel, from the GM assignment, not the preview voice.
     // Only a port declared General MIDI is told which program to load; a synth
     // with its own patches must be left alone.
