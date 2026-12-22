@@ -2,7 +2,7 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {exportMidi} from './modules/midi.js';
@@ -19,7 +19,7 @@ function setSessionName(name){
 }
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
-midiOut.onports=()=>{if($('studioDialog').open)drawStudio();};
+midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
 const state={song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
@@ -48,12 +48,12 @@ function change(label,fn){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
   past.push(before);if(past.length>80)past.shift();future.length=0;
-  engine.setSong(state.song,playbackOptions());render();message(label);
+  syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
   const from=back?past:future,to=back?future:past;if(!from.length)return;
   to.push(snapshot());Object.assign(state,from.pop());normalizeSelection();
-  engine.setSong(state.song,playbackOptions());render();message(back?'Last change undone.':'Change redone.');
+  syncPorts();engine.setSong(state.song,playbackOptions());render();message(back?'Last change undone.':'Change redone.');
 }
 function selectEntry(id){
   const e=entryOf(state.song,id);if(!e)return;
@@ -76,6 +76,7 @@ function sound(pitch,velocity,length,instrument){
   if(!state.midiOut)return;
   const track=currentTrack();
   engine.audition({pitch:clamp(Math.round(pitch),0,127),velocity:clamp(Math.round(velocity),1,127),length,
+    port:track.port||'A',channel:track.channel,sendProgram:sendsProgram(state.song,track),
     program:channelProgram(state.song,track.port,track.channel)},channelSound(state.song,track))
     .then(()=>soundReady()).catch(e=>message(e.message));
 }
@@ -281,7 +282,7 @@ function renderMatrix(){
   for(let pitch=min;pitch<=max;pitch++){
     const x=label+(pitch-min)*cell,black=[1,3,6,8,10].includes(pitch%12);
     keys.push(`<rect data-key="${pitch}" x="${x}" width="${cell}" height="${black?20:29}" fill="${black?'#303d33':'#fafbf4'}" stroke="#85927d" stroke-width=".5"><title>${noteName(pitch)}</title></rect>`);
-    if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-1}</text>`);
+    if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-2}</text>`);
   }
   $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
 }
@@ -289,9 +290,9 @@ function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
   $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));$('follow').textContent=`CATCH ${state.follow?'●':'○'}`;
-  $('playLabel').textContent=engine.playing?'PAUSE':engine.position>0&&engine.position<engine.timeline.end?'CONT':'START';
-  $('play').querySelector('.play-icon').textContent=engine.playing?'Ⅱ':'▶';$('play').setAttribute('aria-label',engine.playing?'Pause playback':'Start playback');
-  $('play').disabled=state.starting;
+  $('contLabel').textContent=engine.playing?'PAUSE':'CONT';
+  $('cont').setAttribute('aria-label',engine.playing?'Pause playback':'Continue playback');
+  $('play').disabled=$('cont').disabled=state.starting;
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
     const e2=position(state.song,right);$('rightLocator').value=`${pad(e2.bar,3)} ${e2.beat}`;}
@@ -299,6 +300,34 @@ function renderTransport(){
     const l=position(state.song,left);$('leftLocator').value=`${pad(l.bar,3)} ${l.beat}`;}
 }
 engine.onstate=renderTransport;
+// Notator's transport. START always begins at its start position: the left
+// locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
+function startPosition(){
+  if(engine.loop)return state.leftLocator??engine.timeline.start??0;
+  const entry=state.scope==='arrange'?currentEntry():null;
+  if(!entry)return state.scope==='arrange'?engine.timeline.start||0:0;
+  const bar=barTicks(state.song);
+  return Math.floor(entry.start/bar)*bar;
+}
+function startPlayback(){
+  if(state.starting)return;
+  engine.seek(startPosition());
+  if(engine.playing)return message('Restarted.');
+  return togglePlay();
+}
+// The first STOP stays where it is, so CONT can go on from there. STOP again
+// returns to 1 1 1 1, and with CATCH on the list goes with it.
+function stopPlayback(){
+  if(engine.playing){engine.pause();return message('Stopped. CONT goes on from here, STOP again returns to 1 1 1 1.');}
+  engine.seek(0);
+  if(state.arrangeCatch&&state.scope==='arrange'){
+    const first=state.song.arrangement.filter(e=>e.start<=0&&effectiveEnd(state.song,e)>0)
+      .sort((a,b)=>a.start-b.start||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
+    if(first&&first.id!==state.entryId)selectEntry(first.id);
+  }
+  renderTransport();message('Back at 1 1 1 1.');
+}
+// CONT and the space bar: pause, or go on from the current position.
 async function togglePlay(){
   if(state.starting)return;
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
@@ -600,17 +629,22 @@ $('closeGhost').onclick=()=>$('ghostDialog').close();
 $('closeSound').onclick=()=>$('soundDialog').close();
 
 // ---- MIDI studio ---------------------------------------------------------
-let studioDevices=[];
+let studioDevices=[],boundPorts='null';
 function bindPorts(){
   // One output per port. A port with nothing assigned, or whose device is gone,
-  // falls back rather than going silent, and says which.
-  const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
-  const first=resolved.find(p=>p.resolved);
-  const chosen=first?studioDevices.find(d=>d.name===first.resolved):null;
-  midiOut.select(chosen?chosen.id:'');
-  engine.setSink(chosen?midiOut:null);
-  return resolved;
+  // falls back rather than going silent, and the studio view says which.
+  const routing=portRouting(state.song,studioDevices.map(d=>d.name));
+  const ids=routing?Object.fromEntries(Object.entries(routing)
+    .map(([port,name])=>[port,studioDevices.find(d=>d.name===name).id])):null;
+  const key=JSON.stringify(ids);
+  if(key===boundPorts)return;
+  boundPorts=key;
+  engine.setSink(null);            // releases whatever still sounds on the old route
+  const active=midiOut.route(ids);
+  engine.setSink(active?midiOut:null);
 }
+// Opening a project or undoing can change the wiring as well as the music.
+function syncPorts(){if(studioDevices.length)bindPorts();}
 function studySummary(){
   const bound=resolveOutputs(state.song,studioDevices.map(d=>d.name))
     .filter(p=>p.used&&p.state==='bound').length;
@@ -647,7 +681,7 @@ $('openStudio').onclick=async()=>{
   $('studioDialog').showModal();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
   catch(error){ studioDevices=[]; message(error.message); }
-  drawStudio();
+  bindPorts();drawStudio();
 };
 $('closeStudio').onclick=()=>$('studioDialog').close();
 $('studioPorts').addEventListener('change',e=>{
@@ -677,14 +711,9 @@ function askGhostCopy(track){
   const from=patternOf(state.song,track.ghostOf.patternId);
   $('ghostCopyText').textContent=
     `Track ${pad(track.id)} is a ghost of P${pad(from.number)} / ${pad(source.id)} and holds no events of its own.`;
-  const baked=[];
-  if(trackDelay(track))baked.push(`delay ${formatDelay(trackDelay(track),{ms:state.delayMs,bpm:state.song.bpm})}`);
-  if(track.transpose)baked.push(`transpose ${track.transpose>0?'+':''}${track.transpose}`);
-  if(track.velocityOffset)baked.push(`velocity ${track.velocityOffset>0?'+':''}${track.velocityOffset}`);
   $('ghostCopyDetail').innerHTML=[
     `${source.events.length} notes are copied in, and the link to the source is dropped.`,
-    baked.length?`Its ${baked.join(', ')} ${baked.length>1?'are':'is'} written into the notes, then cleared.`
-      :'It has no delay, transpose or velocity offset to write in.',
+    'The track keeps its own settings, and takes LOOP and QUANTIZE from the source.',
     'Later edits to the source will no longer reach this track.',
   ].map(line=>`<li>${esc(line)}</li>`).join('');
   $('ghostCopyDialog').showModal();
@@ -843,7 +872,7 @@ $('rightLocator').onchange=e=>{
   state.rightLocator=tick;engine.setCycleRange(state.leftLocator??0,tick);render();
 };
 $('forward').onclick=()=>engine.seek(engine.getPosition()+barTicks(state.song));
-$('cont').onclick=()=>{if(!engine.playing)$('play').click();};
+$('cont').onclick=togglePlay;
 $('undoTransport').onclick=()=>$('undo').click();
 $('patternNumber').onchange=e=>{
   const number=Math.round(Number(e.target.value));
@@ -859,7 +888,7 @@ $('trackNumber').onchange=e=>{
   selectTrack(id);
 };
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,select,textarea')||e.target.isContentEditable)return;
+  if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
   if($('eventWindow')&&$('eventWindow').contains(e.target))return;
   const row=e.target.closest?.('[data-track]');
   if(e.key==='Enter'&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
@@ -1006,7 +1035,7 @@ $('trackLoop').onchange=e=>{
 };
 $('tempo').onchange=e=>{const bpm=Number(e.target.value);if(Number.isFinite(bpm))change('Tempo changed.',()=>{state.song.bpm=clamp(Math.round(bpm),40,220);});};
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
-$('play').onclick=togglePlay;$('stop').onclick=()=>{engine.stop();message('Stopped.');};$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
+$('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
@@ -1109,7 +1138,7 @@ function applyEdit(id,kind,text){
   const end=editorTicks(state.song,currentPattern());
   if(kind==='d1'){const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
     if(pitch===null||!(pitch>=0&&pitch<=127))
-      {message('Enter a note such as C4, D#5, or a MIDI number 0–127.');return renderEvents();}
+      {message('Enter a note such as C3, D#4, or a MIDI number 0–127.');return renderEvents();}
     return change('Pitch changed.',()=>{note.pitch=pitch;});}
   if(kind==='d2'){const v=Number(text);if(!Number.isFinite(v))return renderEvents();
     return change('Velocity changed.',()=>{note.velocity=clamp(Math.round(v),1,127);});}

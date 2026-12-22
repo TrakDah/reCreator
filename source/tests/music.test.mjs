@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDemo,MELODY} from '../dist/modules/demo.js';
-import {GM_PROGRAMS,programName,channelProgram,setChannelProgram,previewVoice,DRUM_CHANNEL,editorTicks,EDITOR_HEADROOM_BARS,trackOf,clearTrack,initTrack,swapTracks,songStop,songTicks,entryEnd,slotEnd,MIN_START_BARS,songStart,ensurePattern,createPattern,ghostCandidates,positionParts,parsePosition,setOccurrenceLength,patternBars,orderedChain,effectiveEnd,compile,setSignature,ghostSource,eventsOf,canGhost,chainMuted,toggleChainMute,barTicks,patternOf,patternTicks,addEntry,duplicateEntry,relocateEntry,toggleMute,noteNumber,noteName} from '../dist/modules/model.js';
+import {setPortGM,GM_PROGRAMS,programName,channelProgram,setChannelProgram,previewVoice,DRUM_CHANNEL,editorTicks,EDITOR_HEADROOM_BARS,trackOf,clearTrack,initTrack,swapTracks,songStop,songTicks,entryEnd,slotEnd,MIN_START_BARS,songStart,ensurePattern,createPattern,ghostCandidates,positionParts,parsePosition,setOccurrenceLength,patternBars,orderedChain,effectiveEnd,compile,setSignature,ghostSource,eventsOf,canGhost,chainMuted,toggleChainMute,barTicks,patternOf,patternTicks,addEntry,duplicateEntry,relocateEntry,toggleMute,noteNumber,noteName} from '../dist/modules/model.js';
 import {exportMidi} from '../dist/modules/midi.js';
 import {importThrough} from '../dist/modules/importers.js';
 
@@ -37,9 +37,9 @@ test('Duplicate keeps independent mute arrays and move/relocate keep patterns an
   toggleMute(copy,1);assert.ok(!a.muted.includes(1));relocateEntry(s,copy.id,copy.chain,0);assert.equal(copy.start,0);
   relocateEntry(s,copy.id,'D',2*barTicks(s));assert.equal(copy.chain,'D');assert.equal(copy.start,2*barTicks(s));
 });
-test('Note-name inputs accept sharps, flats and MIDI octave convention',()=>{
-  assert.equal(noteNumber('C4'),60);assert.equal(noteNumber('D#5'),75);assert.equal(noteNumber('Bb3'),58);assert.equal(noteNumber('C-1'),0);
-  assert.equal(noteNumber('H7'),null);assert.equal(noteNumber('C99'),null);assert.equal(noteName(60),'C4');
+test('Note-name inputs accept sharps and flats, with Notator octaves (C-2 to G8)',()=>{
+  assert.equal(noteNumber('C3'),60);assert.equal(noteNumber('D#4'),75);assert.equal(noteNumber('Bb2'),58);assert.equal(noteNumber('C-2'),0);assert.equal(noteNumber('G8'),127);
+  assert.equal(noteNumber('H7'),null);assert.equal(noteNumber('C99'),null);assert.equal(noteName(60),'C3');assert.equal(noteName(127),'G8');
 });
 function readMidi(data){
   const view=new DataView(data.buffer,data.byteOffset,data.byteLength);assert.equal(new TextDecoder().decode(data.slice(0,4)),'MThd');assert.equal(view.getUint16(12),192);
@@ -467,6 +467,7 @@ test('The MIDI file carries the real program, not the preview voice',()=>{
   const track=song.patterns[0].tracks[0];
   setChannelProgram(song,track.port,track.channel,48);
   assert.equal(previewVoice(48,track.channel),'pad','preview only approximates it');
+  setPortGM(song,track.port||'A',true);     // only a GM port is told which program to load
   const bytes=exportMidi(song);
   // a program change for that channel must carry 48
   let found=false;

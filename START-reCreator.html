@@ -466,8 +466,8 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
         <div class="pair"><button id="drop" class="ghost-btn" disabled title="Not implemented yet">DROP</button><button id="undoTransport">UNDO</button></div>
         <div class="pair"><button id="punch" class="ghost-btn" disabled title="Not implemented yet">PUNCH</button><button id="record" class="ghost-btn" disabled title="Not implemented yet">RECORD</button></div>
         <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
-        <div class="pair"><button id="stop">STOP</button><button id="cont">CONT</button></div>
-        <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span><kbd>Space</kbd></button>
+        <div class="pair"><button id="stop">STOP</button><button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button></div>
+        <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
         <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
         
       </section>
@@ -482,11 +482,11 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
         <button id="snap" class="modal-button" aria-pressed="true">SNAP</button><button id="midiOut" class="modal-button" aria-pressed="true">MIDI OUT</button>
         <div class="modal-group" role="group" aria-label="Lower view"><button id="viewMatrix" class="modal-button" aria-pressed="true">MATRIX</button><button id="viewVelocity" class="modal-button" aria-pressed="false">VELOCITY</button></div>
-        <label>LOWEST C<select id="lowestC"><option value="0">C−1</option><option value="12">C0</option><option value="24">C1</option><option value="36">C2</option><option value="48" selected>C3</option><option value="60">C4</option><option value="72">C5</option><option value="84">C6</option></select></label>
+        <label>LOWEST C<select id="lowestC"><option value="0">C−2</option><option value="12">C−1</option><option value="24">C0</option><option value="36">C1</option><option value="48" selected>C2</option><option value="60">C3</option><option value="72">C4</option><option value="84">C5</option></select></label>
       </aside>
       <div class="event-main">
         <div class="event-list-scroll" id="eventListScroll"><table class="event-list"><colgroup><col class="event-time-col"><col class="c-bar"><col class="c-beat"><col class="c-div"><col class="c-tick"><col class="c-status"><col class="c-chan"><col class="c-d1"><col class="c-d2"><col class="c-len"></colgroup><thead><tr><th class="time-th"><div id="eventTimeRuler" class="event-time-ruler" aria-label="One bar"></div><span class="col-splitter" id="colSplitter" role="separator" aria-label="Drag to resize column"></span></th><th>BAR</th><th id="legendBeats">4</th><th id="legendDivs">16</th><th id="legendTicks">768</th><th>STATUS</th><th>CHANNEL</th><th>-1-</th><th>-2-</th><th>LENGTH/INFO</th></tr></thead><tbody id="eventRows"></tbody></table></div>
-        <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="matrixRange">C3–B7</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="matrixRange">C2–B6</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
       </div>
     </div>
     
@@ -522,7 +522,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. The Delete key still clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> starts or pauses; <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. SON import and the disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. The Delete key still clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -824,6 +824,19 @@ function portsInUse(song) {
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
 
+// Which device each of the six ports plays through, as {A: name, ...}, or null
+// for the built-in synth. Until a port is connected to a device that is really
+// there, nothing leaves the app. After that, ports without a device of their own
+// share the first available one, which is the fallback the studio view shows.
+function portRouting(song, available) {
+  const names = available || [];
+  if (!PORTS.some(port => names.includes(portOutput(song, port)))) return null;
+  return Object.fromEntries(PORTS.map(port => {
+    const wanted = portOutput(song, port);
+    return [port, names.includes(wanted) ? wanted : names[0]];
+  }));
+}
+
 // A port whose device is missing is not silenced: it falls back and says so.
 function resolveOutputs(song, available) {
   const names = new Set(available || []);
@@ -995,11 +1008,12 @@ function songStop(song) {
   return stops.length ? Math.min(...stops) : Infinity;
 }
 function songStart(song) { return Math.min(0, ...song.arrangement.map(e => e.start)); }
-function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-1); }
+// Notator calls MIDI note 60 C3, so the range runs from C-2 to G8.
+function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-2); }
 function noteNumber(text) {
   const m=String(text).trim().replace('♯','#').replace('♭','b').match(/^([a-g])([#b]?)(-?\d)$/i);
   if (!m) return null;
-  const n=(Number(m[3])+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?-1:0);
+  const n=(Number(m[3])+2)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?-1:0);
   return n>=0&&n<=127?n:null;
 }
 function position(song,tick) {
@@ -1076,22 +1090,14 @@ function materialiseGhost(song, pattern, trackId) {
   const track = trackOf(pattern, trackId);
   const source = ghostSource(song, track);
   if (!source) return null;
-  // The ghost's parameters are baked into the copied events, then cleared, so
-  // the track sounds exactly as the ghost did but describes itself in its notes.
-  const delay = trackDelay(track), shift = track.transpose || 0, lift = track.velocityOffset || 0;
-  track.events = source.events.map(event => ({
-    ...event,
-    id: uid('note'),
-    tick: Math.max(0, event.tick + delay),
-    pitch: Math.max(0, Math.min(127, event.pitch + shift)),
-    velocity: Math.max(1, Math.min(127, event.velocity + lift)),
-  }));
-  track.delay = 0;
-  track.transpose = 0;
-  track.velocityOffset = 0;
-  // LOOP is the one parameter that cannot be baked into the notes. It came from
-  // the source, so it is carried across; zeroing it would silence the repeats.
+  // The manual (6-22): the source's events are copied in and the track keeps its
+  // own parameters. Playback applies them just as it did for the ghost, so
+  // nothing is written into the notes and the copy sounds the same.
+  track.events = source.events.map(event => ({...event, id: uid('note')}));
+  // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
+  track.quantize = trackQuantize(source);
+  track.groove = trackGroove(source);
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -1207,7 +1213,10 @@ function clearTrack(song, pattern, id) {
   const track = trackOf(pattern, id);
   if (!track) return null;
   forgetGhostsOf(song, pattern.id, id);
-  Object.assign(track, {name:'', instrument:'piano', channel:0, transpose:0, velocityOffset:0, loop:false, events:[]});
+  // Every parameter goes back to its default. A leftover HIDE or zone would keep
+  // whatever is written here next from being heard.
+  Object.assign(track, {name:'', instrument:'piano', channel:0, port:'A', transpose:0, velocityOffset:0,
+    compress:1, quantize:1, groove:null, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[]});
   delete track.ghostOf;
   for (const entry of song.arrangement)
     if (entry.patternId === pattern.id) entry.muted = entry.muted.filter(x => x !== id);
@@ -1246,7 +1255,7 @@ function swapTracks(song, pattern, a, b) {
   }
 }
 
-return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,repatchChannel,portsInUse,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryEnd,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
+return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryEnd,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
 modules["rson"] = (()=>{
 const {PPQ,CHAINS,INSTRUMENTS} = modules["model"];
@@ -1354,8 +1363,9 @@ const PROGRAM_LEAD = 8; // ms
 class MidiOut {
   constructor() {
     this.access = null;
-    this.port = null;
-    this.programs = new Map();
+    this.port = null;          // the one device, when every port shares it
+    this.routes = new Map();   // 'A'..'F' -> device, when ports have their own
+    this.programs = new Map(); // device -> channel -> last program sent
     this.onports = () => {};
   }
 
@@ -1401,43 +1411,65 @@ class MidiOut {
   select(id) {
     this.allNotesOff();
     this.programs.clear();
+    this.routes.clear();
     this.port = null;
     if (!id || !this.access) return null;
     for (const port of this.access.outputs.values()) if (port.id === id) this.port = port;
     return this.port ? { id: this.port.id, name: this.port.name } : null;
   }
 
-  get active() { return Boolean(this.port); }
+  // Give each port letter its own device, by id. Two letters may share one.
+  route(ids) {
+    this.allNotesOff();
+    this.programs.clear();
+    this.routes.clear();
+    this.port = null;
+    for (const [letter, id] of Object.entries(ids || {})) {
+      const device = this.portFor(id, 'outputs');
+      if (device) this.routes.set(letter, device);
+    }
+    return this.active;
+  }
+
+  deviceFor(letter) { return this.routes.get(letter || 'A') || this.port; }
+  devices() { return new Set([...this.routes.values(), this.port].filter(Boolean)); }
+
+  get active() { return this.devices().size > 0; }
 
   // when and duration are milliseconds in the performance.now() domain, which
   // is what Web MIDI timestamps use. The caller converts from its own clock.
   play(note, when, duration) {
-    if (!this.port) return;
+    const device = this.deviceFor(note.port);
+    if (!device) return;
     const at = Math.max(performance.now(), when);
     const channel = (note.channel || 0) & 15;
     const pitch = Math.max(0, Math.min(127, Math.round(note.pitch)));
     const velocity = Math.max(1, Math.min(127, Math.round(note.velocity)));
     const program = Number.isFinite(note.program) ? note.program : 0;
     const allowed = note.sendProgram !== false;
-    if (allowed && channel !== DRUM_CHANNEL && this.programs.get(channel) !== program) {
-      this.programs.set(channel, program);
+    if (allowed && channel !== DRUM_CHANNEL && this.programs.get(device)?.get(channel) !== program) {
+      if (!this.programs.has(device)) this.programs.set(device, new Map());
+      this.programs.get(device).set(channel, program);
       // Ahead of the note: at an identical timestamp a synth may sound the note
       // before it has switched program, giving the channel's previous sound.
-      this.port.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
+      device.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
     }
-    this.port.send([0x90 | channel, pitch, velocity], at);
-    this.port.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
+    device.send([0x90 | channel, pitch, velocity], at);
+    device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
   }
 
   allNotesOff() {
-    if (!this.port) return;
+    for (const device of this.devices()) this.silence(device);
+  }
+
+  silence(device) {
     // Notes are handed to the MIDI layer ahead of time, so stopping has to empty
     // that queue first. Otherwise queued Note Ons still sound after STOP, and
     // queued Note Offs arrive during the next run and cut notes short.
-    if (typeof this.port.clear === 'function') this.port.clear();
+    if (typeof device.clear === 'function') device.clear();
     for (let channel = 0; channel < 16; channel += 1) {
-      this.port.send([0xb0 | channel, 123, 0]);
-      this.port.send([0xb0 | channel, 120, 0]);
+      device.send([0xb0 | channel, 123, 0]);
+      device.send([0xb0 | channel, 120, 0]);
     }
   }
 }
@@ -2673,7 +2705,7 @@ const {saveRson,openRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
-const {orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {exportMidi} = modules["midi"];
@@ -2690,7 +2722,7 @@ function setSessionName(name){
 }
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
-midiOut.onports=()=>{if($('studioDialog').open)drawStudio();};
+midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
 const state={song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
@@ -2719,12 +2751,12 @@ function change(label,fn){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
   past.push(before);if(past.length>80)past.shift();future.length=0;
-  engine.setSong(state.song,playbackOptions());render();message(label);
+  syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
   const from=back?past:future,to=back?future:past;if(!from.length)return;
   to.push(snapshot());Object.assign(state,from.pop());normalizeSelection();
-  engine.setSong(state.song,playbackOptions());render();message(back?'Last change undone.':'Change redone.');
+  syncPorts();engine.setSong(state.song,playbackOptions());render();message(back?'Last change undone.':'Change redone.');
 }
 function selectEntry(id){
   const e=entryOf(state.song,id);if(!e)return;
@@ -2747,6 +2779,7 @@ function sound(pitch,velocity,length,instrument){
   if(!state.midiOut)return;
   const track=currentTrack();
   engine.audition({pitch:clamp(Math.round(pitch),0,127),velocity:clamp(Math.round(velocity),1,127),length,
+    port:track.port||'A',channel:track.channel,sendProgram:sendsProgram(state.song,track),
     program:channelProgram(state.song,track.port,track.channel)},channelSound(state.song,track))
     .then(()=>soundReady()).catch(e=>message(e.message));
 }
@@ -2952,7 +2985,7 @@ function renderMatrix(){
   for(let pitch=min;pitch<=max;pitch++){
     const x=label+(pitch-min)*cell,black=[1,3,6,8,10].includes(pitch%12);
     keys.push(`<rect data-key="${pitch}" x="${x}" width="${cell}" height="${black?20:29}" fill="${black?'#303d33':'#fafbf4'}" stroke="#85927d" stroke-width=".5"><title>${noteName(pitch)}</title></rect>`);
-    if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-1}</text>`);
+    if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-2}</text>`);
   }
   $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
 }
@@ -2960,9 +2993,9 @@ function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
   $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));$('follow').textContent=`CATCH ${state.follow?'●':'○'}`;
-  $('playLabel').textContent=engine.playing?'PAUSE':engine.position>0&&engine.position<engine.timeline.end?'CONT':'START';
-  $('play').querySelector('.play-icon').textContent=engine.playing?'Ⅱ':'▶';$('play').setAttribute('aria-label',engine.playing?'Pause playback':'Start playback');
-  $('play').disabled=state.starting;
+  $('contLabel').textContent=engine.playing?'PAUSE':'CONT';
+  $('cont').setAttribute('aria-label',engine.playing?'Pause playback':'Continue playback');
+  $('play').disabled=$('cont').disabled=state.starting;
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
     const e2=position(state.song,right);$('rightLocator').value=`${pad(e2.bar,3)} ${e2.beat}`;}
@@ -2970,6 +3003,34 @@ function renderTransport(){
     const l=position(state.song,left);$('leftLocator').value=`${pad(l.bar,3)} ${l.beat}`;}
 }
 engine.onstate=renderTransport;
+// Notator's transport. START always begins at its start position: the left
+// locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
+function startPosition(){
+  if(engine.loop)return state.leftLocator??engine.timeline.start??0;
+  const entry=state.scope==='arrange'?currentEntry():null;
+  if(!entry)return state.scope==='arrange'?engine.timeline.start||0:0;
+  const bar=barTicks(state.song);
+  return Math.floor(entry.start/bar)*bar;
+}
+function startPlayback(){
+  if(state.starting)return;
+  engine.seek(startPosition());
+  if(engine.playing)return message('Restarted.');
+  return togglePlay();
+}
+// The first STOP stays where it is, so CONT can go on from there. STOP again
+// returns to 1 1 1 1, and with CATCH on the list goes with it.
+function stopPlayback(){
+  if(engine.playing){engine.pause();return message('Stopped. CONT goes on from here, STOP again returns to 1 1 1 1.');}
+  engine.seek(0);
+  if(state.arrangeCatch&&state.scope==='arrange'){
+    const first=state.song.arrangement.filter(e=>e.start<=0&&effectiveEnd(state.song,e)>0)
+      .sort((a,b)=>a.start-b.start||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
+    if(first&&first.id!==state.entryId)selectEntry(first.id);
+  }
+  renderTransport();message('Back at 1 1 1 1.');
+}
+// CONT and the space bar: pause, or go on from the current position.
 async function togglePlay(){
   if(state.starting)return;
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
@@ -3271,17 +3332,22 @@ $('closeGhost').onclick=()=>$('ghostDialog').close();
 $('closeSound').onclick=()=>$('soundDialog').close();
 
 // ---- MIDI studio ---------------------------------------------------------
-let studioDevices=[];
+let studioDevices=[],boundPorts='null';
 function bindPorts(){
   // One output per port. A port with nothing assigned, or whose device is gone,
-  // falls back rather than going silent, and says which.
-  const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
-  const first=resolved.find(p=>p.resolved);
-  const chosen=first?studioDevices.find(d=>d.name===first.resolved):null;
-  midiOut.select(chosen?chosen.id:'');
-  engine.setSink(chosen?midiOut:null);
-  return resolved;
+  // falls back rather than going silent, and the studio view says which.
+  const routing=portRouting(state.song,studioDevices.map(d=>d.name));
+  const ids=routing?Object.fromEntries(Object.entries(routing)
+    .map(([port,name])=>[port,studioDevices.find(d=>d.name===name).id])):null;
+  const key=JSON.stringify(ids);
+  if(key===boundPorts)return;
+  boundPorts=key;
+  engine.setSink(null);            // releases whatever still sounds on the old route
+  const active=midiOut.route(ids);
+  engine.setSink(active?midiOut:null);
 }
+// Opening a project or undoing can change the wiring as well as the music.
+function syncPorts(){if(studioDevices.length)bindPorts();}
 function studySummary(){
   const bound=resolveOutputs(state.song,studioDevices.map(d=>d.name))
     .filter(p=>p.used&&p.state==='bound').length;
@@ -3318,7 +3384,7 @@ $('openStudio').onclick=async()=>{
   $('studioDialog').showModal();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
   catch(error){ studioDevices=[]; message(error.message); }
-  drawStudio();
+  bindPorts();drawStudio();
 };
 $('closeStudio').onclick=()=>$('studioDialog').close();
 $('studioPorts').addEventListener('change',e=>{
@@ -3348,14 +3414,9 @@ function askGhostCopy(track){
   const from=patternOf(state.song,track.ghostOf.patternId);
   $('ghostCopyText').textContent=
     `Track ${pad(track.id)} is a ghost of P${pad(from.number)} / ${pad(source.id)} and holds no events of its own.`;
-  const baked=[];
-  if(trackDelay(track))baked.push(`delay ${formatDelay(trackDelay(track),{ms:state.delayMs,bpm:state.song.bpm})}`);
-  if(track.transpose)baked.push(`transpose ${track.transpose>0?'+':''}${track.transpose}`);
-  if(track.velocityOffset)baked.push(`velocity ${track.velocityOffset>0?'+':''}${track.velocityOffset}`);
   $('ghostCopyDetail').innerHTML=[
     `${source.events.length} notes are copied in, and the link to the source is dropped.`,
-    baked.length?`Its ${baked.join(', ')} ${baked.length>1?'are':'is'} written into the notes, then cleared.`
-      :'It has no delay, transpose or velocity offset to write in.',
+    'The track keeps its own settings, and takes LOOP and QUANTIZE from the source.',
     'Later edits to the source will no longer reach this track.',
   ].map(line=>`<li>${esc(line)}</li>`).join('');
   $('ghostCopyDialog').showModal();
@@ -3514,7 +3575,7 @@ $('rightLocator').onchange=e=>{
   state.rightLocator=tick;engine.setCycleRange(state.leftLocator??0,tick);render();
 };
 $('forward').onclick=()=>engine.seek(engine.getPosition()+barTicks(state.song));
-$('cont').onclick=()=>{if(!engine.playing)$('play').click();};
+$('cont').onclick=togglePlay;
 $('undoTransport').onclick=()=>$('undo').click();
 $('patternNumber').onchange=e=>{
   const number=Math.round(Number(e.target.value));
@@ -3530,7 +3591,7 @@ $('trackNumber').onchange=e=>{
   selectTrack(id);
 };
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,select,textarea')||e.target.isContentEditable)return;
+  if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
   if($('eventWindow')&&$('eventWindow').contains(e.target))return;
   const row=e.target.closest?.('[data-track]');
   if(e.key==='Enter'&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
@@ -3677,7 +3738,7 @@ $('trackLoop').onchange=e=>{
 };
 $('tempo').onchange=e=>{const bpm=Number(e.target.value);if(Number.isFinite(bpm))change('Tempo changed.',()=>{state.song.bpm=clamp(Math.round(bpm),40,220);});};
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
-$('play').onclick=togglePlay;$('stop').onclick=()=>{engine.stop();message('Stopped.');};$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
+$('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
@@ -3780,7 +3841,7 @@ function applyEdit(id,kind,text){
   const end=editorTicks(state.song,currentPattern());
   if(kind==='d1'){const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
     if(pitch===null||!(pitch>=0&&pitch<=127))
-      {message('Enter a note such as C4, D#5, or a MIDI number 0–127.');return renderEvents();}
+      {message('Enter a note such as C3, D#4, or a MIDI number 0–127.');return renderEvents();}
     return change('Pitch changed.',()=>{note.pitch=pitch;});}
   if(kind==='d2'){const v=Number(text);if(!Number.isFinite(v))return renderEvents();
     return change('Velocity changed.',()=>{note.velocity=clamp(Math.round(v),1,127);});}

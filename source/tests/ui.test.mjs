@@ -33,7 +33,7 @@ test('Offline app boots in English with separate Pattern routing columns',()=>{
     assert.equal(a.d.documentElement.lang,'en');assert.equal(a.$('#duplicateEntry'),null);
     assert.equal(a.d.querySelectorAll('.track-row').length,16);
     const row=a.$('.track-row');assert.equal(row.querySelector('.track-port').textContent,'A');
-    assert.equal(row.querySelector('.track-channel').textContent,'1');assert.equal(row.querySelector('.track-route').textContent,'Piano');
+    assert.equal(row.querySelector('.track-channel').textContent,'1');assert.equal(row.querySelector('.track-route').textContent,'Acoustic Grand Piano');
     const labels=[...a.d.querySelectorAll('[title],[aria-label]')].map(el=>(el.title||'')+' '+(el.getAttribute('aria-label')||'')).join(' ');
     assert.doesNotMatch(a.d.body.textContent.replace(a.$('script').textContent,''),/[åäöÅÄÖ]/);
     assert.doesNotMatch(labels,/[åäöÅÄÖ]/);

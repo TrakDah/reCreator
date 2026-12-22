@@ -68,25 +68,19 @@ test('MIDI echo: three ghosts of one track, delayed and quieter',()=>{
   assert.deepEqual(ticks.map(n=>n.velocity),[100,80,60,40]);
 });
 
-test('Making a real copy bakes the ghost parameters into the notes',()=>{
+test('Making a real copy brings the events and keeps the track parameters',()=>{
   const song=createDemo();
   const {pattern,source,ghost}=rig(song);
-  source.loop=4;
-  ghost.channel=5; ghost.delay=96; ghost.transpose=12; ghost.velocityOffset=-30;
+  source.loop=4;source.quantize=48;
+  Object.assign(ghost,{channel:5,delay:96,transpose:12,velocityOffset:-30,compress:.5,highest:70});
   const before=source.events.map(e=>({...e}));
 
   const made=materialiseGhost(song,pattern,7);
-  assert.equal(made.events.length,before.length,'the notes were copied in');
-  assert.notEqual(made.events[0].id,before[0].id,'with their own ids');
-  assert.equal(made.events[0].tick,before[0].tick+96,'the delay is written into the timing');
-  assert.equal(made.events[0].pitch,before[0].pitch+12,'the transpose into the pitch');
-  assert.equal(made.events[0].velocity,before[0].velocity-30,'the offset into the velocity');
-
-  assert.equal(made.delay,0,'and the parameters are cleared');
-  assert.equal(made.transpose,0);
-  assert.equal(made.velocityOffset,0);
-  assert.equal(made.channel,5,'routing is not a note property, so it stays');
-  assert.equal(made.loop,4,'LOOP cannot be baked in, so it comes across from the source');
+  assert.notEqual(made.events[0].id,before[0].id,'the copies have their own ids');
+  assert.deepEqual(made.events.map(({id,...e})=>e),before.map(({id,...e})=>e),'and are otherwise the source events');
+  assert.deepEqual([made.channel,made.delay,made.transpose,made.velocityOffset,made.compress,made.highest],
+    [5,96,12,-30,.5,70],'the parameters stay on the track');
+  assert.deepEqual([made.loop,made.quantize],[4,48],'those the source dictated come across');
 
   assert.equal(made.ghostOf,undefined,'it is no longer a ghost');
   assert.equal(ghostSource(song,made),null);
@@ -96,10 +90,10 @@ test('Making a real copy bakes the ghost parameters into the notes',()=>{
   assert.equal(materialiseGhost(song,pattern,8),null,'a real track is left alone');
 });
 
-test('A baked copy sounds the same as the ghost did',()=>{
+test('A real copy sounds the same as the ghost did',()=>{
   const song=createDemo();
   const {entry,pattern,ghost}=rig(song);
-  ghost.delay=96; ghost.transpose=12; ghost.velocityOffset=-30;
+  Object.assign(ghost,{delay:96,transpose:12,velocityOffset:-30,compress:.5,highest:62});
   const asGhost=from(song,entry,7).map(n=>`${n.tick}/${n.pitch}/${n.velocity}`);
   materialiseGhost(song,pattern,7);
   const asCopy=from(song,entry,7).map(n=>`${n.tick}/${n.pitch}/${n.velocity}`);

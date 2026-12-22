@@ -295,6 +295,19 @@ export function portsInUse(song) {
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
 
+// Which device each of the six ports plays through, as {A: name, ...}, or null
+// for the built-in synth. Until a port is connected to a device that is really
+// there, nothing leaves the app. After that, ports without a device of their own
+// share the first available one, which is the fallback the studio view shows.
+export function portRouting(song, available) {
+  const names = available || [];
+  if (!PORTS.some(port => names.includes(portOutput(song, port)))) return null;
+  return Object.fromEntries(PORTS.map(port => {
+    const wanted = portOutput(song, port);
+    return [port, names.includes(wanted) ? wanted : names[0]];
+  }));
+}
+
 // A port whose device is missing is not silenced: it falls back and says so.
 export function resolveOutputs(song, available) {
   const names = new Set(available || []);
@@ -466,11 +479,12 @@ export function songStop(song) {
   return stops.length ? Math.min(...stops) : Infinity;
 }
 export function songStart(song) { return Math.min(0, ...song.arrangement.map(e => e.start)); }
-export function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-1); }
+// Notator calls MIDI note 60 C3, so the range runs from C-2 to G8.
+export function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-2); }
 export function noteNumber(text) {
   const m=String(text).trim().replace('♯','#').replace('♭','b').match(/^([a-g])([#b]?)(-?\d)$/i);
   if (!m) return null;
-  const n=(Number(m[3])+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?-1:0);
+  const n=(Number(m[3])+2)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?-1:0);
   return n>=0&&n<=127?n:null;
 }
 export function position(song,tick) {
@@ -547,22 +561,14 @@ export function materialiseGhost(song, pattern, trackId) {
   const track = trackOf(pattern, trackId);
   const source = ghostSource(song, track);
   if (!source) return null;
-  // The ghost's parameters are baked into the copied events, then cleared, so
-  // the track sounds exactly as the ghost did but describes itself in its notes.
-  const delay = trackDelay(track), shift = track.transpose || 0, lift = track.velocityOffset || 0;
-  track.events = source.events.map(event => ({
-    ...event,
-    id: uid('note'),
-    tick: Math.max(0, event.tick + delay),
-    pitch: Math.max(0, Math.min(127, event.pitch + shift)),
-    velocity: Math.max(1, Math.min(127, event.velocity + lift)),
-  }));
-  track.delay = 0;
-  track.transpose = 0;
-  track.velocityOffset = 0;
-  // LOOP is the one parameter that cannot be baked into the notes. It came from
-  // the source, so it is carried across; zeroing it would silence the repeats.
+  // The manual (6-22): the source's events are copied in and the track keeps its
+  // own parameters. Playback applies them just as it did for the ghost, so
+  // nothing is written into the notes and the copy sounds the same.
+  track.events = source.events.map(event => ({...event, id: uid('note')}));
+  // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
+  track.quantize = trackQuantize(source);
+  track.groove = trackGroove(source);
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -678,7 +684,10 @@ export function clearTrack(song, pattern, id) {
   const track = trackOf(pattern, id);
   if (!track) return null;
   forgetGhostsOf(song, pattern.id, id);
-  Object.assign(track, {name:'', instrument:'piano', channel:0, transpose:0, velocityOffset:0, loop:false, events:[]});
+  // Every parameter goes back to its default. A leftover HIDE or zone would keep
+  // whatever is written here next from being heard.
+  Object.assign(track, {name:'', instrument:'piano', channel:0, port:'A', transpose:0, velocityOffset:0,
+    compress:1, quantize:1, groove:null, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[]});
   delete track.ghostOf;
   for (const entry of song.arrangement)
     if (entry.patternId === pattern.id) entry.muted = entry.muted.filter(x => x !== id);
