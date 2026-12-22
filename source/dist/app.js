@@ -673,6 +673,7 @@ function drawStudio(){
       `<input data-label="${r.key}" ${r.unmapped?'class="unmapped" title="Name from the .SON, not mapped yet" ':''}value="${esc(r.label)}" maxlength="24" placeholder="what is on this channel">`+
       (gm?`<button data-prog="${r.key}">${esc(r.channel===9?'Drum Kit':GM_PROGRAMS[r.program])}</button>`
          :`<small>${r.tracks} track${r.tracks===1?'':'s'}</small>`)+
+      (r.unmapped?`<button data-keep="${r.key}" title="The right sound is on ${r.port}${r.channel+1}, so keep this name">KEEP</button>`:'<span></span>')+
       '</div>';
   }).join(''):'<p class="small-note">No channels in use yet.</p>';
   studySummary();
@@ -701,6 +702,13 @@ $('studioChannels').addEventListener('change',e=>{
   drawStudio();
 });
 $('studioChannels').addEventListener('click',e=>{
+  const keep=e.target.closest('[data-keep]');
+  if(keep){
+    const [port,channel]=keep.dataset.keep.split(':');
+    change(`${port}${Number(channel)+1} is mapped.`,
+      ()=>{setChannelLabel(state.song,port,Number(channel),channelLabel(state.song,port,Number(channel)));});
+    return drawStudio();
+  }
   const button=e.target.closest('[data-prog]');
   if(!button)return;
   const [port,channel]=button.dataset.prog.split(':');
@@ -1430,7 +1438,7 @@ $('sonFile').onchange=async e=>{
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
-    line('Channel names',r.channelNames||'none',r.channelNames?'shown in amber until they are mapped':''),
+    line('Channel names',r.channelNames||'none',r.channelNames?'amber until you keep or change them in MIDI STUDIO':''),
     line('Pre-roll',r.preRollBars?`${r.preRollBars} bar`:'none','a bar before 1, for setup data'),
     line('Stop marker',r.stopMarker?'yes':'no','pattern 00 ends the song'),
     line('Per-occurrence mutes',`${r.mutes.rows-r.mutes.all_on} of ${r.mutes.rows}`,

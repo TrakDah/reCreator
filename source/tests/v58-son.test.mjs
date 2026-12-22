@@ -90,12 +90,13 @@ test('An imported name is marked until its channel is mapped',{skip:!existsSync(
   assert.equal(channelUnmapped(song,'B',13),true);
   assert.equal(channelUnmapped(openRson(saveRson(song)).song,'B',13),true,'the mark is saved');
   setPortOutput(song,'B','loopMIDI Port');
-  assert.equal(channelUnmapped(song,'B',13),false,'connecting the port maps all its channels');
-  assert.equal(channelUnmapped(song,'A',0),true,'but no other port');
-  setPortOutput(song,'B','');
-  assert.equal(channelUnmapped(song,'B',13),true,'disconnecting brings the mark back');
+  assert.equal(channelUnmapped(song,'B',13),true,'a cable says nothing about the sound on each channel');
   setChannelLabel(song,'B',13,'My snare');
   assert.equal(channelUnmapped(song,'B',13),false,'renaming settles it');
+  setChannelLabel(song,'B',12,channelLabel(song,'B',12));
+  assert.equal(channelUnmapped(song,'B',12),false,'so does keeping the name');
+  assert.equal(channelLabel(song,'B',12),'E-Perc');
+  assert.equal(channelUnmapped(song,'B',14),true,'one channel at a time');
   song=fresh();repatchChannel(song,'B',13,'E');
   assert.equal(channelLabel(song,'E',13),'E-Snare','the name follows a re-patch');
   assert.equal(channelUnmapped(song,'E',13),false);

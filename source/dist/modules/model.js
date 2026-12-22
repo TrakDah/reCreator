@@ -217,9 +217,11 @@ export function setChannelLabel(song, port, channel, name) {
   return clean;
 }
 // A name that came from a .SON says what used to be there. It stays marked until
-// its port is connected to a device here, or the channel is renamed or re-patched.
+// that channel is settled here: its name kept or changed, or the channel
+// re-patched. Connecting the port is not enough, since a cable to another synth
+// says nothing about which sound sits on each channel.
 export function channelUnmapped(song, port, channel) {
-  return Boolean(song.studio?.imported?.[channelKey(port, channel)]) && !portOutput(song, port || 'A');
+  return Boolean(song.studio?.imported?.[channelKey(port, channel)]);
 }
 // Being General MIDI is a property of the cable, not of each channel: a Sound
 // Canvas on port B makes all sixteen of B's channels GM, kit included. Most

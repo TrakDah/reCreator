@@ -405,7 +405,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .studio-heading{font-size:11px;letter-spacing:.07em;margin:16px 0 6px;color:var(--dim)}
 .port-row,.chan-row{display:grid;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line)}
 .port-row{grid-template-columns:22px 1fr 52px 96px}
-.chan-row{grid-template-columns:46px 1fr 150px}
+.chan-row{grid-template-columns:46px 1fr 130px 60px}
 .port-row b{font-size:14px}
 .port-row small,.chan-row small{color:var(--dim);font-size:11px}
 .port-row select,.chan-row input,.chan-row button{width:100%;height:26px;font-size:12px}
@@ -752,9 +752,11 @@ function setChannelLabel(song, port, channel, name) {
   return clean;
 }
 // A name that came from a .SON says what used to be there. It stays marked until
-// its port is connected to a device here, or the channel is renamed or re-patched.
+// that channel is settled here: its name kept or changed, or the channel
+// re-patched. Connecting the port is not enough, since a cable to another synth
+// says nothing about which sound sits on each channel.
 function channelUnmapped(song, port, channel) {
-  return Boolean(song.studio?.imported?.[channelKey(port, channel)]) && !portOutput(song, port || 'A');
+  return Boolean(song.studio?.imported?.[channelKey(port, channel)]);
 }
 // Being General MIDI is a property of the cable, not of each channel: a Sound
 // Canvas on port B makes all sixteen of B's channels GM, kit included. Most
@@ -3482,6 +3484,7 @@ function drawStudio(){
       `<input data-label="${r.key}" ${r.unmapped?'class="unmapped" title="Name from the .SON, not mapped yet" ':''}value="${esc(r.label)}" maxlength="24" placeholder="what is on this channel">`+
       (gm?`<button data-prog="${r.key}">${esc(r.channel===9?'Drum Kit':GM_PROGRAMS[r.program])}</button>`
          :`<small>${r.tracks} track${r.tracks===1?'':'s'}</small>`)+
+      (r.unmapped?`<button data-keep="${r.key}" title="The right sound is on ${r.port}${r.channel+1}, so keep this name">KEEP</button>`:'<span></span>')+
       '</div>';
   }).join(''):'<p class="small-note">No channels in use yet.</p>';
   studySummary();
@@ -3510,6 +3513,13 @@ $('studioChannels').addEventListener('change',e=>{
   drawStudio();
 });
 $('studioChannels').addEventListener('click',e=>{
+  const keep=e.target.closest('[data-keep]');
+  if(keep){
+    const [port,channel]=keep.dataset.keep.split(':');
+    change(`${port}${Number(channel)+1} is mapped.`,
+      ()=>{setChannelLabel(state.song,port,Number(channel),channelLabel(state.song,port,Number(channel)));});
+    return drawStudio();
+  }
   const button=e.target.closest('[data-prog]');
   if(!button)return;
   const [port,channel]=button.dataset.prog.split(':');
@@ -4239,7 +4249,7 @@ $('sonFile').onchange=async e=>{
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
-    line('Channel names',r.channelNames||'none',r.channelNames?'shown in amber until they are mapped':''),
+    line('Channel names',r.channelNames||'none',r.channelNames?'amber until you keep or change them in MIDI STUDIO':''),
     line('Pre-roll',r.preRollBars?`${r.preRollBars} bar`:'none','a bar before 1, for setup data'),
     line('Stop marker',r.stopMarker?'yes':'no','pattern 00 ends the song'),
     line('Per-occurrence mutes',`${r.mutes.rows-r.mutes.all_on} of ${r.mutes.rows}`,
