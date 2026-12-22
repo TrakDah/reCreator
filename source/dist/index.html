@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e3e3dc">
+  <title>reCreator · Elise sessions</title>
+  <meta name="description" content="Arrange Für Elise with patterns, tracks and per-entry mutes. A playable Creator-inspired prototype.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232c484b'/%3E%3Ctext x='6' y='25' fill='%23e3e3dc' font-family='monospace' font-size='27'%3Er%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="desktop">
+  
+  <section class="window" aria-label="reCreator sequencer">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <div class="statusbar">
+      <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
+      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
+      <label class="status-cell tempo-cell"><span class="eyebrow">TEMPO</span><div><input id="tempo" type="number" min="40" max="220" step="1" value="104" aria-label="Tempo in BPM"><span class="unit">BPM</span></div></label>
+      <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
+      <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
+      <div class="status-cell clock-cell"><span class="eyebrow">MIN SEC MS</span><output id="smpte">00 00.000</output></div>
+      <div class="status-cell clock-cell"><span class="eyebrow" id="positionLegend">BAR / 3 / 12 / 576</span><output id="position">001 1 1 1</output></div>
+    </div>
+    <div class="workspace">
+      <section class="arrange-panel" aria-labelledby="arrangeHeading">
+        <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span></div>
+        <div class="arrange-head"><span>BAR</span><span>ARRANGE</span><span>LEN</span><button class="chain-mute" data-chain-mute="A" aria-pressed="false" title="Mute chain A">a</button><button class="chain-mute" data-chain-mute="B" aria-pressed="false" title="Mute chain B">b</button><button class="chain-mute" data-chain-mute="C" aria-pressed="false" title="Mute chain C">c</button><button class="chain-mute" data-chain-mute="D" aria-pressed="false" title="Mute chain D">d</button><span class="mute-label">MUTE</span></div><div class="arrange-body"><div class="arrange-rail"><div class="rail-row"><button id="moveUp" aria-label="Move entry one bar earlier">↑</button><button id="moveDown" aria-label="Move entry one bar later">↓</button><button id="deleteEntry" aria-label="Remove selected Arrange entry">×</button></div>
+        <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><div class="pair"><label><span class="eyebrow">UP BEAT</span><input id="upbeat" class="field-box" value="1 1 1" disabled title="Not implemented yet"></label><label><span class="eyebrow">CUT</span><input id="cut" class="field-box" value="—" disabled title="Not implemented yet"></label></div><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
+        </section>
+      <section class="tracks-panel" aria-labelledby="tracksHeading">
+        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" list="patternList" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><datalist id="patternList"></datalist><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span></div>
+        <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
+        <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button disabled title="Not implemented yet">MIDI THRU</button><button disabled title="Not implemented yet">OVERFLOW</button><button disabled title="Not implemented yet">SMPTE</button></div>
+        
+      </section>
+      <section class="settings-panel" aria-labelledby="settingsHeading">
+        <div class="panel-title"><h2 id="settingsHeading">TRACK</h2><input id="trackNumber" class="num-box" inputmode="numeric" aria-label="Track number; type to select"></div>
+        <div class="settings">
+          
+          
+          <label class="inline-param">TRANSPOSE<input id="transpose" type="number" min="-24" max="24" step="1" value="0"></label>
+          <label class="inline-param">VELOCITY ±<input id="velocityOffset" type="number" min="-64" max="64" step="1" value="0"></label>
+          <label class="inline-param">QUANTIZE<span class="delay-wrap"><select id="trackQuantize" class="num-box" style="width:74px" aria-label="Quantize value"></select><button id="quantizeSetup" type="button" class="unit-toggle" title="Quantize mode and capture">MODE</button></span></label><label class="inline-param">GROOVE<input id="trackGroove" class="num-box" style="width:74px" disabled aria-label="Groove, imported but not applied"></label><label class="inline-param">DELAY<span class="delay-wrap"><input id="trackDelay" class="num-box" inputmode="text" value="0" aria-label="Delay in 1/768ths, or a fraction like 1/8"><button id="delayUnit" type="button" class="unit-toggle" aria-pressed="false" title="Show delay in milliseconds">1/768</button></span></label><label class="inline-param">COMPRESS<select id="trackCompress" class="num-box" style="width:74px" aria-label="Velocity compression"></select></label><label class="inline-param">LOWEST<input id="trackLowest" class="num-box" style="width:74px" aria-label="Lowest note played, blank for no limit"></label><label class="inline-param">HIGHEST<input id="trackHighest" class="num-box" style="width:74px" aria-label="Highest note played, blank for no limit"></label><label class="inline-param">LOOP<input id="trackLoop" class="num-box" inputmode="numeric" value="0" aria-label="Loop length in beats, 0 for none"></label>
+          <label class="inline-param">GHOST OF<button id="ghostOf" class="field-box" style="width:110px;margin-top:0" aria-haspopup="dialog" aria-label="Select ghost source">—</button></label>
+          
+        </div>
+        <div class="quad"><button id="addTrack" title="Name this empty slot (Insert)">+ TRK</button><button id="soloTrack" aria-pressed="false" title="Solo this track number along its chain (O)">SOLO</button><button id="hideTrack" aria-pressed="false" title="Hide this track everywhere (H)">HIDE</button><button id="removeTrack" title="Clear this track (Delete)">– TRK</button></div><button id="openEditor" class="big-button edit-button">EDIT <span>↗</span></button>
+        
+      </section>
+      <section class="transport-panel" aria-labelledby="transportHeading">
+        <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
+        <div class="locators">
+          <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
+          <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
+        </div>
+        <div class="pair"><button id="autodrop" class="ghost-btn" disabled title="Not implemented yet">AUTODROP</button><button id="cycle" aria-pressed="false">CYCLE</button></div>
+        <div class="pair"><button id="drop" class="ghost-btn" disabled title="Not implemented yet">DROP</button><button id="undoTransport">UNDO</button></div>
+        <div class="pair"><button id="punch" class="ghost-btn" disabled title="Not implemented yet">PUNCH</button><button id="record" class="ghost-btn" disabled title="Not implemented yet">RECORD</button></div>
+        <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
+        <div class="pair"><button id="stop">STOP</button><button id="cont">CONT</button></div>
+        <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span><kbd>Space</kbd></button>
+        <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
+        
+      </section>
+    </div>
+    
+  </section>
+  <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
+    <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
+    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes">DELETE SELECTED</button><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
+    <div class="event-body">
+      <aside class="event-controls" aria-label="Event display">
+        <strong>EVENT</strong><span class="type-tag">NOTE</span>
+        <button id="snap" class="modal-button" aria-pressed="true">SNAP</button><button id="midiOut" class="modal-button" aria-pressed="true">MIDI OUT</button>
+        <div class="modal-group" role="group" aria-label="Lower view"><button id="viewMatrix" class="modal-button" aria-pressed="true">MATRIX</button><button id="viewVelocity" class="modal-button" aria-pressed="false">VELOCITY</button></div>
+        <label>LOWEST C<select id="lowestC"><option value="0">C−1</option><option value="12">C0</option><option value="24">C1</option><option value="36">C2</option><option value="48" selected>C3</option><option value="60">C4</option><option value="72">C5</option><option value="84">C6</option></select></label>
+      </aside>
+      <div class="event-main">
+        <div class="event-list-scroll" id="eventListScroll"><table class="event-list"><colgroup><col class="event-time-col"><col class="c-bar"><col class="c-beat"><col class="c-div"><col class="c-tick"><col class="c-status"><col class="c-chan"><col class="c-d1"><col class="c-d2"><col class="c-len"></colgroup><thead><tr><th class="time-th"><div id="eventTimeRuler" class="event-time-ruler" aria-label="One bar"></div><span class="col-splitter" id="colSplitter" role="separator" aria-label="Drag to resize column"></span></th><th>BAR</th><th id="legendBeats">4</th><th id="legendDivs">16</th><th id="legendTicks">768</th><th>STATUS</th><th>CHANNEL</th><th>-1-</th><th>-2-</th><th>LENGTH/INFO</th></tr></thead><tbody id="eventRows"></tbody></table></div>
+        <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="matrixRange">C3–B7</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      </div>
+    </div>
+    
+  </section>
+  
+</main>
+<dialog id="sonDialog" aria-labelledby="sonTitle"><div class="dialog-header"><h2 id="sonTitle">SON FILE</h2><button id="closeSon" aria-label="Close">×</button></div>
+<div class="confirm-body"><div id="sonReport"></div>
+<div class="confirm-actions"><button id="sonCancel">CANCEL</button><button id="sonOpen" class="confirm-go">OPEN AS PROJECT</button></div></div></dialog>
+<dialog id="studioDialog" aria-labelledby="studioTitle"><div class="dialog-header"><h2 id="studioTitle">MIDI STUDIO</h2><button id="closeStudio" aria-label="Close">×</button></div>
+<div class="studio-body">
+<p class="small-note">A port is a cable. Tick GM only for a General MIDI device — program changes are sent to those ports and nowhere else, so a synth with its own patches is left alone.</p>
+<div id="studioPorts"></div>
+<h3 class="studio-heading">CHANNELS IN USE</h3>
+<div id="studioChannels"></div>
+</div></dialog>
+<dialog id="quantizeDialog" aria-labelledby="quantizeTitle"><div class="dialog-header"><h2 id="quantizeTitle">QUANTIZE MODE</h2><button id="closeQuantize" aria-label="Close">×</button></div>
+<div class="confirm-body"><p>The mode applies to the whole song, as it did in the original. Capture Range and Strength are read only by Capture Quantize.</p>
+<div class="timing-row"><label>MODE<select id="quantizeMode"></select></label>
+<label>CAPTURE RANGE<input id="captureRange" type="number" min="0" max="384" value="24"></label>
+<label>CAPTURE STRENGTH %<input id="captureStrength" type="number" min="0" max="100" value="100"></label></div>
+<p id="quantizeNote" class="small-note"></p></div></dialog>
+<dialog id="ghostCopyDialog" aria-labelledby="ghostCopyTitle"><div class="dialog-header"><h2 id="ghostCopyTitle">MAKE A REAL COPY?</h2><button id="ghostCopyCancel" aria-label="Cancel">×</button></div>
+<div class="confirm-body"><p id="ghostCopyText"></p><ul id="ghostCopyDetail"></ul>
+<div class="confirm-actions"><button id="ghostCopyNo">CANCEL</button><button id="ghostCopyYes" class="confirm-go">MAKE A REAL COPY</button></div></div></dialog>
+<dialog id="timingDialog" aria-labelledby="timingTitle"><div class="dialog-header"><h2 id="timingTitle">MIDI TIMING</h2><button id="closeTiming" aria-label="Close">×</button></div>
+<div class="timing-body">
+<p class="timing-lede">Sends notes on a fixed grid to an output and listens on an input. Point both at the same loopback port. The absolute offset is the loopback's own latency; the <b>spread</b> is the jitter, and that is the number that matters.</p>
+<div class="timing-row"><label>OUTPUT<select id="timingOut"></select></label><label>INPUT<select id="timingIn"></select></label></div>
+<div class="timing-row"><label>SECONDS<input id="timingSecs" type="number" value="30" min="5" max="120"></label><label>INTERVAL ms<input id="timingMs" type="number" value="137" min="20" max="1000"></label><label>METHOD<select id="timingMode"><option value="scheduled">Scheduled ahead</option><option value="immediate">Sent immediately (control)</option></select></label></div>
+<div class="timing-row"><button id="timingRun">RUN</button><button id="timingStop" disabled>STOP</button></div>
+<div id="timingStatus"></div><table id="timingTable"><tbody id="timingRows"></tbody></table><pre id="timingHist"></pre>
+</div></dialog>
+<dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
+<dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. The Delete key still clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> starts or pauses; <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. SON import and the disabled controls are not implemented.</p></dialog>
+<script type="module" src="app.js"></script>
+</body></html>

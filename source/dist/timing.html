@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>reCreator · MIDI timing</title>
+<style>
+:root{--ink:#20302a;--paper:#eef0e8;--line:#9aa893;--accent:#2c484b;--amber:#b8860b;--alarm:#b3001b}
+*{box-sizing:border-box}
+body{margin:0;background:#cfd4c8;color:var(--ink);padding:24px;
+  font:14px/1.5 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+main{max-width:820px;margin:0 auto;background:var(--paper);border:2px solid var(--ink);padding:20px 22px}
+h1{font-size:16px;letter-spacing:.08em;margin:0 0 4px}
+p.lede{font-family:system-ui,sans-serif;font-size:13px;max-width:66ch;margin:0 0 18px;color:#3d4a40}
+label{display:block;font-size:11px;letter-spacing:.06em;color:#5c6a57;margin:12px 0 3px}
+select,button,input{font:inherit;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:5px 8px}
+select{width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.controls{display:flex;gap:10px;align-items:end;margin:18px 0 6px;flex-wrap:wrap}
+button{cursor:pointer;padding:8px 16px;letter-spacing:.06em}
+button.go{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+#status{min-height:1.5em;font-size:13px;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px}
+th,td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:2px solid var(--ink);font-size:11px;letter-spacing:.05em}
+tr.bad td{color:var(--alarm);font-weight:bold}
+.verdict{margin-top:16px;padding:10px 14px;border:2px solid var(--ink);font-size:13px}
+.verdict.good{border-color:var(--accent)}
+.verdict.bad{border-color:var(--alarm);color:var(--alarm)}
+#hist{margin-top:14px;font-size:12px;line-height:1.35;white-space:pre}
+small{font-family:system-ui,sans-serif;color:#5c6a57;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>MIDI TIMING HARNESS</h1>
+<p class="lede">Sends a note every 125&nbsp;ms for 30 seconds to an output, listens on an input, and
+compares each arrival against the instant it was scheduled for. Point both at the same loopMIDI port.
+Absolute offset is the loopback's own latency and does not matter; the <b>spread</b> is the jitter,
+and that is what decides whether the design is tight.</p>
+
+<div class="row">
+  <div><label for="out">OUTPUT</label><select id="out"></select></div>
+  <div><label for="in">INPUT</label><select id="in"></select></div>
+</div>
+
+<div class="controls">
+  <div><label for="secs">SECONDS</label><input id="secs" type="number" value="30" min="5" max="120" style="width:90px"></div>
+  <div><label for="ms">INTERVAL (ms)</label><input id="ms" type="number" value="137" min="20" max="1000" style="width:110px"></div>
+  <div><label for="mode">METHOD</label><select id="mode" style="width:230px">
+    <option value="scheduled">Scheduled ahead (what reCreator does)</option>
+    <option value="immediate">Sent immediately (control)</option>
+  </select></div>
+  <button id="run" class="go" disabled>RUN</button>
+  <button id="stop" disabled>STOP</button>
+</div>
+<div id="status">Click a dropdown to grant MIDI access.</div>
+
+<table id="results" hidden>
+  <thead><tr><th>Measure</th><th>Value</th><th>Notes</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="verdict" class="verdict" hidden></div>
+<div id="hist"></div>
+<p><small id="note"></small></p>
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const LOOKAHEAD = 130;   // ms of notes handed to the MIDI layer in advance
+const PUMP = 25;         // ms between look-ahead passes, as in the app
+const CHANNEL = 0, PITCH = 60, VELOCITY = 100;
+
+let access = null, output = null, input = null, context = null;
+let expected = [], arrivals = [], timer = null, running = false;
+
+// The audio clock and performance.now() drift apart. getOutputTimestamp reports
+// both from one instant, which is the only correct way to convert between them.
+function performanceTimeFor(contextTime){
+  const stamp = context.getOutputTimestamp ? context.getOutputTimestamp() : null;
+  if (stamp && Number.isFinite(stamp.contextTime) && Number.isFinite(stamp.performanceTime))
+    return stamp.performanceTime + (contextTime - stamp.contextTime) * 1000;
+  return performance.now() + (contextTime - context.currentTime) * 1000;
+}
+
+async function grant(){
+  if (access) return;
+  try {
+    access = await navigator.requestMIDIAccess({sysex:false});
+  } catch (error) {
+    $('status').textContent = 'MIDI refused. Serve this over http://localhost and use Chrome or Edge. ' + error.message;
+    return;
+  }
+  const fill = (select, ports) => {
+    select.innerHTML = ports.map(p => `<option value="${p.id}">${p.name}</option>`).join('')
+      || '<option value="">none found</option>';
+    const loop = ports.findIndex(p => /loopmidi/i.test(p.name));
+    if (loop >= 0) select.selectedIndex = loop;
+  };
+  fill($('out'), [...access.outputs.values()]);
+  fill($('in'), [...access.inputs.values()]);
+  $('run').disabled = false;
+  $('status').textContent = 'Ready. Both dropdowns should name the same loopMIDI port.';
+}
+for (const id of ['out','in']) $(id).addEventListener('pointerdown', grant, {once:false});
+
+function stop(){
+  running = false;
+  clearInterval(timer); timer = null;
+  if (input) input.onmidimessage = null;
+  $('run').disabled = false; $('stop').disabled = true;
+}
+
+async function run(){
+  await grant();
+  if (!access) return;
+  output = [...access.outputs.values()].find(p => p.id === $('out').value);
+  input  = [...access.inputs.values()].find(p => p.id === $('in').value);
+  if (!output || !input) { $('status').textContent = 'Pick an output and an input.'; return; }
+  if (!context) context = new (window.AudioContext || window.webkitAudioContext)();
+  await context.resume();
+
+  const interval = Math.max(20, Number($('ms').value) || 125);
+  const total = Math.max(5, Number($('secs').value) || 30);
+  const count = Math.floor(total * 1000 / interval);
+  const scheduled = $('mode').value === 'scheduled';
+
+  expected = []; arrivals = []; running = true;
+  $('run').disabled = true; $('stop').disabled = false;
+  $('results').hidden = true; $('verdict').hidden = true; $('hist').textContent = '';
+
+  input.onmidimessage = event => {
+    if ((event.data[0] & 0xf0) !== 0x90 || !event.data[2]) return;
+    arrivals.push(event.timeStamp);
+  };
+
+  // Every note's deadline is decided once, up front, from the audio clock.
+  const origin = context.currentTime + 0.4;
+  for (let i = 0; i < count; i += 1) expected.push(performanceTimeFor(origin + i * interval / 1000));
+
+  let next = 0;
+  const pump = () => {
+    if (!running) return;
+    const horizon = performance.now() + (scheduled ? LOOKAHEAD : 0);
+    while (next < count && expected[next] <= horizon) {
+      const at = scheduled ? expected[next] : 0;   // 0 means "send now"
+      output.send([0x90 | CHANNEL, PITCH, VELOCITY], at);
+      output.send([0x80 | CHANNEL, PITCH, 0], scheduled ? at + 40 : 0);
+      next += 1;
+    }
+    const done = next >= count && performance.now() > expected[count - 1] + 500;
+    $('status').textContent = `Running… ${next}/${count} sent, ${arrivals.length} received.`;
+    if (done) { stop(); report(interval, scheduled); }
+  };
+  timer = setInterval(pump, PUMP);
+  pump();
+}
+
+function report(interval, scheduled){
+  const paired = Math.min(expected.length, arrivals.length);
+  if (paired < 5) {
+    $('status').textContent = `Only ${arrivals.length} notes came back. Is the input the same loopMIDI port as the output?`;
+    return;
+  }
+  const errors = [];
+  for (let i = 0; i < paired; i += 1) errors.push(arrivals[i] - expected[i]);
+  const mean = errors.reduce((a,b)=>a+b,0) / errors.length;
+  const centred = errors.map(e => e - mean);
+  const sorted = centred.slice().sort((a,b)=>a-b);
+  const sd = Math.sqrt(centred.reduce((a,b)=>a+b*b,0) / centred.length);
+  const pick = q => sorted[Math.min(sorted.length-1, Math.floor(q*sorted.length))];
+  const worst = Math.max(...centred.map(Math.abs));
+  const lost = expected.length - arrivals.length;
+
+  const locked = !scheduled && interval % PUMP === 0;
+  const rows = [
+    ['Notes sent', expected.length, ''],
+    ['Notes received', arrivals.length, lost ? `${lost} missing` : 'none lost'],
+    ['Mean offset', mean.toFixed(2) + ' ms', 'loopback latency, not jitter'],
+    ['Jitter, std dev', sd.toFixed(3) + ' ms', 'the number that matters'],
+    ['Jitter, 95th pct', Math.max(Math.abs(pick(0.025)), Math.abs(pick(0.975))).toFixed(3) + ' ms', ''],
+    ['Jitter, worst', worst.toFixed(3) + ' ms', ''],
+    ['Method', scheduled ? 'scheduled ahead' : 'sent immediately', `every ${interval} ms`],
+    ...(locked ? [['WARNING', 'invalid control', `${interval} ms is a multiple of the ${PUMP} ms pump, so the lateness is constant and cancels out. Use 137.`]] : []),
+  ];
+  $('rows').innerHTML = rows.map(([a,b,c]) =>
+    `<tr class="${a.startsWith('Jitter')&&parseFloat(b)>2?'bad':''}"><td>${a}</td><td>${b}</td><td><small>${c}</small></td></tr>`).join('');
+  $('results').hidden = false;
+
+  const good = sd < 1 && worst < 5 && !lost;
+  const fair = sd < 3 && worst < 15;
+  $('verdict').hidden = false;
+  $('verdict').className = 'verdict ' + (good ? 'good' : fair ? '' : 'bad');
+  $('verdict').textContent = good
+    ? 'Tight. Sub-millisecond spread: the scheduling design is sound, build on it.'
+    : fair
+      ? 'Usable but not tight. Worth retesting in Electron with background throttling disabled.'
+      : 'Loose. Something is wrong beyond ordinary scheduling noise — check for other load, then retest.';
+
+  const buckets = new Array(11).fill(0);
+  for (const e of centred) buckets[Math.min(10, Math.floor(Math.abs(e)))] += 1;
+  $('hist').textContent = buckets.map((n,i) => {
+    const bar = '\u2588'.repeat(Math.round(n / centred.length * 50));
+    return `${String(i).padStart(2)}–${i+1} ms  ${bar} ${n}`;
+  }).join('\n');
+  $('note').textContent = 'Run both methods. If "sent immediately" is much worse than "scheduled ahead", '
+    + 'that difference is the value of the look-ahead, and it is what the app relies on.';
+}
+
+$('run').onclick = run;
+$('stop').onclick = () => { stop(); $('status').textContent = 'Stopped.'; };
+</script>
+</body>
+</html>

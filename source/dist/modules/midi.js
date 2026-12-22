@@ -1,0 +1,39 @@
+import {PPQ,compile,channelProgram,sendsProgram,DRUM_CHANNEL} from './model.js';
+const text=new TextEncoder();
+const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
+function int(n,size){return Array.from({length:size},(_,i)=>(n>>>((size-i-1)*8))&255);}
+function vlq(n){const out=[n&127];while(n>>=7)out.unshift((n&127)|128);return out;}
+function meta(type,value){const b=typeof value==='string'?text.encode(value):value;return [255,type,...vlq(b.length),...b];}
+function chunk(events,end){
+  let last=0;const raw=[];
+  events.sort((a,b)=>a.tick-b.tick||(a.order||0)-(b.order||0));
+  for(const event of events){raw.push(...vlq(event.tick-last),...event.bytes);last=event.tick;}
+  raw.push(...vlq(Math.max(last,end)-last),255,47,0);
+  return bytes(text.encode('MTrk'),int(raw.length,4),raw);
+}
+export function exportMidi(song){
+  const built=compile(song),groups=new Map();
+  // A Standard MIDI File cannot hold a negative timestamp, so a song that
+  // starts before bar 1 is shifted so its earliest event lands on tick 0.
+  const shift=Math.min(0,built.start||0);
+  const conductor=chunk([{tick:0,bytes:meta(3,song.title)},{tick:0,bytes:meta(81,int(Math.round(60000000/song.bpm),3))},
+    {tick:0,bytes:meta(88,[song.beatsPerBar,Math.log2(song.beatUnit||4),24,8])}],built.end-shift);
+  for(const n of built.notes){
+    const key=`${n.trackId}/${n.instrument}/${n.channel}`;
+    if(!groups.has(key))groups.set(key,{name:n.trackName||n.instrument,instrument:n.instrument,channel:n.channel,port:n.port,events:[]});
+    const events=groups.get(key).events;
+    events.push({tick:n.tick-shift,order:1,bytes:[0x90|n.channel,n.pitch,n.velocity]},
+      {tick:n.tick+n.length-shift,order:0,bytes:[0x80|n.channel,n.pitch,0]});
+  }
+  const tracks=[conductor];
+  for(const g of groups.values()){
+    g.events.unshift({tick:0,order:-3,bytes:meta(3,g.name)});
+    // One program change per channel, from the GM assignment, not the preview voice.
+    // Only a port declared General MIDI is told which program to load; a synth
+    // with its own patches must be left alone.
+    if(sendsProgram(song,{port:g.port,channel:g.channel}))
+      g.events.unshift({tick:0,order:-2,bytes:[0xc0|g.channel,channelProgram(song,g.port,g.channel)]});
+    tracks.push(chunk(g.events,built.end-shift));
+  }
+  return bytes(text.encode('MThd'),int(6,4),int(1,2),int(tracks.length,2),int(PPQ,2),...tracks);
+}
