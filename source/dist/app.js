@@ -232,7 +232,7 @@ function renderEvents(){
   $('eventRows').innerHTML=sorted.length?sorted.map(n=>{
     const pos=positionParts(song,n.tick,state.grid);
     return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
-  }).join(''):'<tr class="empty-events"><td colspan="10">No notes in this track.<br>Press + Note or Shift-click the matrix.</td></tr>';
+  }).join(''):'<tr class="empty-events"><td colspan="10">No notes in this track.<br>Shift-click the matrix to add one.</td></tr>';
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
   renderMatrix();
@@ -888,9 +888,22 @@ $('trackNumber').onchange=e=>{
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
   selectTrack(id);
 };
+// Redrawing the editor drops the focus, so the last click decides which window
+// the keys belong to. Without this, Delete on a note would clear its track.
+let editorHasKeys=false;
+document.addEventListener('pointerdown',e=>{editorHasKeys=$('eventWindow').contains(e.target);},true);
+const inEditor=target=>!$('eventWindow').hidden&&
+  ($('eventWindow').contains(target)||(editorHasKeys&&target===document.body));
 document.addEventListener('keydown',e=>{
   if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
-  if($('eventWindow')&&$('eventWindow').contains(e.target))return;
+  if(document.querySelector('dialog[open]'))return;
+  if(inEditor(e.target)){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('deleteNote').click();}
+    else if(e.key==='o'||e.key==='O'){e.preventDefault();$('soloTrack').click();}
+    else if(e.key==='h'||e.key==='H'){e.preventDefault();toggleHide();}
+    return;
+  }
   const row=e.target.closest?.('[data-track]');
   if(e.key==='Enter'&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
   if(e.key==='h'||e.key==='H'){e.preventDefault();return toggleHide(row?Number(row.dataset.track):undefined);}
@@ -1148,9 +1161,9 @@ function applyEdit(id,kind,text){
     const q=positionParts(state.song,note.tick,state.grid);q[kind]=v;
     const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
     if(tick===null)return renderEvents();
-    return change('Note start changed.',()=>{note.tick=clamp(tick,0,end-24);note.length=Math.min(note.length,end-note.tick);});}
+    return change('Note start changed.',()=>{note.tick=clamp(tick,0,end-1);note.length=Math.min(note.length,end-note.tick);});}
   const len=parseLength(text,state.grid);if(len===null)return renderEvents();
-  change('Note length changed.',()=>{note.length=clamp(len,24,end-note.tick);});
+  change('Note length changed.',()=>{note.length=clamp(len,1,end-note.tick);});
 }
 function beginEdit(cell,id){
   if(cell.querySelector('input'))return;
@@ -1319,7 +1332,7 @@ $('matrix').addEventListener('pointermove',e=>{
   dragNote.nextPitch=dragNote.pitch+dp;
   const gstep=state.snap?state.grid:1;
   const wanted=Math.round((dragNote.tick+dy/matrixSpec.scale)/gstep)*gstep-dragNote.tick;
-  const dt=clamp(wanted,-lowTick,matrixSpec.tickEnd-24-highTick);
+  const dt=clamp(wanted,-lowTick,matrixSpec.tickEnd-1-highTick);
   dragNote.nextTick=dragNote.tick+dt;
   if(dragNote.nextPitch!==dragNote.sounded){dragNote.sounded=dragNote.nextPitch;
     if(!engine.playing)sound(dragNote.nextPitch+currentTrack().transpose,90,PPQ/4,currentTrack().instrument);}
@@ -1413,6 +1426,7 @@ $('sonFile').onchange=async e=>{
     line('Patterns',r.patterns,''),
     line('Tracks with notes',r.tracks,''),
     line('Notes',r.notes,''),
+    line('Other events',r.otherTotal||'none',r.otherTotal?`left out for now: ${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),

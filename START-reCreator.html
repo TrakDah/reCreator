@@ -482,7 +482,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
-    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes">DELETE SELECTED</button><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
+    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
     <div class="event-body">
       <aside class="event-controls" aria-label="Event display">
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
@@ -528,7 +528,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. The Delete key still clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -2387,6 +2387,24 @@ function applyPortPlan(song, plan) {
   return song;
 }
 
+// Tracks hold notes only so far, so what an import leaves behind is counted
+// and shown rather than dropped in silence.
+const CONTROLLERS = {1: 'modulation', 7: 'volume', 10: 'pan', 11: 'expression', 64: 'sustain'};
+function otherEvents(decoded) {
+  const counts = new Map();
+  for (const pattern of decoded.patterns) for (const track of pattern.tracks)
+    for (const record of track.records) {
+      if (record.continuation || record.kind === 0x80 || record.kind === 0x90) continue;
+      if (record.kind === 0x40 && (parseInt(record.raw.slice(10, 12), 16) & 15) === 0) continue;
+      const name = record.kind === 0xb0 ? CONTROLLERS[record.data1] || `controller ${record.data1}`
+        : record.kind === 0xa0 || record.kind === 0xd0 ? 'pressure'
+        : record.kind === 0xc0 ? 'program change'
+        : record.kind === 0xe0 ? 'pitch bend' : 'other';
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
+}
+
 // What the decoder understood, and what it could not.
 function inspectSon(bytes, name) {
   const warn = new Warnings();
@@ -2399,6 +2417,7 @@ function inspectSon(bytes, name) {
   for (const p of song.patterns) for (const t of p.tracks) if (t.events.length) ports.add(t.port);
   const chains = new Set(song.arrangement.map(e => e.chain));
   const evidence = muteEvidence(decoded);
+  const others = otherEvents(decoded);
   const stop = song.patterns.find(p => p.number === 0);
   return {
     decoded, song,
@@ -2406,6 +2425,7 @@ function inspectSon(bytes, name) {
       name, confidence: decoded.confidence,
       patterns: song.patterns.length,
       tracks: song.patterns.reduce((n, p) => n + p.tracks.filter(t => t.events.length).length, 0),
+      otherEvents: others, otherTotal: others.reduce((sum, o) => sum + o.count, 0),
       notes, entries: song.arrangement.length,
       chains: Array.from(chains).sort(),
       ports: Array.from(ports).sort(),
@@ -2775,12 +2795,13 @@ function eventBar(note, ticksPerBar) {
 // Move preserves duration. Resize preserves onset and may cross a bar line.
 function editEvent(original, deltaTicks, mode, ticksPerBar, patternEnd, grid) {
   const snap = value => Math.round(value / grid) * grid;
+  const least = Math.min(24, grid);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   if (mode === 'resize') {
-    return {...original, length: clamp(snap(original.length + deltaTicks), 24, patternEnd - original.tick)};
+    return {...original, length: clamp(snap(original.length + deltaTicks), least, patternEnd - original.tick)};
   }
   const barStart = Math.floor(original.tick / ticksPerBar) * ticksPerBar;
-  const lastStart = Math.min(barStart + ticksPerBar - 24, patternEnd - original.length);
+  const lastStart = Math.min(barStart + ticksPerBar - least, patternEnd - original.length);
   return {...original, tick: clamp(snap(original.tick + deltaTicks), barStart, lastStart)};
 }
 
@@ -3020,7 +3041,7 @@ function renderEvents(){
   $('eventRows').innerHTML=sorted.length?sorted.map(n=>{
     const pos=positionParts(song,n.tick,state.grid);
     return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
-  }).join(''):'<tr class="empty-events"><td colspan="10">No notes in this track.<br>Press + Note or Shift-click the matrix.</td></tr>';
+  }).join(''):'<tr class="empty-events"><td colspan="10">No notes in this track.<br>Shift-click the matrix to add one.</td></tr>';
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
   renderMatrix();
@@ -3676,9 +3697,22 @@ $('trackNumber').onchange=e=>{
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
   selectTrack(id);
 };
+// Redrawing the editor drops the focus, so the last click decides which window
+// the keys belong to. Without this, Delete on a note would clear its track.
+let editorHasKeys=false;
+document.addEventListener('pointerdown',e=>{editorHasKeys=$('eventWindow').contains(e.target);},true);
+const inEditor=target=>!$('eventWindow').hidden&&
+  ($('eventWindow').contains(target)||(editorHasKeys&&target===document.body));
 document.addEventListener('keydown',e=>{
   if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
-  if($('eventWindow')&&$('eventWindow').contains(e.target))return;
+  if(document.querySelector('dialog[open]'))return;
+  if(inEditor(e.target)){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('deleteNote').click();}
+    else if(e.key==='o'||e.key==='O'){e.preventDefault();$('soloTrack').click();}
+    else if(e.key==='h'||e.key==='H'){e.preventDefault();toggleHide();}
+    return;
+  }
   const row=e.target.closest?.('[data-track]');
   if(e.key==='Enter'&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
   if(e.key==='h'||e.key==='H'){e.preventDefault();return toggleHide(row?Number(row.dataset.track):undefined);}
@@ -3936,9 +3970,9 @@ function applyEdit(id,kind,text){
     const q=positionParts(state.song,note.tick,state.grid);q[kind]=v;
     const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
     if(tick===null)return renderEvents();
-    return change('Note start changed.',()=>{note.tick=clamp(tick,0,end-24);note.length=Math.min(note.length,end-note.tick);});}
+    return change('Note start changed.',()=>{note.tick=clamp(tick,0,end-1);note.length=Math.min(note.length,end-note.tick);});}
   const len=parseLength(text,state.grid);if(len===null)return renderEvents();
-  change('Note length changed.',()=>{note.length=clamp(len,24,end-note.tick);});
+  change('Note length changed.',()=>{note.length=clamp(len,1,end-note.tick);});
 }
 function beginEdit(cell,id){
   if(cell.querySelector('input'))return;
@@ -4107,7 +4141,7 @@ $('matrix').addEventListener('pointermove',e=>{
   dragNote.nextPitch=dragNote.pitch+dp;
   const gstep=state.snap?state.grid:1;
   const wanted=Math.round((dragNote.tick+dy/matrixSpec.scale)/gstep)*gstep-dragNote.tick;
-  const dt=clamp(wanted,-lowTick,matrixSpec.tickEnd-24-highTick);
+  const dt=clamp(wanted,-lowTick,matrixSpec.tickEnd-1-highTick);
   dragNote.nextTick=dragNote.tick+dt;
   if(dragNote.nextPitch!==dragNote.sounded){dragNote.sounded=dragNote.nextPitch;
     if(!engine.playing)sound(dragNote.nextPitch+currentTrack().transpose,90,PPQ/4,currentTrack().instrument);}
@@ -4201,6 +4235,7 @@ $('sonFile').onchange=async e=>{
     line('Patterns',r.patterns,''),
     line('Tracks with notes',r.tracks,''),
     line('Notes',r.notes,''),
+    line('Other events',r.otherTotal||'none',r.otherTotal?`left out for now: ${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),

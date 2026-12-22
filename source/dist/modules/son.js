@@ -769,6 +769,24 @@ export function applyPortPlan(song, plan) {
   return song;
 }
 
+// Tracks hold notes only so far, so what an import leaves behind is counted
+// and shown rather than dropped in silence.
+const CONTROLLERS = {1: 'modulation', 7: 'volume', 10: 'pan', 11: 'expression', 64: 'sustain'};
+function otherEvents(decoded) {
+  const counts = new Map();
+  for (const pattern of decoded.patterns) for (const track of pattern.tracks)
+    for (const record of track.records) {
+      if (record.continuation || record.kind === 0x80 || record.kind === 0x90) continue;
+      if (record.kind === 0x40 && (parseInt(record.raw.slice(10, 12), 16) & 15) === 0) continue;
+      const name = record.kind === 0xb0 ? CONTROLLERS[record.data1] || `controller ${record.data1}`
+        : record.kind === 0xa0 || record.kind === 0xd0 ? 'pressure'
+        : record.kind === 0xc0 ? 'program change'
+        : record.kind === 0xe0 ? 'pitch bend' : 'other';
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
+}
+
 // What the decoder understood, and what it could not.
 export function inspectSon(bytes, name) {
   const warn = new Warnings();
@@ -781,6 +799,7 @@ export function inspectSon(bytes, name) {
   for (const p of song.patterns) for (const t of p.tracks) if (t.events.length) ports.add(t.port);
   const chains = new Set(song.arrangement.map(e => e.chain));
   const evidence = muteEvidence(decoded);
+  const others = otherEvents(decoded);
   const stop = song.patterns.find(p => p.number === 0);
   return {
     decoded, song,
@@ -788,6 +807,7 @@ export function inspectSon(bytes, name) {
       name, confidence: decoded.confidence,
       patterns: song.patterns.length,
       tracks: song.patterns.reduce((n, p) => n + p.tracks.filter(t => t.events.length).length, 0),
+      otherEvents: others, otherTotal: others.reduce((sum, o) => sum + o.count, 0),
       notes, entries: song.arrangement.length,
       chains: Array.from(chains).sort(),
       ports: Array.from(ports).sort(),
