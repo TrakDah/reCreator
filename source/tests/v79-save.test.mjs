@@ -34,6 +34,25 @@ test('A .SON can be opened and saved straight away',async()=>{
     input.dispatchEvent(new w.Event('change',{bubbles:true}));
     for(let i=0;i<40&&!$('sonDialog').open;i++)await new Promise(r=>setTimeout(r,50));
     $('sonOpen').click();$('saveRson').click();
-    assert.equal($('transportMessage').textContent,'RSON project saved.');
+    const said=()=>$('transportMessage').textContent,wait=()=>new Promise(r=>setTimeout(r,20));
+    await wait();assert.equal(said(),'Saved as CYBER.rson among your downloads.');
+    // With file dialogs: ask once, then go on writing to the same file.
+    const written=[],asked=[];
+    const file=name=>({name,createWritable:async()=>({write:async t=>written.push([name,t.length]),close:async()=>{}})});
+    let answer=()=>file('Mine.rson');
+    w.showSaveFilePicker=async o=>{asked.push(o.suggestedName);return answer();};
+    $('saveRson').click();await wait();assert.equal(said(),'Saved in Mine.rson.');
+    $('saveRson').click();await wait();assert.deepEqual([asked.length,written.length],[1,2]);
+    const key=more=>w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true,...more}));
+    key();await wait();assert.equal(asked.length,1);
+    key({shiftKey:true});await wait();assert.deepEqual(asked,['CYBER.rson','Mine.rson']);
+    answer=()=>{throw Object.assign(Error('x'),{name:'AbortError'});};
+    key({shiftKey:true});await wait();assert.equal(said(),'Not saved.');
+    // UNDO of an edit made before saving keeps the file.
+    $('selectAll').click();$('deleteNote').click();key();await wait();$('undo').click();key();await wait();assert.equal(asked.length,3);
+    // Another song never lands in that file, also by way of UNDO.
+    $('undo').click();key();await wait();assert.equal(said(),'Not saved.');assert.equal(asked.length,4);
+    const count=written.length;$('resetDemo').click();key();await wait();assert.equal(written.length,count);
+    delete w.showSaveFilePicker;
   }finally{await new Promise(r=>setTimeout(r,30));w.close();}
 });

@@ -26,7 +26,7 @@ function setSessionName(name){
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
 midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
-const state={song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,showOther:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
+const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,showOther:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
 let caughtEntry=null;
@@ -50,7 +50,7 @@ normalizeSelection();
 selection=new Set(state.noteId?[state.noteId]:[]);
 engine.setSong(state.song,playbackOptions());
 
-function snapshot(){return {scope:state.scope,leftLocator:state.leftLocator,rightLocator:state.rightLocator,song:clone(state.song),patternId:state.patternId,trackId:state.trackId,entryId:state.entryId,noteId:state.noteId};}
+function snapshot(){return {file:state.file,scope:state.scope,leftLocator:state.leftLocator,rightLocator:state.rightLocator,song:clone(state.song),patternId:state.patternId,trackId:state.trackId,entryId:state.entryId,noteId:state.noteId};}
 // Every number keeps the room of its largest value, so nothing moves sideways
 // as the numbers change.
 const room=(value,width)=>String(value).padStart(width,'\u00a0');
@@ -1950,7 +1950,7 @@ function newSong(){
     const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
     if(state.song.studio){blank.studio=clone(state.song.studio);}
     const first=ensurePattern(blank,1),entry=addEntry(blank,first.id,'A',0);
-    Object.assign(state,{song:blank,leftLocator:undefined,rightLocator:undefined,patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
+    Object.assign(state,{file:{},song:blank,leftLocator:undefined,rightLocator:undefined,patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
   });
   setSessionName('NEW SONG');
 }
@@ -2316,7 +2316,7 @@ $('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').oncli
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
-$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.song=createDemo();state.leftLocator=undefined;state.rightLocator=undefined;state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();state.leftLocator=undefined;state.rightLocator=undefined;state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
 $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
@@ -2789,15 +2789,46 @@ $('matrix').addEventListener('pointercancel',cancelMatrixDrag);
 window.addEventListener('blur',cancelMatrixDrag);
 $('helpButton').onclick=()=>$('help').showModal();$('closeHelp').onclick=()=>$('help').close();
 $('help').addEventListener('click',e=>{if(e.target===$('help')){const r=$('help').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('help').close();}});
-$('saveRson').onclick=()=>{
+// SAVING. `state.file.handle` is the file this song lives in. Every song opened or
+// begun has a `file` of its own, which follows UNDO along with it, so that saving
+// never writes one song over another. A browser without
+// file dialogs (Brave, unless told otherwise) puts the file among the downloads.
+const RSON_TYPE=[{description:'reCreator song',accept:{'application/json':['.rson']}}];
+const songName=()=>(state.file.handle?.name||$('sessionName').textContent.replace(/^(ELISE SESSIONS \/ DEMO|NEW SONG)$/,'')||state.song.title||'reCreator')
+  .replace(/\.(rson|son|json)$/i,'').replace(/[\\/:*?"<>|]+/g,'_').trim()||'reCreator';
+function download(data,name,type){
+  const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');
+  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+// The place the user picks, null for Cancel, or undefined where there is no dialog.
+async function askWhere(suggestedName,types){
+  if(!window.showSaveFilePicker)return undefined;
+  try{return await window.showSaveFilePicker({suggestedName,types});}
+  catch(error){return error.name==='AbortError'?null:undefined;}
+}
+async function writeFile(handle,data){const out=await handle.createWritable();await out.write(data);await out.close();}
+async function saveSong(elsewhere=false){
+  let text;
+  try{text=saveRson(state.song,{localMutes:{},leftLocator:state.leftLocator,rightLocator:state.rightLocator});}
+  catch(error){return message('Save failed: '+error.message);}
+  const file=state.file,name=`${songName()}.rson`;
+  const handle=!elsewhere&&file.handle||await askWhere(name,RSON_TYPE);
+  if(handle===null)return message('Not saved.');
   try{
-    const text=saveRson(state.song,{localMutes:{},leftLocator:state.leftLocator,rightLocator:state.rightLocator});
-    const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
-    a.href=url;a.download=(state.song.title.replace(/[^a-z0-9_-]+/gi,'_').replace(/^_+|_+$/g,'')||'reCreator')+'.rson';
-    setSessionName(a.download);
-    a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);message('RSON project saved.');
-  }catch(e){message('Save failed: '+e.message);}
-};
+    if(handle){await writeFile(handle,text);file.handle=handle;}
+    else download(text,name,'application/json');
+  }catch(error){return message(`Save failed: ${error.message} Right-click Save RSON to choose another place.`);}
+  setSessionName(handle?.name||name);
+  message(handle?`Saved in ${handle.name}.`:`Saved as ${name} among your downloads.`);
+}
+$('saveRson').onclick=()=>saveSong();
+rightClick($('saveRson'),()=>[['Save','Ctrl S','',()=>saveSong()],['Save as\u2026','Ctrl Shift S','',()=>saveSong(true)]]);
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='s')return;
+  e.preventDefault();if(document.querySelector('dialog[open]'))return;
+  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();   // take what was just typed
+  saveSong(e.shiftKey);
+});
 let sonPending=null;
 $('openSon').onclick=()=>$('sonFile').click();
 $('closeSon').onclick=()=>{sonPending=null;$('sonDialog').close();};
@@ -2849,7 +2880,7 @@ $('sonOpen').onclick=()=>{
   $('sonDialog').close();
   engine.stop();engine.setLoop(false);
   change('SON file opened. Undo restores the previous project.',()=>{
-    state.song=loaded.song;
+    state.song=loaded.song;state.file={};
     state.leftLocator=0;state.rightLocator=undefined;
     state.entryId=state.song.arrangement[0]?.id||null;
     state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
@@ -2858,15 +2889,24 @@ $('sonOpen').onclick=()=>{
   });
   setSessionName(loaded.report.name);
 };
-$('openRson').onclick=()=>$('rsonFile').click();
-$('rsonFile').onchange=async e=>{
+$('openRson').onclick=async()=>{
+  if(!window.showOpenFilePicker)return $('rsonFile').click();
+  let handle;
+  try{[handle]=await window.showOpenFilePicker({types:RSON_TYPE});}
+  catch(error){if(error.name!=='AbortError')$('rsonFile').click();return;}
+  openSong(await handle.getFile(),handle);
+};
+$('rsonFile').onchange=e=>{
   const file=e.target.files?.[0];if(!file)return;e.target.value='';
+  return openSong(file);
+};
+async function openSong(file,handle=null){
   try{
     const loaded=openRson(await file.text()); // Validate before touching the current project.
     setSessionName(file.name);
     engine.stop();engine.setLoop(false);
     change('RSON project opened. Undo restores the previous project.',()=>{
-      state.song=loaded.song;
+      state.song=loaded.song;state.file={handle};
       state.leftLocator=loaded.session.leftLocator;state.rightLocator=loaded.session.rightLocator;
       state.entryId=state.song.arrangement[0]?.id||null;
       state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
@@ -2875,10 +2915,15 @@ $('rsonFile').onchange=async e=>{
     });
     engine.seek(engine.timeline.start||0);resetEditorScroll();
   }catch(err){message('Open failed: '+err.message);}
-};
-$('exportMidi').onclick=()=>{
-  try{const bytes=exportMidi(state.song),url=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'})),a=document.createElement('a');a.href=url;a.download='ELISE_AFTER_HOURS.mid';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);message('MIDI exported with the current Arrange mutes.');}
-  catch(e){message('Export failed: '+e.message);}
+}
+$('exportMidi').onclick=async()=>{
+  try{
+    const bytes=exportMidi(state.song),name=`${songName()}.mid`;
+    const handle=await askWhere(name,[{description:'MIDI file',accept:{'audio/midi':['.mid']}}]);
+    if(handle===null)return message('Not exported.');
+    if(handle)await writeFile(handle,bytes);else download(bytes,name,'audio/midi');
+    message(`MIDI exported ${handle?`to ${handle.name}`:'to your downloads'}, with the current Arrange mutes.`);
+  }catch(e){message('Export failed: '+e.message);}
 };
 let typedIn=null;
 document.addEventListener('input',e=>{typedIn=e.target.matches?.('input:not([type=checkbox]),textarea')?e.target:null;},true);
