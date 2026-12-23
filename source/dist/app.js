@@ -2,9 +2,11 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {inZone,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
+import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
+import {Recorder,PUSH} from './modules/recorder.js';
 import {exportMidi} from './modules/midi.js';
 import {eventBar,editEvent} from './modules/event-editor.js';
 
@@ -30,8 +32,9 @@ const currentTrack=()=>trackOf(currentPattern(),state.trackId);
 const currentEntry=()=>entryOf(state.song,state.entryId);
 const currentControl=(id=state.noteId)=>currentTrack()?.controls?.find(c=>c.id===id);
 const currentNote=()=>currentTrack()?.events.find(n=>n.id===state.noteId);
+let rec=null;   // the recording that is going on, see RECORD below
 const activeMutes=()=>currentEntry()?currentEntry().muted:[];
-const playbackOptions=()=>({scope:state.scope,patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:state.leftLocator??0,cycleEnd:state.rightLocator});
+const playbackOptions=()=>({scope:state.scope,patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
 function normalizeSelection(){
   if(!currentPattern())state.patternId=state.song.patterns[0].id;
   if(!currentTrack())state.trackId=1;
@@ -58,10 +61,17 @@ function message(text){$('transportMessage').textContent=text;}
 function change(label,fn){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
+  // While recording, one UNDO covers the whole take, and the music goes on.
+  if(rec){
+    syncPorts();
+    if(rec){followEdit();engine.refresh(state.song,playbackOptions());}
+    render();message(label);return;
+  }
   past.push(before);if(past.length>80)past.shift();future.length=0;
   syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
+  if(rec)return undoTake(back);
   const from=back?past:future,to=back?future:past;if(!from.length)return;
   to.push(snapshot());Object.assign(state,from.pop());normalizeSelection();
   syncPorts();engine.setSong(state.song,playbackOptions());render();message(back?'Last change undone.':'Change redone.');
@@ -82,7 +92,7 @@ function selectPattern(id){
 function selectTrack(id){
   selection=new Set();
   // Solo follows the cursored track, so moving it rebuilds what is playing.
-  if(state.solo)queueMicrotask(()=>engine.setSong(state.song,playbackOptions()));state.trackId=id;state.noteId=null;normalizeSelection();resetEditorScroll();render();}
+  if(state.solo&&!rec)queueMicrotask(()=>engine.setSong(state.song,playbackOptions()));state.trackId=id;state.noteId=null;normalizeSelection();resetEditorScroll();if(rec)moveRecording();render();}
 function sound(pitch,velocity,length,instrument){
   if(!state.midiOut)return;
   const track=currentTrack();
@@ -106,7 +116,6 @@ function resetEditorScroll(){$('eventListScroll').scrollTop=0;$('matrixScroll').
 function soundReady(){}
 function render(){
   normalizeSelection();$('tempo').value=state.song.bpm;
-  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
   renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
 }
 function renderArrange(){
@@ -319,13 +328,15 @@ function renderTransport(){
   $('contLabel').textContent=engine.playing?'PAUSE':'CONT';
   $('cont').setAttribute('aria-label',engine.playing?'Pause playback':'Continue playback');
   $('play').disabled=$('cont').disabled=state.starting;
+  $('undo').disabled=!rec&&!past.length;$('redo').disabled=Boolean(rec)||!future.length;
+  renderRecord();
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
     const e2=position(state.song,right);$('rightLocator').value=`${barText(e2.bar)} ${room(e2.beat,String(state.song.beatsPerBar).length)}`;}
   if(document.activeElement!==$('leftLocator')){
     const l=position(state.song,left);$('leftLocator').value=`${barText(l.bar)} ${room(l.beat,String(state.song.beatsPerBar).length)}`;}
 }
-engine.onstate=renderTransport;
+engine.onstate=()=>{if(rec&&!engine.playing&&!state.starting)finishRecording();renderTransport();};
 // Notator's transport. START always begins at its start position: the left
 // locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
 function startPosition(){
@@ -337,6 +348,10 @@ function startPosition(){
 }
 function startPlayback(){
   if(state.starting)return;
+  // START while recording comes out of record and lets the music go on.
+  if(rec?.recorder.capturing&&!rec.window)return dropOut();
+  if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
+  played.length=0;
   engine.seek(startPosition());
   if(engine.playing)return message('Restarted.');
   return togglePlay();
@@ -357,6 +372,9 @@ function stopPlayback(){
 async function togglePlay(){
   if(state.starting)return;
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
+  if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
+  played.length=0;
+  if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
   try{await engine.play(state.song,playbackOptions());soundReady();message(state.scope==='arrange'?'Arrange is playing.':'Pattern is playing.');}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
@@ -663,10 +681,11 @@ function bindPorts(){
   const ids=routing?Object.fromEntries(Object.entries(routing)
     .map(([port,name])=>[port,studioDevices.find(d=>d.name===name).id])):null;
   const key=JSON.stringify(ids);
-  if(key===boundPorts)return;
+  if(key===boundPorts)return bindInput();
   boundPorts=key;
   const active=midiOut.route(ids);   // releases whatever still sounds on the old route
   engine.setSink(active?midiOut:null);
+  bindInput();
 }
 // Opening a project or undoing can change the wiring as well as the music.
 function syncPorts(){if(studioDevices.length)bindPorts();}
@@ -772,6 +791,333 @@ $('ghostCopyYes').onclick=()=>{
   change('Ghost made into a real track.',
     ()=>{materialiseGhost(state.song,currentPattern(),currentTrack().id);});
 };
+
+// ---- MIDI in, thru and recording ------------------------------------------
+// These belong to the room rather than to the song, so the browser keeps them.
+const prefs={input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
+function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
+
+const midiIn=new MidiIn();
+let hearing=[];                 // names of the inputs that are open
+const busyCables=()=>new Set([...midiOut.devices()].map(d=>d.name));
+function bindInput(){
+  hearing=midiIn.listen(midiOut.access,prefs.input,busyCables());
+  if($('recordDialog').open)drawRecordSetup();
+}
+// Thru follows the selected track, with everything the track does on playback.
+// A key keeps the ending it began with, so changing track never leaves it hanging.
+const ringing=new Map();
+function liveNote(pitch,velocity){
+  const track=currentTrack();
+  if(!track||!inZone(track,pitch))return null;
+  return {pitch:clamp(pitch+(track.transpose||0),0,127),
+    velocity:compressVelocity(velocity,trackCompress(track),track.velocityOffset||0),
+    port:track.port||'A',channel:track.channel,instrument:channelSound(state.song,track),
+    program:channelProgram(state.song,track.port,track.channel),sendProgram:sendsProgram(state.song,track)};
+}
+function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
+function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+midiIn.onnote=e=>{
+  if($('timingDialog').open)return;
+  endRinging(e.key);
+  const note=e.on&&prefs.thru?liveNote(e.pitch,e.velocity):null;
+  if(note)ringing.set(e.key,engine.live(note));
+  if(!engine.playing)return;
+  const at=engine.tickAt(e.at);
+  if(rec){
+    if(e.on)rec.recorder.noteOn(e.key,at-rec.offset,e.pitch,e.velocity);
+    else rec.recorder.noteOff(e.key,at-rec.offset);
+  }else rememberNote(e,at);
+};
+midiIn.oncontrol=e=>{
+  if($('timingDialog').open)return;
+  const track=currentTrack();
+  if(prefs.thru&&track&&engine.sink)
+    engine.sink.control({...e,port:track.port||'A',channel:track.channel},performance.now());
+  if(!engine.playing)return;
+  const at=engine.tickAt(e.at);
+  if(rec)rec.recorder.control(at-rec.offset,e);
+  else if(at>=0)played.push({tick:Math.round(engine.fold(at)),type:e.type,data1:e.data1,data2:e.data2});
+};
+
+// Whatever is played while the song runs is remembered until the next START, so
+// that a good idea is not lost because RECORD was off.
+const played=[],playing=new Map();
+function rememberNote(e,at){
+  const begun=playing.get(e.key);
+  if(begun){playing.delete(e.key);begun.note.length=Math.max(1,Math.round(at-begun.at));}
+  if(!e.on)return;
+  const note={tick:Math.round(engine.fold(at)),length:PPQ/4,pitch:e.pitch,velocity:e.velocity};
+  played.push(note);playing.set(e.key,{note,at});
+}
+function keepPlayed(){
+  if(rec)return message('This is being recorded already.');
+  const place=recordPlace();if(place.error)return message(place.error);
+  const mine=played.map(p=>{const tick=p.tick-place.offset;return {...p,tick:tick<0&&tick>=-PUSH?0:tick};}).filter(p=>p.tick>=0);
+  if(!mine.length)return message('Nothing played since START to keep.');
+  const notes=mine.filter(p=>!p.type),others=mine.filter(p=>p.type);
+  change(`${counted(notes.length)} kept in track ${pad(state.trackId)}.`,()=>{
+    const track=currentTrack();
+    track.events=[...track.events,...notes.map(n=>({...n,id:uid('note')}))].sort((a,b)=>a.tick-b.tick);
+    track.controls=[...(track.controls||[]),...others.map(c=>({...c,id:uid('event')}))].sort((a,b)=>a.tick-b.tick);
+    if(!track.name)initName(track);
+  });
+  played.length=0;playing.clear();
+}
+const counted=n=>`${n} note${n===1?'':'s'}`;
+const initName=track=>{track.name=`Track ${pad(track.id)}`;};
+
+// Where a recording into the selected track would go: the pattern's place in what
+// is playing, or the reason there is none.
+function recordPlace(){
+  const track=currentTrack(),pattern=currentPattern();
+  if(pattern.number===0)return {error:'Pattern 00 is the stop marker and holds no music.'};
+  if(ghostSource(state.song,track))return {error:`Track ${pad(track.id)} is a ghost. EDIT makes it a real track you can record into.`};
+  if(state.scope==='pattern')return {offset:0};
+  const entry=currentEntry();
+  if(entry?.patternId!==state.patternId)
+    return {error:`Pattern ${pad(pattern.number)} is not the selected Arrange entry. Select an entry that uses it, or switch MODE to Pattern.`};
+  return {offset:entry.start};
+}
+const recTrack=()=>trackOf(patternOf(state.song,rec.patternId),rec.trackId);
+const recNow=()=>engine.tickAt(performance.now())-rec.offset;
+function openRecording({clear=false,window=null,offset}){
+  const track=currentTrack();
+  if(engine.loop&&state.rightLocator===undefined)state.rightLocator=engine.cycleEnd;
+  const left=state.leftLocator??0;
+  const begin=window&&engine.loop?left-window.lead:left;
+  const punch=state.punch&&!clear;
+  rec={patternId:state.patternId,trackId:track.id,offset,before:snapshot(),window,total:0,early:0,
+    cycleStart:engine.loop?begin:undefined,last:0,draw:false,drawn:0,
+    options:{punch,push:prefs.push,overdub:punch?prefs.punchOverdub:prefs.overdub,
+      cycle:engine.loop?{start:begin-offset,end:state.rightLocator-offset}:null,
+      window:window?{from:window.from-offset,to:window.to-offset}:null}};
+  rec.recorder=new Recorder({...rec.options,clear,events:track.events,controls:track.controls||[]});
+}
+// Write the take into the track, as far as it has come.
+function commitTake(at=recNow()){
+  const track=recTrack();if(!track)return;
+  const {events,controls}=rec.recorder.contents(at);
+  track.events=events;track.controls=controls;
+  rec.recorder.changed=false;rec.signature=trackSignature(track);rec.draw=true;
+}
+const trackSignature=track=>JSON.stringify([track.events,track.controls||[]]);
+// An edit made by hand while recording becomes what the recording builds on.
+function followEdit(){
+  const track=recTrack();
+  if(!track)return finishRecording();
+  if(trackSignature(track)===rec.signature)return;
+  rec.total+=rec.recorder.count;rec.recorder.rebase({events:track.events,controls:track.controls||[]});
+  rec.signature=trackSignature(track);
+}
+async function record({clear=true,countIn=true,from=null}={}){
+  if(state.starting)return;
+  const place=recordPlace();if(place.error)return message(place.error);
+  if(engine.playing)engine.pause();
+  const bar=barTicks(state.song),lead=countIn?prefs.countIn*bar:0;
+  const left=state.leftLocator??0,right=state.rightLocator??engine.timeline.end;
+  const start=engine.loop?left:from??startPosition();
+  if(state.autodrop&&!engine.loop&&start>=right)return message('AUTODROP: the right locator is before this position.');
+  // RECORD goes in at once and AUTODROP takes it out; START waits for LEFT.
+  const window=state.autodrop?{from:clear?start:left,to:right,lead}:null;
+  state.starting=true;state.armed=false;played.length=0;playing.clear();renderTransport();
+  try{
+    await engine.unlock().catch(error=>{if(!engine.sink)throw error;});
+    openRecording({clear,window,offset:place.offset});
+    rec.recorder.dropIn(start-place.offset);
+    commitTake(start-place.offset);
+    engine.preroll=lead?start-lead:null;engine.position=start-lead;
+    await engine.play(state.song,playbackOptions());
+    rec.draw=true;
+    message(window&&!clear?'AUTODROP is waiting for the left locator.':`Recording track ${pad(state.trackId)}.${lead?' Counting in.':''}`);
+  }catch(error){
+    if(rec){Object.assign(state,rec.before);rec=null;}
+    engine.preroll=null;message(error.message);
+  }finally{state.starting=false;render();}
+}
+function dropIn(){
+  const place=recordPlace();if(place.error)return message(place.error);
+  if(!rec)openRecording({offset:place.offset});
+  const at=recNow();rec.recorder.dropIn(at);
+  commitTake(at);engine.refresh(state.song,playbackOptions());
+  renderTransport();message(state.punch?`PUNCH: replacing track ${pad(state.trackId)}.`:`Recording into track ${pad(state.trackId)}.`);
+}
+function dropOut(){
+  // Going round, the recording stays open for the next DROP.
+  if(!engine.loop){finishRecording();return;}
+  const at=recNow();rec.recorder.dropOut(at);
+  commitTake(at);engine.refresh(state.song,playbackOptions());
+  renderTransport();message('Out of record. DROP goes in again.');
+}
+function takeResult(){
+  const r=rec.recorder,track=recTrack();
+  if(!track)return;
+  // RECORD on a track and nothing played: the track is given back.
+  if(!r.count&&r.clear){r.clear=false;r.changed=true;}
+  commitTake();
+  if(r.count||r.erased.length)rec.touched=true;
+  if(r.count&&!track.name)initName(track);
+  rec.total+=r.count;rec.early+=r.early;
+}
+function finishRecording(){
+  if(!rec)return;
+  rec.recorder.finish(recNow());takeResult();
+  const done=rec,wasPreroll=done.cycleStart!==undefined&&done.window;
+  rec=null;engine.preroll=null;
+  if(done.touched||done.total){past.push(done.before);if(past.length>80)past.shift();future.length=0;}
+  if(engine.playing&&wasPreroll)engine.setSong(state.song,playbackOptions());
+  else engine.refresh(state.song,playbackOptions());
+  const early=done.early?` ${counted(done.early)} played before the start ${done.early===1?'was':'were'} left out.`:'';
+  const text=done.total?`${done.total} event${done.total===1?'':'s'} recorded. UNDO takes ${done.total===1?'it':'them'} back.`
+    :done.touched?'The stretch was cleared. UNDO brings it back.':'Nothing was played, so the track is as it was.';
+  // This can run in the middle of a stop or an edit, so the page is drawn after it.
+  queueMicrotask(()=>{render();message(text+early);});
+}
+// Choosing another track while recording goes on recording there.
+function moveRecording(){
+  if(rec.trackId===state.trackId&&rec.patternId===state.patternId)return;
+  if(!rec.recorder.capturing||recordPlace().error)return finishRecording();
+  const at=recNow();
+  rec.recorder.finish(at);takeResult();
+  rec.trackId=state.trackId;
+  const track=currentTrack();
+  rec.recorder=new Recorder({...rec.options,events:track.events,controls:track.controls||[]});
+  rec.recorder.dropIn(at);commitTake(at);
+  engine.refresh(state.song,playbackOptions());
+  message(`Now recording track ${pad(state.trackId)}, added to what is there.`);
+}
+function undoTake(back){
+  if(!back)return message('REDO is not available while recording.');
+  if(!rec.recorder.undoLayer())return message('Nothing recorded yet to undo.');
+  commitTake();engine.refresh(state.song,playbackOptions());render();
+  message(engine.loop?'The latest layer is gone.':'What you recorded is gone. Still recording.');
+}
+// Runs with every look-ahead, also while the window is covered.
+engine.onpass=()=>{
+  if(!rec||state.starting)return;
+  const at=recNow();
+  if(rec.window&&!engine.loop&&at>=rec.options.window.to+PUSH){finishRecording();return;}
+  // Which time round this is, so it is clear what UNDO would take away.
+  const r=rec.recorder,layer=r.passOf(at)+1;
+  if(r.capturing&&!rec.window&&at>=r.origin&&rec.layer!==layer){
+    rec.layer=layer;message(`Recording track ${pad(rec.trackId)}${engine.loop?`, layer ${layer}`:''}.`);
+  }
+  const now=performance.now();
+  if(!rec.recorder.changed||now-rec.last<150)return;
+  rec.last=now;commitTake(at);
+  // Going round, what was just played has to be there the next time.
+  if(engine.loop)engine.refresh(state.song,playbackOptions());
+};
+engine.metronome=(accent,at)=>{
+  if(!(rec?(rec.recorder.capturing?prefs.clickRec:prefs.clickPlay):prefs.clickPlay))return;
+  if(prefs.click==='midi'&&engine.sink)
+    engine.sink.play({port:prefs.clickPort,channel:prefs.clickChannel,pitch:prefs.clickNote,velocity:accent?115:80,sendProgram:false},at*1000,40);
+  else engine.tock(accent,at);
+};
+async function recordKey(clear){
+  if(rec?.recorder.capturing)return dropOut();
+  if(!midiOut.access&&!state.keys&&MidiOut.supported()){
+    try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}catch{/* said below */}
+  }
+  if(!state.keys&&!hearing.length){
+    openRecordSetup();
+    return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
+  }
+  return record({clear});
+}
+$('record').onclick=()=>recordKey(true);
+$('record').oncontextmenu=e=>{e.preventDefault();recordKey(false);};
+$('drop').onclick=()=>{
+  if(rec?.recorder.capturing)return dropOut();
+  if(engine.playing)return dropIn();
+  state.armed=!state.armed;renderTransport();
+  message(state.armed?'Ready to record. START or CONT begins, without a count-in.':'Out of record.');
+};
+$('punch').onclick=()=>{
+  if(rec)return message('Stop first, then change PUNCH.');
+  state.punch=!state.punch;renderTransport();
+  // An empty track has nothing to protect, so PUNCH goes straight in.
+  if(state.punch&&engine.playing&&!trackHasEvents(currentTrack()))return dropIn();
+  message(state.punch?'PUNCH: DROP and AUTODROP now replace what is there.':'PUNCH is off. DROP and AUTODROP add to what is there.');
+};
+$('autodrop').onclick=()=>{
+  if(rec)return message('Stop first, then change AUTODROP.');
+  state.autodrop=!state.autodrop;renderTransport();
+  message(state.autodrop?'AUTODROP: START records between the locators.':'AUTODROP is off.');
+};
+$('keepPlayed').onclick=keepPlayed;
+$('midiThru').onclick=()=>{prefs.thru=!prefs.thru;savePrefs();if(!prefs.thru)endAllRinging();renderTransport();
+  message(prefs.thru?'MIDI THRU: what you play sounds on the selected track.':'MIDI THRU is off.');};
+function renderRecord(){
+  const on=Boolean(rec?.recorder.capturing);
+  const show=(id,pressed)=>$(id).setAttribute('aria-pressed',String(Boolean(pressed)));
+  show('record',on);$('record').classList.toggle('recording',on);
+  show('drop',on||state.armed);show('punch',state.punch);show('autodrop',state.autodrop);
+  show('midiThru',prefs.thru);show('keysPiano',state.keys);
+}
+function openRecordSetup(){
+  if(!$('recordDialog').open)$('recordDialog').showModal();
+  drawRecordSetup();
+}
+$('recordSetup').onclick=async()=>{
+  openRecordSetup();
+  try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}
+  catch(error){message(error.message);}
+  drawRecordSetup();
+};
+$('closeRecord').onclick=()=>$('recordDialog').close();
+function drawRecordSetup(){
+  const busy=busyCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
+  if(prefs.input!==ALL_INPUTS&&!names.includes(prefs.input))names.push(prefs.input);
+  $('recInput').innerHTML=`<option value="${ALL_INPUTS}">All inputs</option>`+names.map(name=>
+    `<option value="${esc(name)}"${busy.has(name)?' disabled':''}>${esc(name)}${busy.has(name)?' (used for output)':''}</option>`).join('');
+  $('recInput').value=prefs.input;
+  $('recInputNote').textContent=hearing.length?`Listening to ${hearing.join(', ')}. What you play goes to the selected track\u2019s port and channel.`
+    :!midiOut.access?'MIDI is not connected yet.'
+    :'No free MIDI input. A cable that reCreator plays into cannot also be an input. KEYS plays from the computer keyboard instead.';
+  $('recCountIn').value=prefs.countIn;$('recClick').value=prefs.click;
+  $('recClickPort').innerHTML=PORTS.map(p=>`<option>${p}</option>`).join('');$('recClickPort').value=prefs.clickPort;
+  $('recClickChannel').value=prefs.clickChannel+1;$('recClickNote').value=noteName(prefs.clickNote);
+  for(const id of ['recClickPort','recClickChannel','recClickNote'])$(id).disabled=prefs.click!=='midi';
+  for(const [id,key] of REC_TICKS)$(id).checked=prefs[key];
+}
+const REC_TICKS=[['recClickRec','clickRec'],['recClickPlay','clickPlay'],['recOverdub','overdub'],['recPunchOverdub','punchOverdub'],['recPush','push']];
+$('recordDialog').addEventListener('change',e=>{
+  const value=e.target.value,tick=REC_TICKS.find(([id])=>id===e.target.id);
+  if(tick)prefs[tick[1]]=e.target.checked;
+  else if(e.target.id==='recInput')prefs.input=value;
+  else if(e.target.id==='recCountIn')prefs.countIn=clamp(Math.round(Number(value))||0,0,8);
+  else if(e.target.id==='recClick')prefs.click=value;
+  else if(e.target.id==='recClickPort')prefs.clickPort=value;
+  else if(e.target.id==='recClickChannel')prefs.clickChannel=clamp(Math.round(Number(value))||1,1,16)-1;
+  else if(e.target.id==='recClickNote')prefs.clickNote=noteNumber(value)??prefs.clickNote;
+  savePrefs();bindInput();drawRecordSetup();
+});
+// KEYS turns the letters into a piano. While it is on they are not shortcuts.
+let keysBase=60;
+$('keysPiano').onclick=()=>{
+  state.keys=!state.keys;if(!state.keys)releaseKeys();renderTransport();
+  message(state.keys?`KEYS: A is ${noteName(keysBase)}. The row above has the black keys, Z and X change octave.`:'KEYS is off. Letters are shortcuts again.');
+};
+const pressed=new Set();
+const releaseKeys=()=>{for(const code of [...pressed])pianoKey(code,false,performance.now());};
+function pianoKey(code,on,at){
+  if(on)pressed.add(code);else pressed.delete(code);
+  midiIn.onnote({on,key:`keys/${code}`,pitch:clamp(keysBase+pianoStep(code),0,127),velocity:100,at});
+}
+window.addEventListener('keydown',e=>{
+  if(!state.keys||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]'))return;
+  const octave=e.code==='KeyZ'?-12:e.code==='KeyX'?12:0;
+  if(pianoStep(e.code)===null&&!octave)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.repeat)return;
+  if(octave){keysBase=clamp(keysBase+octave,0,108);return message(`KEYS: A is ${noteName(keysBase)}.`);}
+  pianoKey(e.code,true,e.timeStamp||performance.now());
+},true);
+window.addEventListener('keyup',e=>{if(pressed.has(e.code))pianoKey(e.code,false,e.timeStamp||performance.now());},true);
+window.addEventListener('blur',releaseKeys);
 
 let timingRun=null;
 function fillTimingPorts(){
@@ -948,7 +1294,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   const row=e.target.closest?.('[data-track]');
-  if(e.key==='Enter'&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
+  if(e.key==='Enter'&&!e.shiftKey&&row&&!e.target.closest('button')){e.preventDefault();selectTrack(Number(row.dataset.track));return;}
   if(e.key==='h'||e.key==='H'){e.preventDefault();return toggleHide(row?Number(row.dataset.track):undefined);}
   if(e.key==='o'||e.key==='O'){e.preventDefault();return $('soloTrack').click();}
   if(e.key!=='Delete'&&e.key!=='Insert')return;
@@ -1587,6 +1933,12 @@ document.addEventListener('keydown',e=>{
   const input=e.target.closest('input,select,textarea,[contenteditable]');
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!input){e.preventDefault();history(!e.shiftKey);return;}
   if(input||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.shiftKey&&e.code==='Space'){e.preventDefault();return $('drop').click();}
+  if(e.shiftKey&&e.key==='Enter'){e.preventDefault();return keepPlayed();}
+  if(e.key==='*'){e.preventDefault();return $('record').click();}
+  if(e.key==='/'){e.preventDefault();return $('punch').click();}
+  if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
+  if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
   if(e.key.toLowerCase()==='e'){state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
 });
@@ -1609,7 +1961,9 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=e.start&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
-  if(state.arrangeCatch&&engine.playing&&state.scope==='arrange'){
+  if(rec?.draw&&now-rec.drawn>400){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
+  // Recording stays in its own pattern while the arrangement goes by.
+  if(state.arrangeCatch&&engine.playing&&state.scope==='arrange'&&!rec){
     // Several chains can sound at once. CATCH follows the lowest of them in the
     // list, and selects it, so the Pattern and that occurrence's mutes are shown.
     const order=state.song.arrangement.slice()

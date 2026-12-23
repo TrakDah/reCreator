@@ -137,15 +137,7 @@ export class MidiOut {
     const channel = (note.channel || 0) & 15;
     const pitch = Math.max(0, Math.min(127, Math.round(note.pitch)));
     const velocity = Math.max(1, Math.min(127, Math.round(note.velocity)));
-    const program = Number.isFinite(note.program) ? note.program : 0;
-    const allowed = note.sendProgram !== false;
-    if (allowed && channel !== DRUM_CHANNEL && this.programs.get(device)?.get(channel) !== program) {
-      if (!this.programs.has(device)) this.programs.set(device, new Map());
-      this.programs.get(device).set(channel, program);
-      // Ahead of the note: at an identical timestamp a synth may sound the note
-      // before it has switched program, giving the channel's previous sound.
-      device.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
-    }
+    this.setProgram(device, channel, note, at);
     device.send([0x90 | channel, pitch, velocity], at);
     this.sent[note.port || 'A'] = (this.sent[note.port || 'A'] || 0) + 1;
     const back = this.returns.get(device);
@@ -154,6 +146,27 @@ export class MidiOut {
       if (back.waiting.length > 500) back.waiting.shift();
     }
     device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
+  }
+
+  setProgram(device, channel, note, at) {
+    const program = Number.isFinite(note.program) ? note.program : 0;
+    if (note.sendProgram === false || channel === DRUM_CHANNEL || this.programs.get(device)?.get(channel) === program) return;
+    if (!this.programs.has(device)) this.programs.set(device, new Map());
+    this.programs.get(device).set(channel, program);
+    // Ahead of the note: at an identical timestamp a synth may sound the note
+    // before it has switched program, giving the channel's previous sound.
+    device.send([0xc0 | channel, program], Math.max(performance.now(), at - PROGRAM_LEAD));
+  }
+
+  // A note played by hand: it sounds now and lasts until the key comes up.
+  // Returns what ends it, on the device where it began.
+  live(note) {
+    const device = this.deviceFor(note.port);
+    if (!device) return () => {};
+    const channel = (note.channel || 0) & 15;
+    this.setProgram(device, channel, note, performance.now());
+    device.send([0x90 | channel, note.pitch, note.velocity]);
+    return () => device.send([0x80 | channel, note.pitch, 0]);
   }
 
   // A controller, bend, program change or pressure, a moment ahead of any note at

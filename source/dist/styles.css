@@ -220,7 +220,7 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 
 .track-row.empty .track-route{font-size:9px}
 .track-row .cell-edit{margin-top:1px;line-height:normal}
-.pattern-indicators{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:2px solid var(--ink)}
+.pattern-indicators{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink)}
 .pattern-indicators button{font-size:9px;padding:3px 0;min-height:22px;box-shadow:none;border:0;border-right:1px solid var(--ink);opacity:.65}
 .arrange-actions{justify-content:flex-end}
 .arr-cell{align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:25px;border-left:1px solid #ccd3c7}
@@ -417,3 +417,9 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .event-list tbody tr.control-row.selected td{color:var(--white)}
 .event-blip{position:absolute;top:25%;width:4px;height:50%;background:#b48736}
 .clock-cell output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pattern-indicators button:not(:disabled){opacity:1}
+.pattern-indicators button[aria-pressed=true],.pair button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.pair button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
+.record-extras{margin-top:6px}.record-extras button{font-size:10px;padding:5px 2px}
+.rec-ticks{display:grid;gap:7px;font-size:13px;margin:4px 0 12px}.rec-ticks label{display:flex;flex-direction:row;gap:9px;align-items:flex-start;margin:0;font-size:12.5px;line-height:1.4}.rec-ticks input{flex:none;width:14px;height:14px;margin:2px 0 0;padding:0}
+.segmented button.active:hover{background:var(--accent);color:var(--white)}

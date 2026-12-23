@@ -1,4 +1,4 @@
-import {PPQ,compile} from './model.js';
+import {PPQ,compile,beatTicks,barTicks} from './model.js';
 
 // Browsers slow a page's own timers to about one tick a second when its window is
 // covered, which is where reCreator sits while a VST host is in front. A worker's
@@ -34,7 +34,11 @@ export class Ticker {
 }
 
 export class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};}
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
+    this.preroll=null;       // a count-in may start this far ahead of the song
+    this.metronome=null;     // (accent, seconds on the clock in use) or null
+    this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
+  }
   // Chrome and Windows give a silent program in the background coarse timers and
   // low priority, and MIDI is silent to them. A tone far below hearing keeps
   // reCreator counted as a program that is playing. Timing never depends on it.
@@ -70,7 +74,7 @@ export class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=song.bpm;
+    this.timeline=compile(song,options);this.bpm=song.bpm;this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
@@ -93,6 +97,14 @@ export class AudioEngine {
     const s=this.sequence;
     this.items=s.controls?.length
       ?[...s.controls,...s.notes].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):s.notes;
+    // A count-in ahead of a cycle is heard once, on the way in.
+    const from=this.position;
+    this.lead=s===this.timeline||from>=s.start?[]:[
+      ...(this.timeline.controls||[]).filter(c=>c.tick>=from&&c.tick<s.start),
+      ...this.timeline.notes.filter(n=>n.tick<s.start&&n.tick+n.length>from)
+        .map(n=>({...n,tick:Math.max(from,n.tick),length:Math.min(s.start,n.tick+n.length)-Math.max(from,n.tick)})),
+    ].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1));
+    this.leadNext=0;
   }
   pickSequence(){
     const valid=this.loop&&Number.isFinite(this.cycleStart)&&this.cycleEnd>this.cycleStart;
@@ -103,11 +115,11 @@ export class AudioEngine {
         .map(n=>({...n,tick:Math.max(start,n.tick),length:Math.min(end,n.tick+n.length)-Math.max(start,n.tick)}));
       const controls=(this.timeline.controls||[]).filter(c=>c.tick>=start&&c.tick<end);
       this.sequence={notes,controls,start,end};
-      if(this.position<start||this.position>=end)this.position=start;
+      if((this.position<start&&this.preroll===null)||this.position>=end)this.position=start;
     }else{
       this.sequence=this.timeline;
       // Only the lower bound is a limit: the transport may run past the last note.
-      this.position=Math.max(this.sequence.start||0,this.position);
+      this.position=Math.max(this.preroll??(this.sequence.start||0),this.position);
     }
   }
   // Seconds on the clock the notes are timed by. MIDI runs on the system clock,
@@ -125,12 +137,15 @@ export class AudioEngine {
     this.prepareSequence();
     this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
-    this.baseTime=this.now()+.04-this.position*this.secondsPerTick;
+    // The first click of a count-in needs a little longer to be on time.
+    const wait=this.preroll===null?.04:.2;
+    this.baseTime=this.now()+wait-this.position*this.secondsPerTick;
+    this.clickNext=Math.ceil(this.position/this.beatTicks)*this.beatTicks;this.horizon=this.position;
     this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
     this.chase();
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
-      this.voice(note,this.now()+.04,(note.tick+note.length-this.position)*this.secondsPerTick);
+      this.voice(note,this.now()+wait,(note.tick+note.length-this.position)*this.secondsPerTick);
     }
     this.schedule();this.ticker.start(()=>this.schedule(),25);
     if(this.sink)this.keepAwake();this.onstate();
@@ -154,10 +169,37 @@ export class AudioEngine {
     for(const c of state.values())this.sink.control(c,at*1000);
   }
   getPosition(){
-    if(!this.playing)return this.position;
+    return this.playing?this.fold(Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick)):this.position;
+  }
+  // Where a tick that counts on through the cycle falls in the song.
+  fold(raw){
     const from=this.sequence.start||0,span=Math.max(1,this.sequence.end-from);
-    const raw=Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick);
-    return this.loop?from+((raw-from)%span+span)%span:raw;
+    return this.loop&&raw>=from?from+(raw-from)%span:raw;
+  }
+  // What the listener is hearing at a moment on the system clock, as an absolute
+  // tick: it counts on through a cycle rather than jumping back.
+  tickAt(ms){
+    let at=ms/1000;
+    if(!this.sink)at=this.audioTime(ms);
+    return (at-this.baseTime)/this.secondsPerTick;
+  }
+  // The audio clock's reading for whatever leaves the speakers at that moment.
+  audioTime(ms){
+    const heard=this.context.getOutputTimestamp?.();
+    return heard?.performanceTime>0?heard.contextTime+(ms-heard.performanceTime)/1000
+      :this.context.currentTime+(ms-performance.now())/1000;
+  }
+  // The song changed while it plays, and it goes on without a break. Notes that
+  // are already on their way stay; everything after them follows the new song.
+  refresh(song,options){
+    if(!this.playing){this.loadTimeline(song,options);this.prepareSequence();return;}
+    const raw=(this.now()-this.baseTime)/this.secondsPerTick;
+    this.loadTimeline(song,options);this.prepareSequence();
+    this.secondsPerTick=60/this.bpm/PPQ;this.baseTime=this.now()-raw*this.secondsPerTick;
+    const after=(list,tick)=>{const i=list.findIndex(n=>n.tick>=tick);return i<0?list.length:i;};
+    this.leadNext=after(this.lead,this.horizon);
+    const span=this.sequence.end-(this.sequence.start||0);
+    this.next=after(this.items,this.horizon-this.cycleIndex*(this.loop?span:0));
   }
   pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.letSleep();this.silence();this.onstate();}
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
@@ -171,12 +213,30 @@ export class AudioEngine {
   }
   schedule(){
     if(!this.playing)return;
+    this.onpass();
+    if(!this.playing)return;
     const now=this.now(),limit=now+.13;
+    this.horizon=Math.max(this.horizon,(limit-this.baseTime)/this.secondsPerTick);
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){
       const cycle=Math.max(0,Math.floor(((now-this.baseTime)/this.secondsPerTick-from)/span));
       if(cycle>this.cycleIndex){this.cycleIndex=cycle;this.next=0;}
+    }
+    const send=(note,at)=>{
+      if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);return;}
+      const length=note.length*this.secondsPerTick;
+      if(at+length>now)this.voice(note,Math.max(at,now),Math.max(.001,length-Math.max(0,now-at)));
+    };
+    for(;this.leadNext<this.lead.length;this.leadNext++){
+      const note=this.lead[this.leadNext],at=this.baseTime+note.tick*this.secondsPerTick;
+      if(at>=limit)break;
+      send(note,at);
+    }
+    for(;this.baseTime+this.clickNext*this.secondsPerTick<limit;this.clickNext+=this.beatTicks){
+      const at=this.baseTime+this.clickNext*this.secondsPerTick;
+      const tick=this.loop&&this.clickNext>=from?from+(this.clickNext-from)%span:this.clickNext;
+      if(this.metronome&&at>now-.02)this.metronome(tick%this.barTicks===0,at);
     }
     let guard=0;
     while(guard++<4096){
@@ -188,8 +248,7 @@ export class AudioEngine {
       const note=this.items[this.next];if(!note)break;
       const at=this.baseTime+(note.tick+this.cycleIndex*span)*this.secondsPerTick;
       if(at>=limit)break;
-      if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);this.next++;continue;}
-      if(at+note.length*this.secondsPerTick>now){const late=Math.max(0,now-at);this.voice(note,Math.max(at,now),Math.max(.001,note.length*this.secondsPerTick-late));}
+      send(note,at);
       this.next++;
     }
     // Running out of material is not the end of the song: the transport keeps
@@ -214,6 +273,31 @@ export class AudioEngine {
     this.voices.clear();
   }
   async audition(note,instrument='piano'){if(!this.sink)await this.unlock();this.voice({...note,instrument},this.now()+.008,Math.min(.65,note.length/PPQ*60/this.bpm));}
+  // A note played by hand. Returns what ends it when the key comes up.
+  live(note){
+    if(this.sink)return this.sink.live?this.sink.live(note):()=>{};
+    if(!this.context||this.context.state!=='running'){this.unlock().catch(()=>{});return ()=>{};}
+    const voice=this.voice(note,this.context.currentTime+.002,20);
+    if(!voice)return ()=>{};
+    return ()=>{
+      const now=this.context.currentTime,level=voice.gain.gain;
+      if(level.cancelAndHoldAtTime)level.cancelAndHoldAtTime(now);else level.cancelScheduledValues(now);
+      level.setTargetAtTime(.00001,now,.05);voice.end=now+.35;
+      for(const source of voice.sources){try{source.stop(now+.35);}catch{}}
+      setTimeout(()=>{voice.disconnect();this.voices.delete(voice);},500);
+    };
+  }
+  // The metronome comes from the computer's speakers, as it did from the Atari's,
+  // so it keeps out of the synths. at is seconds on the clock the notes use.
+  tock(accent,at){
+    const ctx=this.context;if(!ctx||ctx.state!=='running')return;
+    const when=Math.max(ctx.currentTime,this.sink?this.audioTime(at*1000):at);
+    const tone=ctx.createOscillator(),level=ctx.createGain();
+    tone.type='square';tone.frequency.value=accent?1760:1175;
+    level.gain.setValueAtTime(accent?.16:.09,when);level.gain.exponentialRampToValueAtTime(.0001,when+.04);
+    tone.connect(level);level.connect(ctx.destination);
+    tone.start(when);tone.stop(when+.05);
+  }
   // Changing between MIDI and the built-in synth changes the clock, so a running
   // song is stopped on the old one and picked up at the same place on the new.
   setSink(sink){
@@ -304,5 +388,6 @@ export class AudioEngine {
     const voice={gain,sources,end,disconnect:()=>{for(const n of nodes){try{n.disconnect();}catch{}}}};
     this.voices.add(voice);
     for(const source of sources){source.start(at);source.stop(end);}
+    return voice;
   }
 }
