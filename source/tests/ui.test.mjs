@@ -46,7 +46,7 @@ test('+ ENTRY adds after selection with matching mutes, is undoable and works in
     assert.equal(a.$('.arr-row.selected .arr-cell.on').textContent,'01');
     assert.equal(a.$('[data-mute="2"]').getAttribute('aria-pressed'),'true');
     a.$('#undo').click();assert.equal(a.d.querySelectorAll('.arr-row').length,6);
-    while(a.$('.arr-row')){a.$('.arr-row').click();a.$('#deleteEntry').click();}
+    while(a.$('.arr-row')){a.$('.arr-row').click();a.$('.arr-row.selected').dispatchEvent(new a.w.KeyboardEvent('keydown',{key:'Delete',bubbles:true}));}
     a.$('#appendPattern').click();assert.equal(a.d.querySelectorAll('.arr-row').length,1);
     assert.equal(a.$('.arr-row.selected .arr-bar').textContent,'1');
   }finally{a.close();}

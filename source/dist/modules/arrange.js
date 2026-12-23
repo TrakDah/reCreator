@@ -43,6 +43,18 @@ export function copyBeside(song, entry) {
   song.arrangement.push(copy);
   return copy;
 }
+// Put a copy of an entry on a chain where it is first heard at `at`. What comes in
+// there or later on that chain moves back only if there is no room.
+export function placeEntry(song, source, chain, at, length) {
+  const later = orderedChain(song, chain).filter(e => entryFrom(e) >= at);
+  if (later.length && entryFrom(later[0]) < at + length) {
+    const push = at + length - entryFrom(later[0]);
+    for (const e of later) e.start += push;
+  }
+  const copy = {...clone(source), id: uid('arr'), chain, start: at - Math.max(0, entryOffset(source))};
+  song.arrangement.push(copy);
+  return copy;
+}
 export function removeAndClose(song, entry) {
   const next = nextInChain(song, entry), gap = next ? entryFrom(next) - entryFrom(entry) : 0;
   const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
