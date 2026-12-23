@@ -373,8 +373,10 @@ body.editor-expanded{overflow:hidden}
 body.editor-expanded .workspace-window{display:none}
 body.editor-expanded .event-window{display:flex;flex-direction:column;margin:0;
   height:calc(100vh - var(--bar) - 28px)}
-body.editor-expanded .event-body{flex:1;min-height:0}
-body.editor-expanded .event-list-scroll{height:32vh}
+body.editor-expanded .event-body{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+body.editor-expanded .event-main{display:flex;flex-direction:column;min-height:0}
+body.editor-expanded .event-controls{overflow-y:auto;scrollbar-width:thin}
+body.editor-expanded .event-list-scroll{height:32vh;flex:none}
 body.editor-expanded .event-main .matrix-panel{height:auto;flex:1;min-height:0}
 body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 #expandEditor[aria-pressed=true]{background:var(--ink);color:var(--white);border-color:var(--ink)}
@@ -435,13 +437,14 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
    The page is taller than most screens. The bar with the counters and the
    transport stay in view while the panels and the editor scroll beside them. */
 :root{--bar:104px;--transport:158px}
-.desktop{max-width:1716px;padding-top:14px}
+/* No gap above the bar, or it would slide up by that much on the first scroll. */
+.desktop{max-width:1716px;padding-top:0;padding-bottom:14px}
 .topbar{position:sticky;top:0;z-index:20;margin-bottom:14px}
 .topbar .statusbar{border-bottom:0}
 .deck{display:grid;grid-template-columns:minmax(0,1fr) var(--transport);gap:14px;align-items:start}
 .stage{min-width:0}
 .workspace{grid-template-columns:minmax(290px,1.23fr) minmax(260px,1.19fr) minmax(160px,.72fr)}
-.transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 28px);overflow-y:auto;scrollbar-width:thin}
+.transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 30px);overflow-y:auto;scrollbar-width:thin}
 .transport-group{display:grid;gap:5px;padding:9px;border-bottom:1px solid var(--soft)}
 .transport-group button{width:100%;height:31px;min-height:0;padding:0 4px;font-size:13px}
 .transport-group .play-button{height:42px;grid-column:auto;flex-wrap:nowrap}
@@ -466,6 +469,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 @media(max-width:650px){
   .deck{grid-template-columns:minmax(0,1fr)}
   .transport-panel{position:static;max-height:none;order:-1}
+  body.editor-expanded{overflow:auto}
   .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   .workspace>.arrange-panel,.workspace>.tracks-panel{height:calc(var(--rows) + 96px)}
 }
@@ -483,13 +487,16 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .pattern-menu button small{font-size:10.5px;color:var(--dim)}
 .pattern-menu button:hover,.pattern-menu button:focus{background:var(--accent-light);outline:none}
 .pattern-menu button.current{background:var(--accent);color:var(--white)}.pattern-menu button.current small{color:inherit}
+
+/* A clicked field answers to the mouse wheel, and shows it. */
+#patternNumber:focus,#trackNumber:focus,#transpose:focus,#velocityOffset:focus,#trackQuantize:focus,#trackDelay:focus{outline:2px solid var(--accent);outline-offset:0}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v42</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v43</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -620,7 +627,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. REC SETUP has the MIDI input, count-in and metronome.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. REC SETUP has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -3519,7 +3526,8 @@ function steadyPosition(tick,bar=null){
     room(p.tick,String(state.grid).length)].join('\u00a0');
 }
 function message(text){$('transportMessage').textContent=text;}
-function change(label,fn){
+// `joined` continues the previous change, so that one UNDO takes back both.
+function change(label,fn,joined=false){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
   // While recording, one UNDO covers the whole take, and the music goes on.
@@ -3528,7 +3536,8 @@ function change(label,fn){
     if(rec){followEdit();engine.refresh(state.song,playbackOptions());}
     render();message(label);return;
   }
-  past.push(before);if(past.length>80)past.shift();future.length=0;
+  if(!joined){past.push(before);if(past.length>80)past.shift();}
+  future.length=0;
   syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
@@ -4074,6 +4083,14 @@ function editTrackChannel(cell){
     if(!save||value===original)return render();
     if(!Number.isInteger(value)||value<1||value>16){render();message('MIDI channel must be 1–16.');return;}
     change('MIDI channel changed.',()=>{track.channel=value-1;});};
+  // Each step is applied at once, which redraws the list, so the field is reopened.
+  onWheel(input,steps=>{
+    const typed=Number(input.value),from=Number.isInteger(typed)&&typed>=1&&typed<=16?typed:original;
+    const value=clamp(from+steps,1,16);if(value===original)return;
+    settled=true;
+    wheelChange('channel',`MIDI channel ${value}.`,()=>{track.channel=value-1;});
+    editTrackChannel($('trackList').querySelector('.track-row.selected [data-edit-channel]'));
+  });
   input.addEventListener('blur',()=>finish(true));input.addEventListener('keydown',e=>{
     if(e.key==='Enter'){e.preventDefault();e.stopPropagation();finish(true);}
     else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false);}});
@@ -4855,6 +4872,65 @@ $('trackList').addEventListener('drop',e=>{
     swapTracks(state.song,currentPattern(),data.id,to);state.trackId=to;});
 });
 for(const [id,key,min,max] of [['transpose','transpose',-127,127],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
+// THE WHEEL. It changes a field only once that field has been clicked, and only
+// with the pointer over it, so scrolling the page never changes a value. One
+// turn of the wheel is one UNDO, however many steps it took.
+const WHEEL_PAUSE=700;
+let wheelTurn={};
+function onWheel(field,step){
+  let rest=0,last=0;
+  field.addEventListener('wheel',e=>{
+    if(document.activeElement!==field||e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY)return;
+    e.preventDefault();
+    // A mouse wheel arrives in notches of about 100, a touchpad in small pieces.
+    const up=-e.deltaY*(e.deltaMode?33:1),now=performance.now();
+    if(now-last>WHEEL_PAUSE||up*rest<0)rest=0;
+    last=now;
+    let steps;
+    if(Math.abs(up)>=50){steps=Math.trunc(up/100)||Math.sign(up);rest=0;}
+    else{rest+=up;steps=Math.trunc(rest/40);rest-=steps*40;}
+    if(steps)step(steps);
+  },{passive:false});
+}
+function wheelChange(name,label,fn){
+  const now=performance.now(),key=`${name}/${state.patternId}/${state.trackId}`;
+  const joined=wheelTurn.key===key&&now-wheelTurn.time<WHEEL_PAUSE&&past.length>0&&wheelTurn.mark===past.at(-1);
+  change(label,fn,joined);
+  wheelTurn={key,time:now,mark:past.at(-1)};
+}
+const signed=n=>n>0?`+${n}`:String(n);
+for(const [id,key,label,limit] of [['transpose','transpose','TRANSPOSE',127],['velocityOffset','velocityOffset','VELOCITY',64]])
+  onWheel($(id),steps=>{
+    const typed=$(id).value.trim()===''?NaN:Number($(id).value),now=currentTrack()[key];
+    const value=clamp(Math.round(Number.isFinite(typed)?typed:now)+steps,-limit,limit);
+    if(value!==now)wheelChange(key,`${label} ${signed(value)}.`,()=>{currentTrack()[key]=value;});
+  });
+onWheel($('trackQuantize'),steps=>{
+  const now=QUANTIZE_STEPS.findIndex(s=>s.ticks===trackQuantize(currentTrack()));
+  const to=QUANTIZE_STEPS[clamp(now+steps,0,QUANTIZE_STEPS.length-1)];
+  if(to!==QUANTIZE_STEPS[now])wheelChange('quantize',to.ticks>1?`Track quantized to ${to.label}.`:'Track left unquantized.',
+    ()=>{currentTrack().quantize=to.ticks;});
+});
+onWheel($('trackDelay'),steps=>{
+  const unit={ms:state.delayMs,bpm:state.song.bpm},now=trackDelay(currentTrack());
+  const typed=$('trackDelay').value===formatDelay(now,unit)?now:parseDelay($('trackDelay').value,unit);
+  const value=(typed??now)+steps;
+  if(!delayAllowed(state.song,currentTrack(),value))
+    return message('A ghost cannot be advanced: that would place it before its source.');
+  wheelChange('delay',value?`Track delayed by ${formatDelay(value,unit)}.`:'Track delay cleared.',()=>{currentTrack().delay=value;});
+  $('trackDelay').value=formatDelay(trackDelay(currentTrack()),unit);
+});
+onWheel($('trackNumber'),steps=>{
+  const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;
+  selectTrack(id);$('trackNumber').value=pad(id);
+});
+// The wheel goes through the patterns in use; it never makes a new one.
+onWheel($('patternNumber'),steps=>{
+  const all=patternsInUse().map(({p})=>p),now=all.findIndex(p=>p.id===state.patternId);
+  const to=all[clamp(now+steps,0,all.length-1)];if(to.id===state.patternId)return;
+  selectPattern(to.id);$('patternNumber').value=pad(to.number);
+  message(`Pattern ${pad(to.number)} selected.`);
+});
 function toggleHide(id){
   const track=trackOf(currentPattern(),id??state.trackId);
   if(!track)return;
@@ -5071,7 +5147,7 @@ $('expandEditor').onclick=()=>{
   // □ fills the window, ❐ restores it; the X beside them closes the editor.
   $('expandEditor').textContent=state.expanded?'\u2750':'\u25a1';
   $('expandEditor').title=state.expanded?'Restore the editor to its place':'Fill the window with the editor';
-  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;}
+  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;document.documentElement.scrollTop=0;}
   else $('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});
   renderEvents();
 };

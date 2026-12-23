@@ -58,7 +58,8 @@ function steadyPosition(tick,bar=null){
     room(p.tick,String(state.grid).length)].join('\u00a0');
 }
 function message(text){$('transportMessage').textContent=text;}
-function change(label,fn){
+// `joined` continues the previous change, so that one UNDO takes back both.
+function change(label,fn,joined=false){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
   // While recording, one UNDO covers the whole take, and the music goes on.
@@ -67,7 +68,8 @@ function change(label,fn){
     if(rec){followEdit();engine.refresh(state.song,playbackOptions());}
     render();message(label);return;
   }
-  past.push(before);if(past.length>80)past.shift();future.length=0;
+  if(!joined){past.push(before);if(past.length>80)past.shift();}
+  future.length=0;
   syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
@@ -613,6 +615,14 @@ function editTrackChannel(cell){
     if(!save||value===original)return render();
     if(!Number.isInteger(value)||value<1||value>16){render();message('MIDI channel must be 1–16.');return;}
     change('MIDI channel changed.',()=>{track.channel=value-1;});};
+  // Each step is applied at once, which redraws the list, so the field is reopened.
+  onWheel(input,steps=>{
+    const typed=Number(input.value),from=Number.isInteger(typed)&&typed>=1&&typed<=16?typed:original;
+    const value=clamp(from+steps,1,16);if(value===original)return;
+    settled=true;
+    wheelChange('channel',`MIDI channel ${value}.`,()=>{track.channel=value-1;});
+    editTrackChannel($('trackList').querySelector('.track-row.selected [data-edit-channel]'));
+  });
   input.addEventListener('blur',()=>finish(true));input.addEventListener('keydown',e=>{
     if(e.key==='Enter'){e.preventDefault();e.stopPropagation();finish(true);}
     else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false);}});
@@ -1394,6 +1404,65 @@ $('trackList').addEventListener('drop',e=>{
     swapTracks(state.song,currentPattern(),data.id,to);state.trackId=to;});
 });
 for(const [id,key,min,max] of [['transpose','transpose',-127,127],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
+// THE WHEEL. It changes a field only once that field has been clicked, and only
+// with the pointer over it, so scrolling the page never changes a value. One
+// turn of the wheel is one UNDO, however many steps it took.
+const WHEEL_PAUSE=700;
+let wheelTurn={};
+function onWheel(field,step){
+  let rest=0,last=0;
+  field.addEventListener('wheel',e=>{
+    if(document.activeElement!==field||e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY)return;
+    e.preventDefault();
+    // A mouse wheel arrives in notches of about 100, a touchpad in small pieces.
+    const up=-e.deltaY*(e.deltaMode?33:1),now=performance.now();
+    if(now-last>WHEEL_PAUSE||up*rest<0)rest=0;
+    last=now;
+    let steps;
+    if(Math.abs(up)>=50){steps=Math.trunc(up/100)||Math.sign(up);rest=0;}
+    else{rest+=up;steps=Math.trunc(rest/40);rest-=steps*40;}
+    if(steps)step(steps);
+  },{passive:false});
+}
+function wheelChange(name,label,fn){
+  const now=performance.now(),key=`${name}/${state.patternId}/${state.trackId}`;
+  const joined=wheelTurn.key===key&&now-wheelTurn.time<WHEEL_PAUSE&&past.length>0&&wheelTurn.mark===past.at(-1);
+  change(label,fn,joined);
+  wheelTurn={key,time:now,mark:past.at(-1)};
+}
+const signed=n=>n>0?`+${n}`:String(n);
+for(const [id,key,label,limit] of [['transpose','transpose','TRANSPOSE',127],['velocityOffset','velocityOffset','VELOCITY',64]])
+  onWheel($(id),steps=>{
+    const typed=$(id).value.trim()===''?NaN:Number($(id).value),now=currentTrack()[key];
+    const value=clamp(Math.round(Number.isFinite(typed)?typed:now)+steps,-limit,limit);
+    if(value!==now)wheelChange(key,`${label} ${signed(value)}.`,()=>{currentTrack()[key]=value;});
+  });
+onWheel($('trackQuantize'),steps=>{
+  const now=QUANTIZE_STEPS.findIndex(s=>s.ticks===trackQuantize(currentTrack()));
+  const to=QUANTIZE_STEPS[clamp(now+steps,0,QUANTIZE_STEPS.length-1)];
+  if(to!==QUANTIZE_STEPS[now])wheelChange('quantize',to.ticks>1?`Track quantized to ${to.label}.`:'Track left unquantized.',
+    ()=>{currentTrack().quantize=to.ticks;});
+});
+onWheel($('trackDelay'),steps=>{
+  const unit={ms:state.delayMs,bpm:state.song.bpm},now=trackDelay(currentTrack());
+  const typed=$('trackDelay').value===formatDelay(now,unit)?now:parseDelay($('trackDelay').value,unit);
+  const value=(typed??now)+steps;
+  if(!delayAllowed(state.song,currentTrack(),value))
+    return message('A ghost cannot be advanced: that would place it before its source.');
+  wheelChange('delay',value?`Track delayed by ${formatDelay(value,unit)}.`:'Track delay cleared.',()=>{currentTrack().delay=value;});
+  $('trackDelay').value=formatDelay(trackDelay(currentTrack()),unit);
+});
+onWheel($('trackNumber'),steps=>{
+  const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;
+  selectTrack(id);$('trackNumber').value=pad(id);
+});
+// The wheel goes through the patterns in use; it never makes a new one.
+onWheel($('patternNumber'),steps=>{
+  const all=patternsInUse().map(({p})=>p),now=all.findIndex(p=>p.id===state.patternId);
+  const to=all[clamp(now+steps,0,all.length-1)];if(to.id===state.patternId)return;
+  selectPattern(to.id);$('patternNumber').value=pad(to.number);
+  message(`Pattern ${pad(to.number)} selected.`);
+});
 function toggleHide(id){
   const track=trackOf(currentPattern(),id??state.trackId);
   if(!track)return;
@@ -1610,7 +1679,7 @@ $('expandEditor').onclick=()=>{
   // □ fills the window, ❐ restores it; the X beside them closes the editor.
   $('expandEditor').textContent=state.expanded?'\u2750':'\u25a1';
   $('expandEditor').title=state.expanded?'Restore the editor to its place':'Fill the window with the editor';
-  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;}
+  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;document.documentElement.scrollTop=0;}
   else $('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});
   renderEvents();
 };
