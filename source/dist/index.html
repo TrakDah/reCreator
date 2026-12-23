@@ -11,8 +11,8 @@
 <body>
 <main class="desktop">
   
-  <section class="window" aria-label="reCreator sequencer">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v41</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+  <header class="window topbar" id="topbar">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v42</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -22,6 +22,10 @@
       <div class="status-cell clock-cell"><span class="eyebrow">MIN SEC MS</span><output id="smpte">00 00.000</output></div>
       <div class="status-cell clock-cell"><span class="eyebrow" id="positionLegend">BAR / 3 / 12 / 576</span><output id="position">001 1 1 1</output></div>
     </div>
+  </header>
+  <div class="deck">
+  <div class="stage">
+  <section class="window workspace-window" aria-label="reCreator sequencer">
     <div class="workspace">
       <section class="arrange-panel" aria-labelledby="arrangeHeading">
         <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span></div>
@@ -29,7 +33,7 @@
         <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><div class="pair"><label><span class="eyebrow">UP BEAT</span><input id="upbeat" class="field-box" value="1 1 1" disabled title="Not implemented yet"></label><label><span class="eyebrow">CUT</span><input id="cut" class="field-box" value="—" disabled title="Not implemented yet"></label></div><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
         </section>
       <section class="tracks-panel" aria-labelledby="tracksHeading">
-        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" list="patternList" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><datalist id="patternList"></datalist><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span></div>
+        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
         <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
         <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button><button disabled title="Not implemented yet">OVERFLOW</button><button disabled title="Not implemented yet">SMPTE</button></div>
         
@@ -46,22 +50,6 @@
           
         </div>
         <div class="quad"><button id="addTrack" title="Name this empty slot (Insert)">+ TRK</button><button id="soloTrack" aria-pressed="false" title="Solo this track number along its chain (O)">SOLO</button><button id="hideTrack" aria-pressed="false" title="Hide this track everywhere (H)">HIDE</button><button id="removeTrack" title="Clear this track (Delete)">– TRK</button></div><button id="openEditor" class="big-button edit-button">EDIT <span>↗</span></button>
-        
-      </section>
-      <section class="transport-panel" aria-labelledby="transportHeading">
-        <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
-        <div class="locators">
-          <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
-          <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
-        </div>
-        <div class="pair"><button id="autodrop" aria-pressed="false" title="Record only between the locators (D)">AUTODROP</button><button id="cycle" aria-pressed="false">CYCLE</button></div>
-        <div class="pair"><button id="drop" aria-pressed="false" title="Go in and out of record while playing (Shift Space)">DROP</button><button id="undoTransport">UNDO</button></div>
-        <div class="pair"><button id="punch" aria-pressed="false" title="DROP and AUTODROP replace what is there instead of adding to it (/)">PUNCH</button><button id="record" aria-pressed="false" title="Click: replace this track (*). Right-click: add to this track (R)">RECORD</button></div>
-        <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
-        <div class="pair"><button id="stop">STOP</button><button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button></div>
-        <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
-        <div class="pair record-extras"><button id="keepPlayed" title="Put what you just played into this track, though it was not being recorded (Shift Enter)">KEEP PLAYED</button><button id="recordSetup" title="MIDI input, count-in, metronome and cycle recording">REC SETUP</button></div>
-        <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
         
       </section>
     </div>
@@ -85,7 +73,34 @@
     </div>
     
   </section>
-  
+  </div>
+  <aside class="window transport-panel" aria-labelledby="transportHeading">
+    <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
+    <div class="transport-group">
+      <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
+      <button id="stop">STOP</button>
+      <button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button>
+      <button id="record" aria-pressed="false" title="Click: replace this track (*). Right-click: add to this track (R)">RECORD</button>
+      <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
+    </div>
+    <div class="transport-group locators">
+      <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
+      <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
+      <button id="cycle" aria-pressed="false">CYCLE</button>
+    </div>
+    <div class="transport-group">
+      <button id="drop" aria-pressed="false" title="Go in and out of record while playing (Shift Space)">DROP</button>
+      <button id="punch" aria-pressed="false" title="DROP and AUTODROP replace what is there instead of adding to it (/)">PUNCH</button>
+      <button id="autodrop" aria-pressed="false" title="Record only between the locators (D)">AUTODROP</button>
+    </div>
+    <div class="transport-group">
+      <button id="undoTransport">UNDO</button>
+      <button id="keepPlayed" title="Put what you just played into this track, though it was not being recorded (Shift Enter)">KEEP PLAYED</button>
+      <button id="recordSetup" title="MIDI input, count-in, metronome and cycle recording">REC SETUP</button>
+    </div>
+    <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
+  </aside>
+  </div>
 </main>
 <dialog id="sonDialog" aria-labelledby="sonTitle"><div class="dialog-header"><h2 id="sonTitle">SON FILE</h2><button id="closeSon" aria-label="Close">×</button></div>
 <div class="confirm-body"><div id="sonReport"></div>

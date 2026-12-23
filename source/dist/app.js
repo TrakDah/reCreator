@@ -174,8 +174,7 @@ function renderTracks(){
   const p=currentPattern(),entry=currentEntry();
   $('tracksHeading').textContent='PATTERN';
   if(document.activeElement!==$('patternNumber'))$('patternNumber').value=pad(p.number);
-  $('patternList').innerHTML=state.song.patterns
-    .map(x=>`<option value="${pad(x.number)}">${esc(x.name||'empty')}</option>`).join('');
+  if(!$('patternMenu').hidden)drawPatternMenu();
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
   $('trackList').innerHTML=p.tracks.map(t=>{
     const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
@@ -1272,6 +1271,54 @@ $('patternNumber').onchange=e=>{
   change(`Pattern ${pad(number)} created.`,()=>{
     const made=ensurePattern(state.song,number);state.patternId=made.id;});
 };
+// Every pattern that holds something or stands in the arrangement, and the way to
+// a new one. The number can still be typed, which also creates it.
+function patternsInUse(){
+  const placed=new Map();
+  for(const e of state.song.arrangement)placed.set(e.patternId,(placed.get(e.patternId)||0)+1);
+  return state.song.patterns
+    .map(p=>({p,times:placed.get(p.id)||0,tracks:p.tracks.filter(t=>trackHasEvents(t)||t.ghostOf).length}))
+    .filter(({p,times,tracks})=>times||tracks||p.name||p.id===state.patternId)
+    .sort((a,b)=>a.p.number-b.p.number);
+}
+function freePatternNumber(){
+  const used=new Set(patternsInUse().map(({p})=>p.number));
+  for(let n=1;n<=99;n++)if(!used.has(n))return n;
+  return null;
+}
+function drawPatternMenu(){
+  const free=freePatternNumber();
+  $('patternMenu').innerHTML=(free===null?'':`<button data-new-pattern="${free}"><b>+</b><span>New pattern ${pad(free)}</span></button>`)+
+    patternsInUse().map(({p,times,tracks})=>
+      `<button data-pattern="${p.id}" class="${p.id===state.patternId?'current':''}" aria-current="${p.id===state.patternId}"><b>${pad(p.number)}</b>`+
+      `<span>${esc(p.name||(tracks?'\u2014':'empty'))}</span><small>${p.number===0?'stop':`${tracks} trk`}${times?` \u00b7 ${times}\u00d7`:''}</small></button>`).join('');
+}
+function showPatternMenu(open){
+  $('patternMenu').hidden=!open;$('patternOpen').setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  drawPatternMenu();
+  const now=$('patternMenu').querySelector('.current');
+  if(now){now.focus();now.scrollIntoView({block:'nearest'});}
+}
+$('patternOpen').onclick=()=>showPatternMenu($('patternMenu').hidden);
+$('patternMenu').onclick=e=>{
+  const made=e.target.closest('[data-new-pattern]'),row=e.target.closest('[data-pattern]');
+  if(!made&&!row)return;
+  showPatternMenu(false);$('patternOpen').focus();
+  if(row){selectPattern(row.dataset.pattern);return message(`Pattern ${pad(currentPattern().number)} selected.`);}
+  const number=Number(made.dataset.newPattern);
+  change(`Pattern ${pad(number)} is new and empty.`,()=>{state.patternId=ensurePattern(state.song,number).id;});
+};
+$('patternMenu').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopPropagation();showPatternMenu(false);return $('patternOpen').focus();}
+  const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+  e.preventDefault();
+  const rows=[...$('patternMenu').querySelectorAll('button')];
+  rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!$('patternMenu').hidden&&!e.target.closest('#patternMenu,#patternOpen'))showPatternMenu(false);
+},true);
 $('trackNumber').onchange=e=>{
   const id=Math.round(Number(e.target.value));
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
@@ -1447,7 +1494,7 @@ $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
   state.editor=true;$('eventWindow').hidden=false;$('openEditor').setAttribute('aria-expanded','true');$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
-$('closeEditor').onclick=()=>{state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
+$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
 $('eventRows').addEventListener('click',e=>{
   if(suppressTimeClick){suppressTimeClick=false;return;}
   if(e.target.closest('.cell-edit'))return;
@@ -1978,7 +2025,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
-  if(e.key.toLowerCase()==='e'){state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
+  if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
 });
 window.addEventListener('pagehide',()=>engine.stop());
 
@@ -2055,5 +2102,10 @@ function endSplit(e){if(!split||split.pointer!==e.pointerId)return;
   try{$('colSplitter').releasePointerCapture(split.pointer);}catch{}
   $('colSplitter').classList.remove('dragging');split=null;}
 window.addEventListener('pointerup',endSplit);window.addEventListener('pointercancel',endSplit);
+
+// The top bar stays put, and what stays put below it starts where the bar ends.
+const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);
+placeBelowBar();
+if(typeof ResizeObserver==='function')new ResizeObserver(placeBelowBar).observe($('topbar'));
 
 render();requestAnimationFrame(frame);

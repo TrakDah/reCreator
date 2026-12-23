@@ -359,13 +359,12 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 .zoom-pair button{width:24px;height:24px;min-height:0;padding:0;font-size:13px;line-height:1}
 .zoom-pair output{min-width:40px;text-align:center;font-size:11px;color:var(--dim);
   font-variant-numeric:tabular-nums}
-/* Expanded: the editor fills the window and the page itself stops scrolling,
-   so only the list and the matrix scroll. */
+/* Expanded: the editor takes the place of the panels above it. The top bar and
+   the transport stay, and only the list and the matrix scroll. */
 body.editor-expanded{overflow:hidden}
-body.editor-expanded .window:not(.event-window),
-body.editor-expanded .desktop>.window:not(.event-window){display:none}
-body.editor-expanded .event-window{position:fixed;inset:10px;z-index:40;display:flex;
-  flex-direction:column;margin:0;max-height:none}
+body.editor-expanded .workspace-window{display:none}
+body.editor-expanded .event-window{display:flex;flex-direction:column;margin:0;
+  height:calc(100vh - var(--bar) - 28px)}
 body.editor-expanded .event-body{flex:1;min-height:0}
 body.editor-expanded .event-list-scroll{height:32vh}
 body.editor-expanded .event-main .matrix-panel{height:auto;flex:1;min-height:0}
@@ -418,10 +417,61 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .event-blip{position:absolute;top:25%;width:4px;height:50%;background:#b48736}
 .clock-cell output{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pattern-indicators button:not(:disabled){opacity:1}
-.pattern-indicators button[aria-pressed=true],.pair button[aria-pressed=true]{background:var(--ink);color:var(--white)}
-.pair button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
-.record-extras{margin-top:6px}.record-extras button{font-size:10px;padding:5px 2px}
+.pattern-indicators button[aria-pressed=true],.transport-group button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.transport-group button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
 .rec-ticks{display:grid;gap:7px;font-size:13px;margin:4px 0 12px}.rec-ticks label{display:flex;flex-direction:row;gap:9px;align-items:flex-start;margin:0;font-size:12.5px;line-height:1.4}.rec-ticks input{flex:none;width:14px;height:14px;margin:2px 0 0;padding:0}
 .segmented button.active:hover{background:var(--accent);color:var(--white)}
-.transport-panel .play-button{height:38px;min-height:0;padding:0}
 #keyboard{touch-action:none}#keyboard rect[data-key].down{fill:var(--amber)}
+
+/* ---- fixed top bar and transport, v42 ------------------------------------
+   The page is taller than most screens. The bar with the counters and the
+   transport stay in view while the panels and the editor scroll beside them. */
+:root{--bar:104px;--transport:158px}
+.desktop{max-width:1716px;padding-top:14px}
+.topbar{position:sticky;top:0;z-index:20;margin-bottom:14px}
+.topbar .statusbar{border-bottom:0}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) var(--transport);gap:14px;align-items:start}
+.stage{min-width:0}
+.workspace{grid-template-columns:minmax(290px,1.23fr) minmax(260px,1.19fr) minmax(160px,.72fr)}
+.transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 28px);overflow-y:auto;scrollbar-width:thin}
+.transport-group{display:grid;gap:5px;padding:9px;border-bottom:1px solid var(--soft)}
+.transport-group button{width:100%;height:31px;min-height:0;padding:0 4px;font-size:13px}
+.transport-group .play-button{height:42px;grid-column:auto;flex-wrap:nowrap}
+.transport-group .pair{margin:0;gap:5px}
+.transport-group.locators{flex-direction:column}
+.transport-group.locators label{margin:0}
+.transport-message{min-height:58px;padding:9px;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
+.event-window{scroll-margin-top:calc(var(--bar) + 14px)}
+@media(max-height:800px){
+  .transport-group{padding:6px 9px;gap:3px}
+  .transport-group button{height:25px;font-size:12px}
+  .transport-group .play-button{height:30px}
+  .transport-group.locators input{height:23px;font-size:13px}
+  .transport-panel .panel-title{display:none}
+  .transport-message{padding:6px 9px;min-height:46px}
+}
+@media(max-width:980px){
+  .workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);height:auto;grid-template-rows:calc(var(--rows) + 96px) auto}
+  .workspace>.settings-panel{min-height:0}
+  .workspace>.settings-panel{grid-column:1/-1}
+}
+@media(max-width:650px){
+  .deck{grid-template-columns:minmax(0,1fr)}
+  .transport-panel{position:static;max-height:none;order:-1}
+  .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .workspace>.arrange-panel,.workspace>.tracks-panel{height:calc(var(--rows) + 96px)}
+}
+
+/* The pattern list. */
+.tracks-panel .panel-title{position:relative}
+#patternNumber{width:40px}
+#patternOpen{width:22px;height:24px;min-height:0;padding:0;margin-left:-9px;font-size:9px;box-shadow:none;border-left:0}
+.pattern-menu{position:absolute;top:100%;left:0;z-index:15;width:min(340px,100%);max-height:460px;overflow:auto;
+  background:var(--white);border:2px solid var(--ink);box-shadow:4px 4px 0 #737d7580}
+.pattern-menu[hidden]{display:none}
+.pattern-menu button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;height:27px;min-height:0;
+  padding:0 9px;border:0;border-bottom:1px solid var(--soft);box-shadow:none;background:none;text-align:left;font-size:13px}
+.pattern-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pattern-menu button small{font-size:10.5px;color:var(--dim)}
+.pattern-menu button:hover,.pattern-menu button:focus{background:var(--accent-light);outline:none}
+.pattern-menu button.current{background:var(--accent);color:var(--white)}.pattern-menu button.current small{color:inherit}

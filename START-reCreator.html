@@ -367,13 +367,12 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 .zoom-pair button{width:24px;height:24px;min-height:0;padding:0;font-size:13px;line-height:1}
 .zoom-pair output{min-width:40px;text-align:center;font-size:11px;color:var(--dim);
   font-variant-numeric:tabular-nums}
-/* Expanded: the editor fills the window and the page itself stops scrolling,
-   so only the list and the matrix scroll. */
+/* Expanded: the editor takes the place of the panels above it. The top bar and
+   the transport stay, and only the list and the matrix scroll. */
 body.editor-expanded{overflow:hidden}
-body.editor-expanded .window:not(.event-window),
-body.editor-expanded .desktop>.window:not(.event-window){display:none}
-body.editor-expanded .event-window{position:fixed;inset:10px;z-index:40;display:flex;
-  flex-direction:column;margin:0;max-height:none}
+body.editor-expanded .workspace-window{display:none}
+body.editor-expanded .event-window{display:flex;flex-direction:column;margin:0;
+  height:calc(100vh - var(--bar) - 28px)}
 body.editor-expanded .event-body{flex:1;min-height:0}
 body.editor-expanded .event-list-scroll{height:32vh}
 body.editor-expanded .event-main .matrix-panel{height:auto;flex:1;min-height:0}
@@ -426,20 +425,71 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .event-blip{position:absolute;top:25%;width:4px;height:50%;background:#b48736}
 .clock-cell output{font-variant-numeric:tabular-nums;white-space:nowrap}
 .pattern-indicators button:not(:disabled){opacity:1}
-.pattern-indicators button[aria-pressed=true],.pair button[aria-pressed=true]{background:var(--ink);color:var(--white)}
-.pair button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
-.record-extras{margin-top:6px}.record-extras button{font-size:10px;padding:5px 2px}
+.pattern-indicators button[aria-pressed=true],.transport-group button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.transport-group button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
 .rec-ticks{display:grid;gap:7px;font-size:13px;margin:4px 0 12px}.rec-ticks label{display:flex;flex-direction:row;gap:9px;align-items:flex-start;margin:0;font-size:12.5px;line-height:1.4}.rec-ticks input{flex:none;width:14px;height:14px;margin:2px 0 0;padding:0}
 .segmented button.active:hover{background:var(--accent);color:var(--white)}
-.transport-panel .play-button{height:38px;min-height:0;padding:0}
 #keyboard{touch-action:none}#keyboard rect[data-key].down{fill:var(--amber)}
+
+/* ---- fixed top bar and transport, v42 ------------------------------------
+   The page is taller than most screens. The bar with the counters and the
+   transport stay in view while the panels and the editor scroll beside them. */
+:root{--bar:104px;--transport:158px}
+.desktop{max-width:1716px;padding-top:14px}
+.topbar{position:sticky;top:0;z-index:20;margin-bottom:14px}
+.topbar .statusbar{border-bottom:0}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) var(--transport);gap:14px;align-items:start}
+.stage{min-width:0}
+.workspace{grid-template-columns:minmax(290px,1.23fr) minmax(260px,1.19fr) minmax(160px,.72fr)}
+.transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 28px);overflow-y:auto;scrollbar-width:thin}
+.transport-group{display:grid;gap:5px;padding:9px;border-bottom:1px solid var(--soft)}
+.transport-group button{width:100%;height:31px;min-height:0;padding:0 4px;font-size:13px}
+.transport-group .play-button{height:42px;grid-column:auto;flex-wrap:nowrap}
+.transport-group .pair{margin:0;gap:5px}
+.transport-group.locators{flex-direction:column}
+.transport-group.locators label{margin:0}
+.transport-message{min-height:58px;padding:9px;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
+.event-window{scroll-margin-top:calc(var(--bar) + 14px)}
+@media(max-height:800px){
+  .transport-group{padding:6px 9px;gap:3px}
+  .transport-group button{height:25px;font-size:12px}
+  .transport-group .play-button{height:30px}
+  .transport-group.locators input{height:23px;font-size:13px}
+  .transport-panel .panel-title{display:none}
+  .transport-message{padding:6px 9px;min-height:46px}
+}
+@media(max-width:980px){
+  .workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);height:auto;grid-template-rows:calc(var(--rows) + 96px) auto}
+  .workspace>.settings-panel{min-height:0}
+  .workspace>.settings-panel{grid-column:1/-1}
+}
+@media(max-width:650px){
+  .deck{grid-template-columns:minmax(0,1fr)}
+  .transport-panel{position:static;max-height:none;order:-1}
+  .workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .workspace>.arrange-panel,.workspace>.tracks-panel{height:calc(var(--rows) + 96px)}
+}
+
+/* The pattern list. */
+.tracks-panel .panel-title{position:relative}
+#patternNumber{width:40px}
+#patternOpen{width:22px;height:24px;min-height:0;padding:0;margin-left:-9px;font-size:9px;box-shadow:none;border-left:0}
+.pattern-menu{position:absolute;top:100%;left:0;z-index:15;width:min(340px,100%);max-height:460px;overflow:auto;
+  background:var(--white);border:2px solid var(--ink);box-shadow:4px 4px 0 #737d7580}
+.pattern-menu[hidden]{display:none}
+.pattern-menu button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;height:27px;min-height:0;
+  padding:0 9px;border:0;border-bottom:1px solid var(--soft);box-shadow:none;background:none;text-align:left;font-size:13px}
+.pattern-menu button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pattern-menu button small{font-size:10.5px;color:var(--dim)}
+.pattern-menu button:hover,.pattern-menu button:focus{background:var(--accent-light);outline:none}
+.pattern-menu button.current{background:var(--accent);color:var(--white)}.pattern-menu button.current small{color:inherit}
 </style>
 </head>
 <body>
 <main class="desktop">
   
-  <section class="window" aria-label="reCreator sequencer">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v41</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+  <header class="window topbar" id="topbar">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v42</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -449,6 +499,10 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
       <div class="status-cell clock-cell"><span class="eyebrow">MIN SEC MS</span><output id="smpte">00 00.000</output></div>
       <div class="status-cell clock-cell"><span class="eyebrow" id="positionLegend">BAR / 3 / 12 / 576</span><output id="position">001 1 1 1</output></div>
     </div>
+  </header>
+  <div class="deck">
+  <div class="stage">
+  <section class="window workspace-window" aria-label="reCreator sequencer">
     <div class="workspace">
       <section class="arrange-panel" aria-labelledby="arrangeHeading">
         <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span></div>
@@ -456,7 +510,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
         <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><div class="pair"><label><span class="eyebrow">UP BEAT</span><input id="upbeat" class="field-box" value="1 1 1" disabled title="Not implemented yet"></label><label><span class="eyebrow">CUT</span><input id="cut" class="field-box" value="—" disabled title="Not implemented yet"></label></div><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
         </section>
       <section class="tracks-panel" aria-labelledby="tracksHeading">
-        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" list="patternList" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><datalist id="patternList"></datalist><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span></div>
+        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
         <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
         <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button><button disabled title="Not implemented yet">OVERFLOW</button><button disabled title="Not implemented yet">SMPTE</button></div>
         
@@ -473,22 +527,6 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
           
         </div>
         <div class="quad"><button id="addTrack" title="Name this empty slot (Insert)">+ TRK</button><button id="soloTrack" aria-pressed="false" title="Solo this track number along its chain (O)">SOLO</button><button id="hideTrack" aria-pressed="false" title="Hide this track everywhere (H)">HIDE</button><button id="removeTrack" title="Clear this track (Delete)">– TRK</button></div><button id="openEditor" class="big-button edit-button">EDIT <span>↗</span></button>
-        
-      </section>
-      <section class="transport-panel" aria-labelledby="transportHeading">
-        <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
-        <div class="locators">
-          <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
-          <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
-        </div>
-        <div class="pair"><button id="autodrop" aria-pressed="false" title="Record only between the locators (D)">AUTODROP</button><button id="cycle" aria-pressed="false">CYCLE</button></div>
-        <div class="pair"><button id="drop" aria-pressed="false" title="Go in and out of record while playing (Shift Space)">DROP</button><button id="undoTransport">UNDO</button></div>
-        <div class="pair"><button id="punch" aria-pressed="false" title="DROP and AUTODROP replace what is there instead of adding to it (/)">PUNCH</button><button id="record" aria-pressed="false" title="Click: replace this track (*). Right-click: add to this track (R)">RECORD</button></div>
-        <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
-        <div class="pair"><button id="stop">STOP</button><button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button></div>
-        <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
-        <div class="pair record-extras"><button id="keepPlayed" title="Put what you just played into this track, though it was not being recorded (Shift Enter)">KEEP PLAYED</button><button id="recordSetup" title="MIDI input, count-in, metronome and cycle recording">REC SETUP</button></div>
-        <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
         
       </section>
     </div>
@@ -512,7 +550,34 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
     </div>
     
   </section>
-  
+  </div>
+  <aside class="window transport-panel" aria-labelledby="transportHeading">
+    <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
+    <div class="transport-group">
+      <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
+      <button id="stop">STOP</button>
+      <button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button>
+      <button id="record" aria-pressed="false" title="Click: replace this track (*). Right-click: add to this track (R)">RECORD</button>
+      <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
+    </div>
+    <div class="transport-group locators">
+      <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
+      <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
+      <button id="cycle" aria-pressed="false">CYCLE</button>
+    </div>
+    <div class="transport-group">
+      <button id="drop" aria-pressed="false" title="Go in and out of record while playing (Shift Space)">DROP</button>
+      <button id="punch" aria-pressed="false" title="DROP and AUTODROP replace what is there instead of adding to it (/)">PUNCH</button>
+      <button id="autodrop" aria-pressed="false" title="Record only between the locators (D)">AUTODROP</button>
+    </div>
+    <div class="transport-group">
+      <button id="undoTransport">UNDO</button>
+      <button id="keepPlayed" title="Put what you just played into this track, though it was not being recorded (Shift Enter)">KEEP PLAYED</button>
+      <button id="recordSetup" title="MIDI input, count-in, metronome and cycle recording">REC SETUP</button>
+    </div>
+    <div class="transport-message" id="transportMessage" role="status" aria-live="polite">Ready to play.</div>
+  </aside>
+  </div>
 </main>
 <dialog id="sonDialog" aria-labelledby="sonTitle"><div class="dialog-header"><h2 id="sonTitle">SON FILE</h2><button id="closeSon" aria-label="Close">×</button></div>
 <div class="confirm-body"><div id="sonReport"></div>
@@ -3570,8 +3635,7 @@ function renderTracks(){
   const p=currentPattern(),entry=currentEntry();
   $('tracksHeading').textContent='PATTERN';
   if(document.activeElement!==$('patternNumber'))$('patternNumber').value=pad(p.number);
-  $('patternList').innerHTML=state.song.patterns
-    .map(x=>`<option value="${pad(x.number)}">${esc(x.name||'empty')}</option>`).join('');
+  if(!$('patternMenu').hidden)drawPatternMenu();
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
   $('trackList').innerHTML=p.tracks.map(t=>{
     const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
@@ -4668,6 +4732,54 @@ $('patternNumber').onchange=e=>{
   change(`Pattern ${pad(number)} created.`,()=>{
     const made=ensurePattern(state.song,number);state.patternId=made.id;});
 };
+// Every pattern that holds something or stands in the arrangement, and the way to
+// a new one. The number can still be typed, which also creates it.
+function patternsInUse(){
+  const placed=new Map();
+  for(const e of state.song.arrangement)placed.set(e.patternId,(placed.get(e.patternId)||0)+1);
+  return state.song.patterns
+    .map(p=>({p,times:placed.get(p.id)||0,tracks:p.tracks.filter(t=>trackHasEvents(t)||t.ghostOf).length}))
+    .filter(({p,times,tracks})=>times||tracks||p.name||p.id===state.patternId)
+    .sort((a,b)=>a.p.number-b.p.number);
+}
+function freePatternNumber(){
+  const used=new Set(patternsInUse().map(({p})=>p.number));
+  for(let n=1;n<=99;n++)if(!used.has(n))return n;
+  return null;
+}
+function drawPatternMenu(){
+  const free=freePatternNumber();
+  $('patternMenu').innerHTML=(free===null?'':`<button data-new-pattern="${free}"><b>+</b><span>New pattern ${pad(free)}</span></button>`)+
+    patternsInUse().map(({p,times,tracks})=>
+      `<button data-pattern="${p.id}" class="${p.id===state.patternId?'current':''}" aria-current="${p.id===state.patternId}"><b>${pad(p.number)}</b>`+
+      `<span>${esc(p.name||(tracks?'\u2014':'empty'))}</span><small>${p.number===0?'stop':`${tracks} trk`}${times?` \u00b7 ${times}\u00d7`:''}</small></button>`).join('');
+}
+function showPatternMenu(open){
+  $('patternMenu').hidden=!open;$('patternOpen').setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  drawPatternMenu();
+  const now=$('patternMenu').querySelector('.current');
+  if(now){now.focus();now.scrollIntoView({block:'nearest'});}
+}
+$('patternOpen').onclick=()=>showPatternMenu($('patternMenu').hidden);
+$('patternMenu').onclick=e=>{
+  const made=e.target.closest('[data-new-pattern]'),row=e.target.closest('[data-pattern]');
+  if(!made&&!row)return;
+  showPatternMenu(false);$('patternOpen').focus();
+  if(row){selectPattern(row.dataset.pattern);return message(`Pattern ${pad(currentPattern().number)} selected.`);}
+  const number=Number(made.dataset.newPattern);
+  change(`Pattern ${pad(number)} is new and empty.`,()=>{state.patternId=ensurePattern(state.song,number).id;});
+};
+$('patternMenu').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopPropagation();showPatternMenu(false);return $('patternOpen').focus();}
+  const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+  e.preventDefault();
+  const rows=[...$('patternMenu').querySelectorAll('button')];
+  rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!$('patternMenu').hidden&&!e.target.closest('#patternMenu,#patternOpen'))showPatternMenu(false);
+},true);
 $('trackNumber').onchange=e=>{
   const id=Math.round(Number(e.target.value));
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
@@ -4843,7 +4955,7 @@ $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
   state.editor=true;$('eventWindow').hidden=false;$('openEditor').setAttribute('aria-expanded','true');$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
-$('closeEditor').onclick=()=>{state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
+$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
 $('eventRows').addEventListener('click',e=>{
   if(suppressTimeClick){suppressTimeClick=false;return;}
   if(e.target.closest('.cell-edit'))return;
@@ -5374,7 +5486,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
-  if(e.key.toLowerCase()==='e'){state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
+  if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
 });
 window.addEventListener('pagehide',()=>engine.stop());
 
@@ -5451,6 +5563,11 @@ function endSplit(e){if(!split||split.pointer!==e.pointerId)return;
   try{$('colSplitter').releasePointerCapture(split.pointer);}catch{}
   $('colSplitter').classList.remove('dragging');split=null;}
 window.addEventListener('pointerup',endSplit);window.addEventListener('pointercancel',endSplit);
+
+// The top bar stays put, and what stays put below it starts where the bar ends.
+const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);
+placeBelowBar();
+if(typeof ResizeObserver==='function')new ResizeObserver(placeBelowBar).observe($('topbar'));
 
 render();requestAnimationFrame(frame);
 
