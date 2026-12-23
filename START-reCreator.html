@@ -522,13 +522,56 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 .arrange-panel .functions-menu{width:min(340px,96%)}
 .settings-panel .quad{display:grid;gap:5px;grid-template-columns:1fr 1fr;width:auto;margin:0 10px 6px}
 .settings-panel .quad button{width:100%}
+/* the arrangement as a timeline */
+#timelineOn{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;box-shadow:none;flex:none}
+#timelineOn[aria-pressed=true]{background:var(--ink);color:var(--white)}
+#timelineOn+#entryFunctionsOpen{margin-left:5px}
+#timelineZoom{margin-left:auto;display:flex;gap:3px}#timelineZoom[hidden]{display:none}
+#timelineZoom button{width:22px;height:22px;min-height:0;padding:0;box-shadow:none}
+#timelineZoom:not([hidden])+#timelineOn{margin-left:5px}
+.as-timeline #arrangeCount{display:none}
+.as-timeline .arrange-scroll{scrollbar-width:none}
+.as-timeline .arrange-scroll::-webkit-scrollbar{display:none}
+.as-timeline .arrange-head{grid-template-columns:36px repeat(4,minmax(0,1fr)) 26px;padding-left:var(--railw);padding-right:0}
+.as-timeline .arrange-head>span:nth-child(2),.as-timeline .arrange-head>span:nth-child(3){display:none}
+.as-timeline .chain-mute{border-left:1px solid #b9c1b6}
+.timeline{position:relative;display:grid;grid-template-columns:36px repeat(4,minmax(0,1fr));background:var(--panel);user-select:none;touch-action:pan-y;overflow:hidden}
+.timeline[hidden],.arrange-list[hidden]{display:none}
+.tl-ruler{position:relative;border-right:1px solid var(--line);background:#dce1d6;cursor:pointer}
+.tl-bar{position:absolute;right:0;width:100%;padding-right:4px;border-top:1px solid #aab3a9;text-align:right;font-size:10px;line-height:12px;pointer-events:none;font-variant-numeric:tabular-nums}
+.tl-band{position:absolute;left:0;width:100%;background:#bd924055;border:solid var(--amber);border-width:2px 0;pointer-events:none}
+.tl-lane{position:relative;border-right:1px solid #c2c9bd;background:repeating-linear-gradient(#d3d9cf 0 1px,transparent 1px var(--every)) 0 var(--shift)}
+.tl-lane.off{opacity:.4}
+.tl-beam{position:absolute;overflow:hidden;border:1px solid #5a605e;background:hsl(var(--hue) 28% 80%);cursor:grab;font-size:11px;line-height:13px;margin-left:1px}
+.tl-beam.cut{border-top:3px double #8a4b2a}
+.tl-beam.silent{background:repeating-linear-gradient(135deg,#dfe2da 0 4px,#d2d7cd 4px 8px);color:var(--dim)}
+.tl-beam.playing{box-shadow:inset 4px 0 0 var(--accent)}
+.tl-beam.selected{background:var(--accent);color:var(--white);border-color:var(--ink);z-index:2}
+.tl-beam.selected.playing{box-shadow:inset 4px 0 0 var(--amber)}
+.tl-beam.stop{background:var(--ink);color:var(--white)}
+.tl-beam.dragging{opacity:.85;cursor:grabbing;outline:2px solid var(--amber);z-index:4}
+.tl-name{display:block;padding:0 3px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-upbeat{display:block;background:repeating-linear-gradient(135deg,#0003 0 3px,transparent 3px 6px)}
+.tl-top,.tl-end{position:absolute;left:0;right:0;height:5px;cursor:ns-resize}
+.tl-top{top:0;height:4px}.tl-end{bottom:0}
+.tl-top:hover,.tl-end:hover{background:var(--amber)}
+.tl-rest{position:absolute;left:1px;right:1px;border:1px dashed #b4bcb1;border-top:0;pointer-events:none}
+.tl-rest .tl-end{pointer-events:auto}
+.tl-stop{position:absolute;left:0;right:0;border-top:2px solid var(--ink);pointer-events:none;z-index:1}
+.tl-now{position:absolute;left:0;right:0;border-top:2px solid #a83a24;pointer-events:none;z-index:5}
+.tl-now[hidden]{display:none}
+.timeline[data-drag] *{cursor:grabbing!important}
+.timeline[data-drag=copy] *{cursor:copy!important}
+.timeline[data-drag=length] *,.timeline[data-drag=trim] *{cursor:ns-resize!important}
+.tl-beam .arr-name-edit{height:16px;font-size:11px;color:var(--ink)}
+.tl-beam.tiny .tl-name{visibility:hidden}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v47</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v48</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -544,8 +587,8 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
   <section class="window workspace-window" aria-label="reCreator sequencer">
     <div class="workspace">
       <section class="arrange-panel" aria-labelledby="arrangeHeading">
-        <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span><button id="entryFunctionsOpen" class="functions-open" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="entryFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Arrange functions" hidden></div><div id="muteFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Mute functions" hidden></div></div>
-        <div class="arrange-head"><span>BAR</span><span>ARRANGE</span><span>LEN</span><button class="chain-mute" data-chain-mute="A" aria-pressed="false" title="Mute chain A">a</button><button class="chain-mute" data-chain-mute="B" aria-pressed="false" title="Mute chain B">b</button><button class="chain-mute" data-chain-mute="C" aria-pressed="false" title="Mute chain C">c</button><button class="chain-mute" data-chain-mute="D" aria-pressed="false" title="Mute chain D">d</button><button id="muteFunctionsOpen" class="mute-label" aria-haspopup="true" aria-expanded="false" title="Mute functions">MUTE</button></div><div class="arrange-body"><div class="arrange-rail">        <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><label title="Where in the pattern this entry takes over. Later than 1 1 1 1 is a cut, earlier an upbeat"><span class="eyebrow">UPBEAT / CUT</span><input id="entryOffset" class="field-box" aria-label="Upbeat or cut: bar beat division tick of the pattern"></label><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label><label title="Transposes this entry only, on top of each track's own TRANSPOSE"><span class="eyebrow">TRANSPOSE</span><input id="entryTranspose" class="field-box" inputmode="text" aria-label="Transpose this entry, in semitones"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
+        <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span><span id="timelineZoom" class="zoom-pair" hidden><button id="timelineOut" aria-label="Zoom out" title="Ctrl and the scroll wheel over the timeline">−</button><button id="timelineIn" aria-label="Zoom in" title="Ctrl and the scroll wheel over the timeline">+</button></span><button id="timelineOn" aria-pressed="false" title="Show the arrangement as bars on a timeline">TIMELINE</button><button id="entryFunctionsOpen" class="functions-open" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="entryFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Arrange functions" hidden></div><div id="muteFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Mute functions" hidden></div></div>
+        <div class="arrange-head"><span>BAR</span><span>ARRANGE</span><span>LEN</span><button class="chain-mute" data-chain-mute="A" aria-pressed="false" title="Mute chain A">a</button><button class="chain-mute" data-chain-mute="B" aria-pressed="false" title="Mute chain B">b</button><button class="chain-mute" data-chain-mute="C" aria-pressed="false" title="Mute chain C">c</button><button class="chain-mute" data-chain-mute="D" aria-pressed="false" title="Mute chain D">d</button><button id="muteFunctionsOpen" class="mute-label" aria-haspopup="true" aria-expanded="false" title="Mute functions">MUTE</button></div><div class="arrange-body"><div class="arrange-rail">        <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><label title="Where in the pattern this entry takes over. Later than 1 1 1 1 is a cut, earlier an upbeat"><span class="eyebrow">UPBEAT / CUT</span><input id="entryOffset" class="field-box" aria-label="Upbeat or cut: bar beat division tick of the pattern"></label><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label><label title="Transposes this entry only, on top of each track's own TRANSPOSE"><span class="eyebrow">TRANSPOSE</span><input id="entryTranspose" class="field-box" inputmode="text" aria-label="Transpose this entry, in semitones"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div><div class="timeline" id="timeline" role="listbox" aria-label="Arrangement as a timeline" hidden></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
         </section>
       <section class="tracks-panel" aria-labelledby="tracksHeading">
         <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><button id="functionsOpen" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="functionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Functions" hidden></div><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
@@ -664,7 +707,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Escape cancels a drag. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Escape cancels a drag. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -3800,6 +3843,22 @@ function placeEntry(song, source, chain, at, length) {
   song.arrangement.push(copy);
   return copy;
 }
+// Move or copy an entry so that it is first heard at `at`. Only this entry moves,
+// unless something starts in the same place: that is replaced, or pushed back.
+const startsAt = (song, chain, at, but = null) =>
+  song.arrangement.filter(e => e.chain === chain && e.id !== but && entryFrom(e) === at);
+function moveEntry(song, id, chain, at, {copy = false, clash = null, length = 0} = {}) {
+  const source = song.arrangement.find(e => e.id === id);
+  if (!copy) song.arrangement = song.arrangement.filter(e => e.id !== id);
+  if (clash === 'replace') {
+    const gone = new Set(startsAt(song, chain, at).map(e => e.id));
+    song.arrangement = song.arrangement.filter(e => !gone.has(e.id));
+  }
+  if (clash === 'push') { const made = placeEntry(song, source, chain, at, length); if (!copy) made.id = id; return made; }
+  const entry = {...clone(source), id: copy ? uid('arr') : id, chain, start: at - Math.max(0, entryOffset(source))};
+  song.arrangement.push(entry);
+  return entry;
+}
 function removeAndClose(song, entry) {
   const next = nextInChain(song, entry), gap = next ? entryFrom(next) - entryFrom(entry) : 0;
   const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
@@ -3918,7 +3977,85 @@ function chainToPattern(song, chain, number) {
   return {pattern, base, moved: later.length};
 }
 
-return {followers,setEntryTranspose,setEntryOffset,setEntryName,copySetting,chainBeside,copyBeside,placeEntry,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern};
+return {followers,setEntryTranspose,setEntryOffset,setEntryName,copySetting,chainBeside,copyBeside,placeEntry,startsAt,moveEntry,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern};
+})();
+modules["timeline"] = (()=>{
+const {CHAINS,barTicks,patternOf,patternTicks,entryPoint,entryFrom,entryOffset,entryName,orderedChain,trackLoopTicks,trackHasEvents,ghostSource,eventsOf,loopHorizon,songStart,songTicks,songStop} = modules["model"];
+
+// The arrangement as bars on a timeline: the manual's Graphic Arrange Mode. Time
+// runs down, as in the matrix, and each chain is a column.
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+
+// Where every entry is heard: `point` to `end`, and `slot`, where the next entry of
+// its chain takes over (null for the last). The same as effectiveEnd, for all at
+// once: a drag asks for this at every step.
+function spans(song) {
+  const known = new Map(), out = new Map(), whole = songTicks(song), stop = songStop(song);
+  const about = id => {
+    if (!known.has(id)) {
+      const pattern = patternOf(song, id);
+      known.set(id, {ticks: patternTicks(song, pattern),
+        loops: pattern.tracks.some(t => trackLoopTicks(song, t) > 0 && eventsOf(song, t).length)});
+    }
+    return known.get(id);
+  };
+  for (const chain of CHAINS) {
+    const row = orderedChain(song, chain);
+    row.forEach((entry, i) => {
+      const point = entryPoint(entry), next = row.slice(i + 1).find(e => entryPoint(e) > point);
+      const {ticks, loops} = about(entry.patternId);
+      const own = loops ? Math.max(whole, entry.start + loopHorizon(song)) : entry.start + ticks;
+      const twins = row.filter(e => entryPoint(e) === point);
+      out.set(entry.id, {point, from: entryFrom(entry), slot: next ? entryPoint(next) : null, twin: twins.indexOf(entry), twins: twins.length,
+        end: Math.max(point, Math.min(own, next ? entryPoint(next) : Infinity, Math.max(stop, point)))});
+    });
+  }
+  return out;
+}
+
+// Bar numbers stay far enough apart to read, on the steps music is counted in.
+const rulerStep = (zoom, room = 15) => [1, 2, 4, 8, 16, 32, 64, 128].find(n => n * zoom >= room) || 256;
+
+const EXTRA_BARS = 16;
+function layout(song, zoom) {
+  const bar = barTicks(song), origin = songStart(song);
+  const last = Math.max(songTicks(song), ...song.arrangement.map(entryFrom));
+  const bars = Math.ceil((last - origin) / bar) + EXTRA_BARS;
+  return {bar, origin, bars, zoom, height: bars * zoom, y: tick => (tick - origin) / bar * zoom, tick: y => origin + y / zoom * bar};
+}
+
+function timelineHTML(song, view, {selected = null, left = null, right = null} = {}) {
+  const {bar, origin, bars, zoom, height, y} = view, where = spans(song), stop = songStop(song);
+  const every = rulerStep(zoom), first = origin / bar + 1;
+  const numbers = [];
+  for (let n = Math.ceil(first); n < first + bars; n += 1) if ((n - 1) % every === 0)
+    numbers.push(`<span class="tl-bar" style="top:${y((n - 1) * bar)}px">${n}</span>`);
+  const band = left !== null && right > left ? `<i class="tl-band" style="top:${y(left)}px;height:${(right - left) / bar * zoom}px"></i>` : '';
+  const beam = entry => {
+    const pattern = patternOf(song, entry.patternId), s = where.get(entry.id), offset = entryOffset(entry);
+    const isStop = pattern.number === 0, end = isStop ? s.from : s.end;
+    const top = y(s.point), tall = Math.max(isStop ? 14 : 4, y(end) - top - 1), name = entryName(song, entry);
+    const silent = !isStop && pattern.tracks.every(t => entry.muted.includes(t.id) || !(trackHasEvents(t) || ghostSource(song, t)));
+    const rest = s.slot !== null && !isStop && s.slot > end ? (s.slot - end) / bar * zoom : 0;
+    const low = tall < 16;   // too low for edges to grip: it can only be moved
+    const width = 100 / s.twins;
+    const title = `${pad(pattern.number)} ${name}, bar ${Math.floor(s.from / bar) + 1}, ${Math.round((end - s.from) / bar * 10) / 10} bars` +
+      (offset > 0 ? '. Cut: starts inside the pattern' : offset < 0 ? '. Upbeat' : '');
+    return `<div class="tl-beam${entry.id === selected ? ' selected' : ''}${isStop ? ' stop' : ''}${silent ? ' silent' : ''}${offset > 0 ? ' cut' : ''}${tall < 10 ? ' tiny' : ''}" data-beam="${entry.id}" tabindex="0" role="option" aria-selected="${entry.id === selected}" title="${esc(title)}" ` +
+      `style="top:${top}px;height:${tall}px;left:${s.twin * width}%;width:calc(${width}% - 2px);--hue:${pattern.number * 47 % 360}">` +
+      (offset < 0 ? `<i class="tl-upbeat" style="height:${-offset / bar * zoom}px"></i>` : '') +
+      `<span class="tl-name" data-name-edit>${isStop ? 'END' : `<b>${pad(pattern.number)}</b> ${esc(name)}`}${entry.transpose ? ` ${entry.transpose > 0 ? '+' : ''}${entry.transpose}` : ''}</span>` +
+      (isStop || low ? '' : '<i class="tl-top" data-trim></i>') + (s.slot === null || isStop || low || rest ? '' : '<i class="tl-end" data-length></i>') + '</div>' +
+      (rest > 3 ? `<div class="tl-rest" style="top:${y(end)}px;height:${rest - 1}px"><i class="tl-end" data-length="${entry.id}"></i></div>` : '');
+  };
+  return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}</div>` + CHAINS.map(chain =>
+    `<div class="tl-lane${song.chainMute?.[chain] ? ' off' : ''}" data-lane="${chain}" style="height:${height}px;--every:${every * zoom}px;--shift:${y(0) % (every * zoom)}px">${orderedChain(song, chain).map(beam).join('')}</div>`).join('') +
+    (Number.isFinite(stop) ? `<i class="tl-stop" style="top:${y(stop)}px"></i>` : '') + '<i class="tl-now" id="timelineNow" hidden></i>';
+}
+
+return {spans,rulerStep,EXTRA_BARS,layout,timelineHTML};
 })();
 modules["importers"] = (()=>{
 const {validateSong} = modules["model"];
@@ -3972,7 +4109,8 @@ const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
-const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
+const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
+const {layout,timelineHTML} = modules["timeline"];
 const {exportMidi} = modules["midi"];
 const {eventBar,editEvent} = modules["event-editor"];
 
@@ -4132,7 +4270,7 @@ function renderArrange(){
   }).join(''):'<div class="arr-empty">No entries yet.<br>Press + ENTRY to add one.</div>';
   for(const b of $('arrangeGrid').closest('section').querySelectorAll('[data-chain-mute]'))
     b.setAttribute('aria-pressed',String(chainMuted(song,b.dataset.chainMute)));
-  renderMuteStrip();
+  renderMuteStrip();renderTimeline();
   // With nothing after it on the chain, an entry has no defined length.
   const next=selected&&nextInChain(song,selected),openEnded=selected&&!next;
   if(document.activeElement!==$('patLength'))
@@ -4480,6 +4618,9 @@ $('arrangeGrid').addEventListener('click',e=>{
     const patCell=e.target.closest('[data-pattern-edit]');
     if(patCell){editArrangePattern(patCell,id);return;}
   }
+  pickEntry(id);
+});
+function pickEntry(id){
   selectEntry(id);
   const entry=entryOf(state.song,id);
   if(entry){
@@ -4492,7 +4633,7 @@ $('arrangeGrid').addEventListener('click',e=>{
   }
   if(entry&&state.scope==='arrange'){engine.seek(entryFrom(entry));
     message(`Playback position: bar ${entryFrom(entry)/barTicks(state.song)+1}.`);}
-});
+}
 $('arrangeGrid').addEventListener('keydown',e=>{
   const row=e.target.closest('[data-entry]');if(!row||e.target.closest('input'))return;
   if(e.key==='Enter'){e.preventDefault();selectEntry(row.dataset.entry);}
@@ -4549,6 +4690,180 @@ window.addEventListener('pointercancel',e=>{if(arrangeDrag?.pointer===e.pointerI
 window.addEventListener('blur',()=>finishArrangeDrag(true));
 $('arrangeGrid').addEventListener('lostpointercapture',e=>{if(arrangeDrag?.pointer===e.pointerId)finishArrangeDrag(true);});
 $('arrangeGrid').addEventListener('dragstart',e=>e.preventDefault());
+// THE TIMELINE: the same arrangement as bars, in the place of the list. A bar is
+// dragged to move it, with Ctrl to copy it. Its lower edge sets the length, and
+// the later ones on its chain follow; its upper edge sets UPBEAT / CUT.
+const showsTimeline=()=>prefs.timeline;
+let beamClick={},beamDrag=null,timelineView=null;
+function renderTimeline(){
+  arrangePanel.classList.toggle('as-timeline',Boolean(showsTimeline()));
+  $('timeline').hidden=$('timelineZoom').hidden=!showsTimeline();$('arrangeGrid').hidden=Boolean(showsTimeline());
+  $('timelineOn').setAttribute('aria-pressed',String(Boolean(showsTimeline())));
+  if(showsTimeline()&&!beamDrag)drawTimeline(state.song,state.entryId);
+}
+function drawTimeline(song,selected){
+  // While dragging, the scale holds still under the pointer.
+  timelineView=beamDrag?beamDrag.view:layout(song,prefs.timelineZoom);
+  $('timeline').innerHTML=timelineHTML(song,timelineView,{selected,left:state.leftLocator??null,right:state.rightLocator??null});
+  drawNow(engine.getPosition());
+}
+function drawNow(tick,active=null){
+  if(!showsTimeline()||!timelineView)return;
+  const line=$('timelineNow');if(!line)return;
+  line.hidden=state.scope!=='arrange'||tick<timelineView.origin;line.style.top=`${timelineView.y(tick)}px`;
+  if(active)for(const el of $('timeline').querySelectorAll('[data-beam]'))el.classList.toggle('playing',active.has(el.dataset.beam));
+}
+const timelineArea=$('timeline').parentElement;
+function catchTimeline(tick){
+  // It turns the page rather than creeping, so the bars can be read.
+  const y=timelineView.y(tick),tall=timelineArea.clientHeight;
+  if(y<timelineArea.scrollTop||y>timelineArea.scrollTop+tall-24)timelineArea.scrollTop=Math.max(0,y-tall*.15);
+}
+function showSelectedBeam(){
+  const el=$('timeline').querySelector('.tl-beam.selected');if(!el||!showsTimeline())return;
+  if(el.offsetTop<timelineArea.scrollTop||el.offsetTop>timelineArea.scrollTop+timelineArea.clientHeight-30)
+    timelineArea.scrollTop=Math.max(0,el.offsetTop-timelineArea.clientHeight*.3);
+}
+$('timelineOn').onclick=()=>{
+  prefs.timeline=!prefs.timeline;savePrefs();renderArrange();
+  if(prefs.timeline)showSelectedBeam();else $('arrangeGrid').querySelector('.selected')?.scrollIntoView({block:'nearest'});
+};
+// The buttons zoom around the selected bar while it is in view.
+function zoomTimeline(factor,at=null){
+  if(beamDrag||!timelineView)return;
+  const own=$('timeline').querySelector('.tl-beam.selected'),y=own?own.offsetTop-timelineArea.scrollTop:-1;
+  at??=y>=0&&y<timelineArea.clientHeight?y:timelineArea.clientHeight/2;
+  const tick=timelineView.tick(timelineArea.scrollTop+at);
+  prefs.timelineZoom=clamp(Math.round(prefs.timelineZoom*factor*10)/10,2,96);savePrefs();
+  drawTimeline(state.song,state.entryId);timelineArea.scrollTop=timelineView.y(tick)-at;
+}
+$('timelineIn').onclick=()=>zoomTimeline(1.4);
+$('timelineOut').onclick=()=>zoomTimeline(1/1.4);
+timelineArea.addEventListener('wheel',e=>{
+  if(!showsTimeline()||!(e.ctrlKey||e.metaKey))return;
+  e.preventDefault();zoomTimeline(e.deltaY<0?1.2:1/1.2,e.clientY-timelineArea.getBoundingClientRect().top);
+},{passive:false});
+// The place under the pointer: a chain (null over the ruler) and a time.
+function timelineAt(e){
+  const box=$('timeline').getBoundingClientRect();
+  const lane=[...$('timeline').querySelectorAll('[data-lane]')].find(el=>{const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<r.right;});
+  return {chain:lane?.dataset.lane||null,tick:timelineView.tick(e.clientY-box.top)};
+}
+const beatOf=()=>barTicks(state.song)/state.song.beatsPerBar;
+const snapTo=(tick,step)=>Math.round(tick/step)*step;
+const barAt=tick=>Math.max(timelineView.origin,Math.floor(tick/timelineView.bar)*timelineView.bar);
+$('timeline').addEventListener('pointerdown',e=>{
+  if(e.button!==0||beamDrag||!showsTimeline()||e.target.closest('input'))return;
+  const at=timelineAt(e),beam=e.target.closest('[data-beam]'),length=e.target.closest('[data-length]');
+  const base={pointer:e.pointerId,x:e.clientX,y:e.clientY,at,view:timelineView,last:e,moved:false,op:null};
+  if(e.target.closest('.tl-ruler'))beamDrag={...base,kind:'range'};
+  else if(beam||length){
+    if(rec)return message('Stop recording first.');
+    const id=beam?.dataset.beam||length.dataset.length,entry=entryOf(state.song,id);
+    beamDrag={...base,kind:length?'length':e.target.closest('[data-trim]')?'trim':'move',id,entry:clone(entry),grab:at.tick-entryFrom(entry),
+      length:followOn(entry)-entryFrom(entry)};
+  }else{
+    if(e.shiftKey&&at.chain)addAt(at.chain,barAt(at.tick));
+    return;
+  }
+  e.preventDefault();$('timeline').setPointerCapture?.(e.pointerId);
+});
+function dragBeam(e){
+  const d=beamDrag;d.last=e;
+  if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+  d.moved=true;
+  const at=timelineAt(e),bar=timelineView.bar,step=e.altKey?beatOf():bar,first=MIN_START_BARS*bar;
+  if(d.kind==='range'){
+    const a=snapTo(d.at.tick,bar),b=snapTo(at.tick,bar);
+    d.range=a===b?null:[Math.max(0,Math.min(a,b)),Math.max(a,b)];
+    const band=$('timeline').querySelector('.tl-band')||$('timeline').querySelector('.tl-ruler').appendChild(Object.assign(document.createElement('i'),{className:'tl-band'}));
+    if(d.range){band.style.top=`${timelineView.y(d.range[0])}px`;band.style.height=`${timelineView.y(d.range[1])-timelineView.y(d.range[0])}px`;}
+    return;
+  }
+  const entry=d.entry;d.op=null;
+  if(d.kind==='move'){
+    const chain=(d.chain=at.chain||d.chain||entry.chain),to=Math.max(first,snapTo(at.tick-d.grab,step));
+    d.copy=e.ctrlKey||e.metaKey;
+    if(chain!==entry.chain||to!==entryFrom(entry))
+      d.op={chain,at:to,run:(song,more={})=>moveEntry(song,d.id,chain,to,{copy:d.copy,length:d.length,...more}),
+        label:`Entry ${d.copy?'copied':'moved'} to bar ${Number((to/bar+1).toFixed(3))}, chain ${chain.toLowerCase()}.`};
+  }else if(d.kind==='length'){
+    const wanted=Math.max(bar,snapTo(at.tick-entryFrom(entry),bar));
+    if(wanted!==d.length)d.op={run:song=>{setOccurrenceLength(song,d.id,wanted);return entryOf(song,d.id);},
+      label:`Entry spans ${wanted/bar} bar${wanted===bar?'':'s'}; later entries in this chain moved.`};
+  }else{
+    const offset=snapTo(at.tick,step)-entry.start;
+    if(offset!==entryOffset(entry)&&!offsetError(entry,offset))d.op={run:song=>{const own=entryOf(song,d.id);setEntryOffset(own,offset);return own;},label:offsetLabel(offset)};
+  }
+  const song=d.op?{...state.song,arrangement:clone(state.song.arrangement)}:state.song;
+  let shown=null;
+  if(d.op)try{shown=d.op.run(song);}catch(error){d.op=null;return message(error.message);}
+  drawTimeline(song,shown?.id||d.id);
+  $('timeline').querySelector('.tl-beam.selected')?.classList.add('dragging');
+  $('timeline').dataset.drag=d.copy?'copy':d.kind;
+  message(d.op?.label.replace(/\.$/,'')||(d.kind==='move'?'Release here to leave it where it was':'Unchanged'));
+}
+function finishBeamDrag(cancel=false){
+  const d=beamDrag;if(!d)return;beamDrag=null;
+  try{$('timeline').releasePointerCapture?.(d.pointer);}catch{}
+  delete $('timeline').dataset.drag;
+  if(d.kind==='range'){
+    if(cancel){renderArrange();return;}
+    if(!d.moved){
+      const tick=barAt(d.at.tick);
+      if(state.scope==='arrange'){engine.seek(tick);message(`Playback position: bar ${tick/barTicks(state.song)+1}.`);}
+      return drawTimeline(state.song,state.entryId);
+    }
+    if(d.range)setLocators(...d.range);
+    return render();
+  }
+  if(cancel){renderArrange();return message('Nothing was changed.');}
+  if(!d.moved){
+    // A click redraws the bars, so the browser sees no double-click on one.
+    const now=performance.now(),again=beamClick.id===d.id&&now-beamClick.time<450;
+    beamClick=again?{}:{id:d.id,time:now};
+    if(again)return editEntryName(entryNameCell(),d.id);
+    return pickEntry(d.id);
+  }
+  if(!d.op){renderArrange();return;}
+  const commit=more=>change(d.op.label,()=>{const made=d.op.run(state.song,more);state.entryId=made.id;state.patternId=made.patternId;});
+  const taken=d.kind==='move'&&startsAt(state.song,d.op.chain,d.op.at,d.copy?null:d.id)[0];
+  if(!taken)return commit();
+  renderArrange();
+  const name=entryPlace(taken);
+  popup(d.last.clientX,d.last.clientY,'Something starts here',[[name],
+    ['Put it before','','',()=>commit({clash:'push'})],['Replace it','','',()=>commit({clash:'replace'})],['Cancel','','',()=>{}]]);
+}
+function setLocators(left,right){
+  state.leftLocator=left;state.rightLocator=right;
+  if(engine.loop)engine.setCycleRange(left,right);
+  message(`Locators at bars ${left/barTicks(state.song)+1} and ${right/barTicks(state.song)+1}.`);
+}
+$('timeline').addEventListener('pointermove',e=>{if(beamDrag?.pointer===e.pointerId)dragBeam(e);});
+$('timeline').addEventListener('pointerup',e=>{if(beamDrag?.pointer===e.pointerId){if(beamDrag.moved)dragBeam(e);finishBeamDrag();}});
+$('timeline').addEventListener('pointercancel',e=>{if(beamDrag?.pointer===e.pointerId)finishBeamDrag(true);});
+window.addEventListener('blur',()=>finishBeamDrag(true));
+$('timeline').addEventListener('keydown',e=>{
+  const beam=e.target.closest('[data-beam]');if(e.key==='Enter'&&beam&&!e.target.closest('input')){e.preventDefault();pickEntry(beam.dataset.beam);}
+});
+$('timeline').addEventListener('dblclick',e=>{
+  if(!showsTimeline()||e.target.closest('input'))return;
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-beam],.tl-ruler'))return;
+  const at=timelineAt(e);if(at.chain)addAt(at.chain,barAt(at.tick));
+});
+function scrollTimelineDrag(){
+  const d=beamDrag;if(!d?.moved)return;
+  const r=timelineArea.getBoundingClientRect(),before=timelineArea.scrollTop;
+  const over=Math.min(0,d.last.clientY-r.top-20)+Math.max(0,d.last.clientY-r.bottom+20);if(!over)return;
+  timelineArea.scrollTop+=clamp(over/3,-16,16);
+  if(timelineArea.scrollTop!==before)dragBeam(d.last);
+}
+function addAt(chain,tick){
+  if(rec)return message('Stop recording first.');
+  if(startsAt(state.song,chain,tick).length)return message('An entry already starts there.');
+  change(`Pattern ${pad(currentPattern().number)} added at bar ${tick/barTicks(state.song)+1}, chain ${chain.toLowerCase()}.`,()=>{
+    state.entryId=addEntry(state.song,state.patternId,chain,tick).id;});
+}
 $('trackList').addEventListener('click',e=>{
   if(e.target.closest('.cell-edit'))return;
   const row=e.target.closest('[data-track]');if(!row)return;
@@ -4867,7 +5182,7 @@ $('ghostCopyYes').onclick=()=>{
 
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
-const prefs={input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+const prefs={timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
   clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
@@ -5529,8 +5844,14 @@ function rightClick(area,rowsFor){
   });
 }
 rightClick($('arrangeGrid').parentElement,e=>{
-  const id=e.target.closest('[data-entry]')?.dataset.entry;
+  const own=e.target.closest('[data-entry],[data-beam]'),id=own?.dataset.entry||own?.dataset.beam;
   if(id)selectEntry(id);
+  else if(showsTimeline()){
+    const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
+    return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
+      ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
+        state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts()];
+  }
   return id?entryMenu():arrangeParts().concat([['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],['Paste entry','Ctrl V',clip?.kind==='entry'?'':'nothing copied',pasteEntry]]);
 });
 rightClick($('trackList'),e=>{
@@ -5780,12 +6101,13 @@ function spread(what,label,all){
   message(`${label.replace(/\.$/,'')} to ${n} ${n===1?'entry':'entries'}.`);
 }
 // What the ARRANGE menu and a right-click on an entry have in common.
+const entryNameCell=()=>showsTimeline()?$('timeline').querySelector('.tl-beam.selected [data-name-edit]'):$('arrangeGrid').querySelector('.arr-row.selected [data-name-edit]');
 function entryActions(){
   const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
   const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
   const beside=e&&chainBeside(song,e),chain=e?.chain||'A',next=e&&nextInChain(song,e);
   return [
-    ['Rename','',none,()=>editEntryName($('arrangeGrid').querySelector('.arr-row.selected [data-name-edit]'),state.entryId)],
+    ['Rename','',none,()=>editEntryName(entryNameCell(),state.entryId)],
     ['Cut','Ctrl X',none,()=>{copyEntry();removeEntry();}],
     ['Copy','Ctrl C',none,copyEntry],
     ['Paste after it','Ctrl V',none||(clip?.kind==='entry'?'':'No entry has been copied yet.'),pasteEntry],
@@ -6350,7 +6672,7 @@ function heldEvents(id){
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
 }
-const isDragging=()=>Boolean(timeDrag||dragNote||lenDrag||velDrag||marquee);
+const isDragging=()=>Boolean(beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
 // lies off the grid leaves its time alone.
 const snapMove=(tick,delta,step)=>Math.abs(delta)<step/2?0:Math.round((tick+delta)/step)*step-tick;
@@ -6670,6 +6992,7 @@ document.addEventListener('pointerdown',e=>{
   if(field?.matches?.('input,select,textarea')&&!field.closest('dialog')&&!field.contains(e.target)&&e.target.closest?.('#matrix,#eventRows,#keyboard')&&!e.target.closest('input,select'))field.blur();
 },true);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&beamDrag){e.preventDefault();finishBeamDrag(true);return;}
   if(e.key==='Escape'&&arrangeDrag){e.preventDefault();finishArrangeDrag(true);return;}
   if(arrangeDrag?.moved)return;
   if(e.key==='Escape'&&cancelMatrixDrag()){e.preventDefault();return;}
@@ -6694,7 +7017,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('pagehide',()=>engine.stop());
 
 function frame(now){
-  requestAnimationFrame(frame);scrollWhileDragging();if(now-lastFrame<45)return;lastFrame=now;
+  requestAnimationFrame(frame);scrollWhileDragging();scrollTimelineDrag();if(now-lastFrame<45)return;lastFrame=now;
   const tick=engine.getPosition(),pos=position(state.song,tick);
   const parts=positionParts(state.song,tick,state.grid);
   $('position').value=steadyPosition(tick,barText(parts.bar));
@@ -6710,6 +7033,7 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
+  drawNow(tick,activeIds);
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
   // Recording stays in its own pattern while the arrangement goes by.
   if(isDragging()){/* nothing may change under the pointer */}
@@ -6724,7 +7048,8 @@ function frame(now){
       caughtEntry=follow.id;
       selectEntry(follow.id);
     }
-    const el=$('arrangeGrid').querySelector('.arr-row.playing'),area=$('arrangeGrid').parentElement;
+    if(showsTimeline())catchTimeline(tick);
+    const el=!showsTimeline()&&$('arrangeGrid').querySelector('.arr-row.playing'),area=$('arrangeGrid').parentElement;
     if(el){
       // Keep the caught entry around the middle, so what comes next is visible.
       // Near either end there is nothing to centre against, so it simply rests there.

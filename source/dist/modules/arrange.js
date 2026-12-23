@@ -55,6 +55,22 @@ export function placeEntry(song, source, chain, at, length) {
   song.arrangement.push(copy);
   return copy;
 }
+// Move or copy an entry so that it is first heard at `at`. Only this entry moves,
+// unless something starts in the same place: that is replaced, or pushed back.
+export const startsAt = (song, chain, at, but = null) =>
+  song.arrangement.filter(e => e.chain === chain && e.id !== but && entryFrom(e) === at);
+export function moveEntry(song, id, chain, at, {copy = false, clash = null, length = 0} = {}) {
+  const source = song.arrangement.find(e => e.id === id);
+  if (!copy) song.arrangement = song.arrangement.filter(e => e.id !== id);
+  if (clash === 'replace') {
+    const gone = new Set(startsAt(song, chain, at).map(e => e.id));
+    song.arrangement = song.arrangement.filter(e => !gone.has(e.id));
+  }
+  if (clash === 'push') { const made = placeEntry(song, source, chain, at, length); if (!copy) made.id = id; return made; }
+  const entry = {...clone(source), id: copy ? uid('arr') : id, chain, start: at - Math.max(0, entryOffset(source))};
+  song.arrangement.push(entry);
+  return entry;
+}
 export function removeAndClose(song, entry) {
   const next = nextInChain(song, entry), gap = next ? entryFrom(next) - entryFrom(entry) : 0;
   const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));

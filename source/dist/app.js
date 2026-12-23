@@ -8,7 +8,8 @@ import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
-import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
+import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
+import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
 import {eventBar,editEvent} from './modules/event-editor.js';
 
@@ -168,7 +169,7 @@ function renderArrange(){
   }).join(''):'<div class="arr-empty">No entries yet.<br>Press + ENTRY to add one.</div>';
   for(const b of $('arrangeGrid').closest('section').querySelectorAll('[data-chain-mute]'))
     b.setAttribute('aria-pressed',String(chainMuted(song,b.dataset.chainMute)));
-  renderMuteStrip();
+  renderMuteStrip();renderTimeline();
   // With nothing after it on the chain, an entry has no defined length.
   const next=selected&&nextInChain(song,selected),openEnded=selected&&!next;
   if(document.activeElement!==$('patLength'))
@@ -516,6 +517,9 @@ $('arrangeGrid').addEventListener('click',e=>{
     const patCell=e.target.closest('[data-pattern-edit]');
     if(patCell){editArrangePattern(patCell,id);return;}
   }
+  pickEntry(id);
+});
+function pickEntry(id){
   selectEntry(id);
   const entry=entryOf(state.song,id);
   if(entry){
@@ -528,7 +532,7 @@ $('arrangeGrid').addEventListener('click',e=>{
   }
   if(entry&&state.scope==='arrange'){engine.seek(entryFrom(entry));
     message(`Playback position: bar ${entryFrom(entry)/barTicks(state.song)+1}.`);}
-});
+}
 $('arrangeGrid').addEventListener('keydown',e=>{
   const row=e.target.closest('[data-entry]');if(!row||e.target.closest('input'))return;
   if(e.key==='Enter'){e.preventDefault();selectEntry(row.dataset.entry);}
@@ -585,6 +589,180 @@ window.addEventListener('pointercancel',e=>{if(arrangeDrag?.pointer===e.pointerI
 window.addEventListener('blur',()=>finishArrangeDrag(true));
 $('arrangeGrid').addEventListener('lostpointercapture',e=>{if(arrangeDrag?.pointer===e.pointerId)finishArrangeDrag(true);});
 $('arrangeGrid').addEventListener('dragstart',e=>e.preventDefault());
+// THE TIMELINE: the same arrangement as bars, in the place of the list. A bar is
+// dragged to move it, with Ctrl to copy it. Its lower edge sets the length, and
+// the later ones on its chain follow; its upper edge sets UPBEAT / CUT.
+const showsTimeline=()=>prefs.timeline;
+let beamClick={},beamDrag=null,timelineView=null;
+function renderTimeline(){
+  arrangePanel.classList.toggle('as-timeline',Boolean(showsTimeline()));
+  $('timeline').hidden=$('timelineZoom').hidden=!showsTimeline();$('arrangeGrid').hidden=Boolean(showsTimeline());
+  $('timelineOn').setAttribute('aria-pressed',String(Boolean(showsTimeline())));
+  if(showsTimeline()&&!beamDrag)drawTimeline(state.song,state.entryId);
+}
+function drawTimeline(song,selected){
+  // While dragging, the scale holds still under the pointer.
+  timelineView=beamDrag?beamDrag.view:layout(song,prefs.timelineZoom);
+  $('timeline').innerHTML=timelineHTML(song,timelineView,{selected,left:state.leftLocator??null,right:state.rightLocator??null});
+  drawNow(engine.getPosition());
+}
+function drawNow(tick,active=null){
+  if(!showsTimeline()||!timelineView)return;
+  const line=$('timelineNow');if(!line)return;
+  line.hidden=state.scope!=='arrange'||tick<timelineView.origin;line.style.top=`${timelineView.y(tick)}px`;
+  if(active)for(const el of $('timeline').querySelectorAll('[data-beam]'))el.classList.toggle('playing',active.has(el.dataset.beam));
+}
+const timelineArea=$('timeline').parentElement;
+function catchTimeline(tick){
+  // It turns the page rather than creeping, so the bars can be read.
+  const y=timelineView.y(tick),tall=timelineArea.clientHeight;
+  if(y<timelineArea.scrollTop||y>timelineArea.scrollTop+tall-24)timelineArea.scrollTop=Math.max(0,y-tall*.15);
+}
+function showSelectedBeam(){
+  const el=$('timeline').querySelector('.tl-beam.selected');if(!el||!showsTimeline())return;
+  if(el.offsetTop<timelineArea.scrollTop||el.offsetTop>timelineArea.scrollTop+timelineArea.clientHeight-30)
+    timelineArea.scrollTop=Math.max(0,el.offsetTop-timelineArea.clientHeight*.3);
+}
+$('timelineOn').onclick=()=>{
+  prefs.timeline=!prefs.timeline;savePrefs();renderArrange();
+  if(prefs.timeline)showSelectedBeam();else $('arrangeGrid').querySelector('.selected')?.scrollIntoView({block:'nearest'});
+};
+// The buttons zoom around the selected bar while it is in view.
+function zoomTimeline(factor,at=null){
+  if(beamDrag||!timelineView)return;
+  const own=$('timeline').querySelector('.tl-beam.selected'),y=own?own.offsetTop-timelineArea.scrollTop:-1;
+  at??=y>=0&&y<timelineArea.clientHeight?y:timelineArea.clientHeight/2;
+  const tick=timelineView.tick(timelineArea.scrollTop+at);
+  prefs.timelineZoom=clamp(Math.round(prefs.timelineZoom*factor*10)/10,2,96);savePrefs();
+  drawTimeline(state.song,state.entryId);timelineArea.scrollTop=timelineView.y(tick)-at;
+}
+$('timelineIn').onclick=()=>zoomTimeline(1.4);
+$('timelineOut').onclick=()=>zoomTimeline(1/1.4);
+timelineArea.addEventListener('wheel',e=>{
+  if(!showsTimeline()||!(e.ctrlKey||e.metaKey))return;
+  e.preventDefault();zoomTimeline(e.deltaY<0?1.2:1/1.2,e.clientY-timelineArea.getBoundingClientRect().top);
+},{passive:false});
+// The place under the pointer: a chain (null over the ruler) and a time.
+function timelineAt(e){
+  const box=$('timeline').getBoundingClientRect();
+  const lane=[...$('timeline').querySelectorAll('[data-lane]')].find(el=>{const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<r.right;});
+  return {chain:lane?.dataset.lane||null,tick:timelineView.tick(e.clientY-box.top)};
+}
+const beatOf=()=>barTicks(state.song)/state.song.beatsPerBar;
+const snapTo=(tick,step)=>Math.round(tick/step)*step;
+const barAt=tick=>Math.max(timelineView.origin,Math.floor(tick/timelineView.bar)*timelineView.bar);
+$('timeline').addEventListener('pointerdown',e=>{
+  if(e.button!==0||beamDrag||!showsTimeline()||e.target.closest('input'))return;
+  const at=timelineAt(e),beam=e.target.closest('[data-beam]'),length=e.target.closest('[data-length]');
+  const base={pointer:e.pointerId,x:e.clientX,y:e.clientY,at,view:timelineView,last:e,moved:false,op:null};
+  if(e.target.closest('.tl-ruler'))beamDrag={...base,kind:'range'};
+  else if(beam||length){
+    if(rec)return message('Stop recording first.');
+    const id=beam?.dataset.beam||length.dataset.length,entry=entryOf(state.song,id);
+    beamDrag={...base,kind:length?'length':e.target.closest('[data-trim]')?'trim':'move',id,entry:clone(entry),grab:at.tick-entryFrom(entry),
+      length:followOn(entry)-entryFrom(entry)};
+  }else{
+    if(e.shiftKey&&at.chain)addAt(at.chain,barAt(at.tick));
+    return;
+  }
+  e.preventDefault();$('timeline').setPointerCapture?.(e.pointerId);
+});
+function dragBeam(e){
+  const d=beamDrag;d.last=e;
+  if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+  d.moved=true;
+  const at=timelineAt(e),bar=timelineView.bar,step=e.altKey?beatOf():bar,first=MIN_START_BARS*bar;
+  if(d.kind==='range'){
+    const a=snapTo(d.at.tick,bar),b=snapTo(at.tick,bar);
+    d.range=a===b?null:[Math.max(0,Math.min(a,b)),Math.max(a,b)];
+    const band=$('timeline').querySelector('.tl-band')||$('timeline').querySelector('.tl-ruler').appendChild(Object.assign(document.createElement('i'),{className:'tl-band'}));
+    if(d.range){band.style.top=`${timelineView.y(d.range[0])}px`;band.style.height=`${timelineView.y(d.range[1])-timelineView.y(d.range[0])}px`;}
+    return;
+  }
+  const entry=d.entry;d.op=null;
+  if(d.kind==='move'){
+    const chain=(d.chain=at.chain||d.chain||entry.chain),to=Math.max(first,snapTo(at.tick-d.grab,step));
+    d.copy=e.ctrlKey||e.metaKey;
+    if(chain!==entry.chain||to!==entryFrom(entry))
+      d.op={chain,at:to,run:(song,more={})=>moveEntry(song,d.id,chain,to,{copy:d.copy,length:d.length,...more}),
+        label:`Entry ${d.copy?'copied':'moved'} to bar ${Number((to/bar+1).toFixed(3))}, chain ${chain.toLowerCase()}.`};
+  }else if(d.kind==='length'){
+    const wanted=Math.max(bar,snapTo(at.tick-entryFrom(entry),bar));
+    if(wanted!==d.length)d.op={run:song=>{setOccurrenceLength(song,d.id,wanted);return entryOf(song,d.id);},
+      label:`Entry spans ${wanted/bar} bar${wanted===bar?'':'s'}; later entries in this chain moved.`};
+  }else{
+    const offset=snapTo(at.tick,step)-entry.start;
+    if(offset!==entryOffset(entry)&&!offsetError(entry,offset))d.op={run:song=>{const own=entryOf(song,d.id);setEntryOffset(own,offset);return own;},label:offsetLabel(offset)};
+  }
+  const song=d.op?{...state.song,arrangement:clone(state.song.arrangement)}:state.song;
+  let shown=null;
+  if(d.op)try{shown=d.op.run(song);}catch(error){d.op=null;return message(error.message);}
+  drawTimeline(song,shown?.id||d.id);
+  $('timeline').querySelector('.tl-beam.selected')?.classList.add('dragging');
+  $('timeline').dataset.drag=d.copy?'copy':d.kind;
+  message(d.op?.label.replace(/\.$/,'')||(d.kind==='move'?'Release here to leave it where it was':'Unchanged'));
+}
+function finishBeamDrag(cancel=false){
+  const d=beamDrag;if(!d)return;beamDrag=null;
+  try{$('timeline').releasePointerCapture?.(d.pointer);}catch{}
+  delete $('timeline').dataset.drag;
+  if(d.kind==='range'){
+    if(cancel){renderArrange();return;}
+    if(!d.moved){
+      const tick=barAt(d.at.tick);
+      if(state.scope==='arrange'){engine.seek(tick);message(`Playback position: bar ${tick/barTicks(state.song)+1}.`);}
+      return drawTimeline(state.song,state.entryId);
+    }
+    if(d.range)setLocators(...d.range);
+    return render();
+  }
+  if(cancel){renderArrange();return message('Nothing was changed.');}
+  if(!d.moved){
+    // A click redraws the bars, so the browser sees no double-click on one.
+    const now=performance.now(),again=beamClick.id===d.id&&now-beamClick.time<450;
+    beamClick=again?{}:{id:d.id,time:now};
+    if(again)return editEntryName(entryNameCell(),d.id);
+    return pickEntry(d.id);
+  }
+  if(!d.op){renderArrange();return;}
+  const commit=more=>change(d.op.label,()=>{const made=d.op.run(state.song,more);state.entryId=made.id;state.patternId=made.patternId;});
+  const taken=d.kind==='move'&&startsAt(state.song,d.op.chain,d.op.at,d.copy?null:d.id)[0];
+  if(!taken)return commit();
+  renderArrange();
+  const name=entryPlace(taken);
+  popup(d.last.clientX,d.last.clientY,'Something starts here',[[name],
+    ['Put it before','','',()=>commit({clash:'push'})],['Replace it','','',()=>commit({clash:'replace'})],['Cancel','','',()=>{}]]);
+}
+function setLocators(left,right){
+  state.leftLocator=left;state.rightLocator=right;
+  if(engine.loop)engine.setCycleRange(left,right);
+  message(`Locators at bars ${left/barTicks(state.song)+1} and ${right/barTicks(state.song)+1}.`);
+}
+$('timeline').addEventListener('pointermove',e=>{if(beamDrag?.pointer===e.pointerId)dragBeam(e);});
+$('timeline').addEventListener('pointerup',e=>{if(beamDrag?.pointer===e.pointerId){if(beamDrag.moved)dragBeam(e);finishBeamDrag();}});
+$('timeline').addEventListener('pointercancel',e=>{if(beamDrag?.pointer===e.pointerId)finishBeamDrag(true);});
+window.addEventListener('blur',()=>finishBeamDrag(true));
+$('timeline').addEventListener('keydown',e=>{
+  const beam=e.target.closest('[data-beam]');if(e.key==='Enter'&&beam&&!e.target.closest('input')){e.preventDefault();pickEntry(beam.dataset.beam);}
+});
+$('timeline').addEventListener('dblclick',e=>{
+  if(!showsTimeline()||e.target.closest('input'))return;
+  if(document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-beam],.tl-ruler'))return;
+  const at=timelineAt(e);if(at.chain)addAt(at.chain,barAt(at.tick));
+});
+function scrollTimelineDrag(){
+  const d=beamDrag;if(!d?.moved)return;
+  const r=timelineArea.getBoundingClientRect(),before=timelineArea.scrollTop;
+  const over=Math.min(0,d.last.clientY-r.top-20)+Math.max(0,d.last.clientY-r.bottom+20);if(!over)return;
+  timelineArea.scrollTop+=clamp(over/3,-16,16);
+  if(timelineArea.scrollTop!==before)dragBeam(d.last);
+}
+function addAt(chain,tick){
+  if(rec)return message('Stop recording first.');
+  if(startsAt(state.song,chain,tick).length)return message('An entry already starts there.');
+  change(`Pattern ${pad(currentPattern().number)} added at bar ${tick/barTicks(state.song)+1}, chain ${chain.toLowerCase()}.`,()=>{
+    state.entryId=addEntry(state.song,state.patternId,chain,tick).id;});
+}
 $('trackList').addEventListener('click',e=>{
   if(e.target.closest('.cell-edit'))return;
   const row=e.target.closest('[data-track]');if(!row)return;
@@ -903,7 +1081,7 @@ $('ghostCopyYes').onclick=()=>{
 
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
-const prefs={input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+const prefs={timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
   clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
@@ -1565,8 +1743,14 @@ function rightClick(area,rowsFor){
   });
 }
 rightClick($('arrangeGrid').parentElement,e=>{
-  const id=e.target.closest('[data-entry]')?.dataset.entry;
+  const own=e.target.closest('[data-entry],[data-beam]'),id=own?.dataset.entry||own?.dataset.beam;
   if(id)selectEntry(id);
+  else if(showsTimeline()){
+    const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
+    return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
+      ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
+        state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts()];
+  }
   return id?entryMenu():arrangeParts().concat([['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],['Paste entry','Ctrl V',clip?.kind==='entry'?'':'nothing copied',pasteEntry]]);
 });
 rightClick($('trackList'),e=>{
@@ -1816,12 +2000,13 @@ function spread(what,label,all){
   message(`${label.replace(/\.$/,'')} to ${n} ${n===1?'entry':'entries'}.`);
 }
 // What the ARRANGE menu and a right-click on an entry have in common.
+const entryNameCell=()=>showsTimeline()?$('timeline').querySelector('.tl-beam.selected [data-name-edit]'):$('arrangeGrid').querySelector('.arr-row.selected [data-name-edit]');
 function entryActions(){
   const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
   const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
   const beside=e&&chainBeside(song,e),chain=e?.chain||'A',next=e&&nextInChain(song,e);
   return [
-    ['Rename','',none,()=>editEntryName($('arrangeGrid').querySelector('.arr-row.selected [data-name-edit]'),state.entryId)],
+    ['Rename','',none,()=>editEntryName(entryNameCell(),state.entryId)],
     ['Cut','Ctrl X',none,()=>{copyEntry();removeEntry();}],
     ['Copy','Ctrl C',none,copyEntry],
     ['Paste after it','Ctrl V',none||(clip?.kind==='entry'?'':'No entry has been copied yet.'),pasteEntry],
@@ -2386,7 +2571,7 @@ function heldEvents(id){
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
 }
-const isDragging=()=>Boolean(timeDrag||dragNote||lenDrag||velDrag||marquee);
+const isDragging=()=>Boolean(beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
 // lies off the grid leaves its time alone.
 const snapMove=(tick,delta,step)=>Math.abs(delta)<step/2?0:Math.round((tick+delta)/step)*step-tick;
@@ -2706,6 +2891,7 @@ document.addEventListener('pointerdown',e=>{
   if(field?.matches?.('input,select,textarea')&&!field.closest('dialog')&&!field.contains(e.target)&&e.target.closest?.('#matrix,#eventRows,#keyboard')&&!e.target.closest('input,select'))field.blur();
 },true);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&beamDrag){e.preventDefault();finishBeamDrag(true);return;}
   if(e.key==='Escape'&&arrangeDrag){e.preventDefault();finishArrangeDrag(true);return;}
   if(arrangeDrag?.moved)return;
   if(e.key==='Escape'&&cancelMatrixDrag()){e.preventDefault();return;}
@@ -2730,7 +2916,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('pagehide',()=>engine.stop());
 
 function frame(now){
-  requestAnimationFrame(frame);scrollWhileDragging();if(now-lastFrame<45)return;lastFrame=now;
+  requestAnimationFrame(frame);scrollWhileDragging();scrollTimelineDrag();if(now-lastFrame<45)return;lastFrame=now;
   const tick=engine.getPosition(),pos=position(state.song,tick);
   const parts=positionParts(state.song,tick,state.grid);
   $('position').value=steadyPosition(tick,barText(parts.bar));
@@ -2746,6 +2932,7 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
+  drawNow(tick,activeIds);
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
   // Recording stays in its own pattern while the arrangement goes by.
   if(isDragging()){/* nothing may change under the pointer */}
@@ -2760,7 +2947,8 @@ function frame(now){
       caughtEntry=follow.id;
       selectEntry(follow.id);
     }
-    const el=$('arrangeGrid').querySelector('.arr-row.playing'),area=$('arrangeGrid').parentElement;
+    if(showsTimeline())catchTimeline(tick);
+    const el=!showsTimeline()&&$('arrangeGrid').querySelector('.arr-row.playing'),area=$('arrangeGrid').parentElement;
     if(el){
       // Keep the caught entry around the middle, so what comes next is visible.
       // Near either end there is nothing to centre against, so it simply rests there.
