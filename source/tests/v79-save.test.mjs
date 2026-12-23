@@ -41,11 +41,11 @@ test('A .SON can be opened and saved straight away',async()=>{
     const file=name=>({name,createWritable:async()=>({write:async t=>written.push([name,t.length]),close:async()=>{}})});
     let answer=()=>file('Mine.rson');
     w.showSaveFilePicker=async o=>{asked.push(o.suggestedName);return answer();};
-    $('saveRson').click();await wait();assert.equal(said(),'Saved in Mine.rson.');
+    $('saveRson').click();await wait();assert.match(said(),/^Saved in Mine\.rson at \d\d:\d\d:\d\d\.$/);
     $('saveRson').click();await wait();assert.deepEqual([asked.length,written.length],[1,2]);
     const key=more=>w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'s',ctrlKey:true,bubbles:true,cancelable:true,...more}));
     key();await wait();assert.equal(asked.length,1);
-    key({shiftKey:true});await wait();assert.deepEqual(asked,['CYBER.rson','Mine.rson']);
+    $('saveAs').click();await wait();assert.deepEqual(asked,['CYBER.rson','Mine.rson']);
     answer=()=>{throw Object.assign(Error('x'),{name:'AbortError'});};
     key({shiftKey:true});await wait();assert.equal(said(),'Not saved.');
     // UNDO of an edit made before saving keeps the file.

@@ -2817,12 +2817,13 @@ async function saveSong(elsewhere=false){
   try{
     if(handle){await writeFile(handle,text);file.handle=handle;}
     else download(text,name,'application/json');
-  }catch(error){return message(`Save failed: ${error.message} Right-click Save RSON to choose another place.`);}
+  }catch(error){return message(`Save failed: ${error.message} Save As lets you choose another place.`);}
   setSessionName(handle?.name||name);
-  message(handle?`Saved in ${handle.name}.`:`Saved as ${name} among your downloads.`);
+  // The time shows that a save without a dialog did happen.
+  message(handle?`Saved in ${handle.name} at ${new Date().toTimeString().slice(0,8)}.`:`Saved as ${name} among your downloads.`);
 }
 $('saveRson').onclick=()=>saveSong();
-rightClick($('saveRson'),()=>[['Save','Ctrl S','',()=>saveSong()],['Save as\u2026','Ctrl Shift S','',()=>saveSong(true)]]);
+$('saveAs').onclick=()=>saveSong(true);
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=='s')return;
   e.preventDefault();if(document.querySelector('dialog[open]'))return;
