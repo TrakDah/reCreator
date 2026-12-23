@@ -482,3 +482,17 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 
 /* A clicked field answers to the mouse wheel, and shows it. */
 #patternNumber:focus,#trackNumber:focus,#transpose:focus,#velocityOffset:focus,#trackQuantize:focus,#trackDelay:focus{outline:2px solid var(--accent);outline-offset:0}
+
+/* ---- copy, merge, cut and move, v44 ---- */
+#functionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
+.functions-menu{left:auto;right:0;max-height:none}
+.functions-menu button,.ask-menu button{grid-template-columns:minmax(0,1fr) auto;height:25px}
+.functions-menu button:disabled{color:var(--dim);opacity:.55;cursor:default;background:none}
+.menu-heading{display:flex;justify-content:space-between;gap:8px;padding:5px 9px 3px;background:var(--soft);font-size:10px;font-weight:700;letter-spacing:.05em}
+.menu-heading small{font-size:10px;font-weight:400}
+.ask-menu{position:fixed;z-index:60;width:230px}
+.segment-tracks{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 14px}
+.segment-tracks button{width:32px;height:28px;min-height:0;padding:0;font-size:12px}
+.segment-tracks button[data-segment-all]{width:48px}
+.segment-tracks button.bare{color:var(--dim)}
+.segment-tracks button[aria-pressed=true]{background:var(--accent);color:var(--white)}

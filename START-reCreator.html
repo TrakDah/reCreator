@@ -490,13 +490,27 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 
 /* A clicked field answers to the mouse wheel, and shows it. */
 #patternNumber:focus,#trackNumber:focus,#transpose:focus,#velocityOffset:focus,#trackQuantize:focus,#trackDelay:focus{outline:2px solid var(--accent);outline-offset:0}
+
+/* ---- copy, merge, cut and move, v44 ---- */
+#functionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
+.functions-menu{left:auto;right:0;max-height:none}
+.functions-menu button,.ask-menu button{grid-template-columns:minmax(0,1fr) auto;height:25px}
+.functions-menu button:disabled{color:var(--dim);opacity:.55;cursor:default;background:none}
+.menu-heading{display:flex;justify-content:space-between;gap:8px;padding:5px 9px 3px;background:var(--soft);font-size:10px;font-weight:700;letter-spacing:.05em}
+.menu-heading small{font-size:10px;font-weight:400}
+.ask-menu{position:fixed;z-index:60;width:230px}
+.segment-tracks{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 14px}
+.segment-tracks button{width:32px;height:28px;min-height:0;padding:0;font-size:12px}
+.segment-tracks button[data-segment-all]{width:48px}
+.segment-tracks button.bare{color:var(--dim)}
+.segment-tracks button[aria-pressed=true]{background:var(--accent);color:var(--white)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v43</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v44</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -517,7 +531,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
         <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><div class="pair"><label><span class="eyebrow">UP BEAT</span><input id="upbeat" class="field-box" value="1 1 1" disabled title="Not implemented yet"></label><label><span class="eyebrow">CUT</span><input id="cut" class="field-box" value="—" disabled title="Not implemented yet"></label></div><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
         </section>
       <section class="tracks-panel" aria-labelledby="tracksHeading">
-        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
+        <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><button id="functionsOpen" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="functionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Functions" hidden></div><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
         <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
         <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button><button disabled title="Not implemented yet">OVERFLOW</button><button disabled title="Not implemented yet">SMPTE</button></div>
         
@@ -614,6 +628,14 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 <h3 class="studio-heading">FIRST NOTE</h3>
 <div class="rec-ticks"><label><input type="checkbox" id="recPush"> Move a note played just before the start onto the first beat.</label></div>
 </div></dialog>
+<dialog id="segmentDialog" aria-labelledby="segmentTitle"><div class="dialog-header"><h2 id="segmentTitle">COPY BARS</h2><button id="segmentClose" aria-label="Close">×</button></div>
+<div class="confirm-body"><p>Copies what starts between the two limits. The right limit is not included. Positions count from the start of the pattern.</p>
+<div class="segment-tracks" id="segmentTracks" role="group" aria-label="Tracks to copy"></div>
+<div class="timing-row"><label>LEFT LIMIT<input id="segmentLeft" size="9"></label><label>RIGHT LIMIT<input id="segmentRight" size="9"></label></div>
+<div class="timing-row"><label>TO PATTERN<input id="segmentPattern" type="number" min="1" max="99"></label><label>TO TRACK<input id="segmentTrack" type="number" min="1" max="16"></label><label>TO POSITION<input id="segmentTo" size="9"></label><label>COPIES<input id="segmentCopies" type="number" min="1" max="999" value="1"></label></div>
+<div class="rec-ticks"><label><input type="checkbox" id="segmentReplace"> Replace what is already there. Unticked, the copy is added to it.</label></div>
+<p id="segmentNote" class="small-note" role="status"></p>
+<div class="confirm-actions"><button id="segmentCancel">CANCEL</button><button id="segmentGo" class="confirm-go">COPY</button></div></div></dialog>
 <dialog id="ghostCopyDialog" aria-labelledby="ghostCopyTitle"><div class="dialog-header"><h2 id="ghostCopyTitle">MAKE A REAL COPY?</h2><button id="ghostCopyCancel" aria-label="Cancel">×</button></div>
 <div class="confirm-body"><p id="ghostCopyText"></p><ul id="ghostCopyDetail"></ul>
 <div class="confirm-actions"><button id="ghostCopyNo">CANCEL</button><button id="ghostCopyYes" class="confirm-go">MAKE A REAL COPY</button></div></div></dialog>
@@ -627,7 +649,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. REC SETUP has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group. Right-click deletes only the note under the pointer. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. The arrows move an entry one bar; PATTERN POSITION accepts exact positions.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. REC SETUP has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save RSON to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -3424,6 +3446,238 @@ class Recorder {
 
 return {PUSH,Recorder};
 })();
+modules["copy"] = (()=>{
+const {uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} = modules["model"];
+
+// Chapter 18 of the manual: copy, merge, insert, cut, delete, move, swap.
+// Everything here changes stored events. Ranges are ticks from the start of the
+// pattern; the left end is included and the right end is not.
+
+const fresh = event => ({...event, id: uid(event.pitch === undefined ? 'event' : 'note')});
+const allOf = track => [...track.events, ...(track.controls || [])];
+const refresh = track => { track.events = track.events.map(fresh); track.controls = (track.controls || []).map(fresh); };
+const slotIsFree = track => Boolean(track) && !track.name && !track.ghostOf && !trackHasEvents(track);
+
+// ---- whole tracks ---------------------------------------------------------
+// Put a copy of a track, with its parameters, into another slot.
+function placeTrack(song, pattern, id, track) {
+  const target = clearTrack(song, pattern, id);
+  Object.assign(target, clone(track), {id});
+  refresh(target);
+  // A ghost pasted onto the very track it plays would play nothing.
+  if (target.ghostOf && !ghostSource(song, target)) delete target.ghostOf;
+  return target;
+}
+
+// Write playback parameters into the events, in the order playback applies them.
+function bakeTime(song, track, length) {
+  const period = trackLoopTicks(song, track), delay = trackDelay(track);
+  const turns = period ? Math.max(1, Math.ceil(length / period)) : 1;
+  const spread = events => {
+    const out = [];
+    for (let turn = 0; turn < turns; turn += 1) for (const event of events) {
+      if (period && event.tick >= period) continue;
+      const tick = event.tick + turn * period;
+      if (period && tick >= length) continue;
+      out.push({...fresh(event), tick: Math.max(0, tick + delay)});
+    }
+    return out;
+  };
+  const controls = spread(track.controls || []);
+  track.events = spread(resolvedEvents(song, track));
+  track.controls = controls;
+  Object.assign(track, {quantize: 1, groove: null, loop: 0, delay: 0});
+}
+function bakePitch(track) {
+  track.events = track.events.filter(n => inZone(track, n.pitch))
+    .map(n => ({...n, pitch: Math.max(0, Math.min(127, n.pitch + (track.transpose || 0)))}));
+  Object.assign(track, {transpose: 0, lowest: null, highest: null});
+}
+function bakeVelocity(track) {
+  track.events = track.events.map(n => ({...n, velocity: compressVelocity(n.velocity, trackCompress(track), track.velocityOffset || 0)}));
+  Object.assign(track, {compress: 1, velocityOffset: 0});
+}
+
+// Merge a track into one that already holds something. Parameters both share are
+// left as they are. Those that differ go into the events of both, so that each
+// part goes on sounding as it did. Notes always play on their track's channel, so
+// the merged notes move to the destination's.
+function mergeTrack(song, pattern, id, source) {
+  const target = trackOf(pattern, id), from = clone(source);
+  const real = track => { if (track.ghostOf) materialiseGhost(song, {tracks: [track]}, track.id); };
+  real(from); real(target);
+  const length = Math.max(patternTicks(song, pattern), patternTicks(song, {tracks: [from]}));
+  const differ = (...reads) => reads.some(read => read(from) !== read(target));
+  const time = differ(trackQuantize, trackLoopBeats, trackDelay);
+  const pitch = differ(t => t.transpose || 0, trackLowest, trackHighest);
+  const velocity = differ(trackCompress, t => t.velocityOffset || 0);
+  const unrolled = time && [from, target].some(track => trackLoopBeats(track) > 0);
+  for (const track of [from, target]) {
+    if (time) bakeTime(song, track, length);
+    if (pitch) bakePitch(track);
+    if (velocity) bakeVelocity(track);
+  }
+  const rerouted = from.channel !== target.channel || (from.port || 'A') !== (target.port || 'A');
+  target.events.push(...from.events.map(fresh));
+  target.controls = [...(target.controls || []), ...(from.controls || []).map(fresh)];
+  return {rerouted, unrolled};
+}
+
+const hasGhosts = (song, pattern, id) => song.patterns.some(p => p.tracks.some(t =>
+  t.ghostOf?.patternId === pattern.id && t.ghostOf.trackId === id));
+
+// One track dragged onto another: 'merge', 'replace' or 'copy'. With `keep` the
+// dragged track stays. It also stays when a ghost elsewhere plays it.
+function dropTrack(song, pattern, from, to, how, keep = false) {
+  const source = trackOf(pattern, from);
+  if (from === to || !source || !trackOf(pattern, to)) return {};
+  if (how === 'merge') {
+    const result = mergeTrack(song, pattern, to, source);
+    const kept = keep || hasGhosts(song, pattern, from);
+    if (!kept) clearTrack(song, pattern, from);
+    return {...result, kept: !keep && kept};
+  }
+  if (how === 'copy' || keep) { placeTrack(song, pattern, to, source); return {}; }
+  swapTracks(song, pattern, from, to);
+  clearTrack(song, pattern, from);
+  return {};
+}
+
+// Copy a pattern with all its tracks to another number.
+function copyPattern(song, pattern, number) {
+  const target = ensurePattern(song, number);
+  target.name = pattern.name;
+  target.defaultMuted = [...(pattern.defaultMuted || [])];
+  for (const track of pattern.tracks) placeTrack(song, target, track.id, track);
+  return target;
+}
+
+// ---- segments -------------------------------------------------------------
+const MOST_EVENTS = 100000;
+// Copy what starts between left and right to a position, `copies` times in a row.
+function copySegment(song, source, target, {left, right, to, copies = 1, replace = false}) {
+  const span = right - left;
+  if (!(span > 0)) throw Error('The right limit must be after the left one.');
+  if (!(to >= 0)) throw Error('The position must be 1 1 1 1 or later.');
+  if (!(Number.isInteger(copies) && copies >= 1 && copies <= 999)) throw Error('Number of copies is 1 to 999.');
+  if (target.ghostOf) throw Error(`Track ${target.id} is a ghost. EDIT makes it a real track.`);
+  const inside = event => event.tick >= left && event.tick < right;
+  const real = ghostSource(song, source) || source;
+  const notes = real.events.filter(inside), controls = (real.controls || []).filter(inside);
+  if ((notes.length + controls.length) * copies > MOST_EVENTS) throw Error('That is more than 100,000 events. Use fewer copies, or LOOP.');
+  // An empty track takes the sound and settings along, or the copy would sound different.
+  if (target !== source && slotIsFree(target)) {
+    const {id} = target;
+    Object.assign(target, clone(source), {id, events: [], controls: [], loop: 0});
+    delete target.ghostOf;
+  }
+  if (replace) {
+    const outside = event => event.tick < to || event.tick >= to + span * copies;
+    target.events = target.events.filter(outside);
+    target.controls = (target.controls || []).filter(outside);
+  }
+  if (!target.controls) target.controls = [];
+  for (let n = 0; n < copies; n += 1) {
+    const shift = to - left + n * span;
+    for (const event of notes) target.events.push({...fresh(event), tick: event.tick + shift});
+    for (const event of controls) target.controls.push({...fresh(event), tick: event.tick + shift});
+  }
+  return (notes.length + controls.length) * copies;
+}
+
+// ---- cutting and reversing ------------------------------------------------
+const keepOnly = (track, wanted) => {
+  const before = allOf(track).length;
+  track.events = track.events.filter(wanted);
+  track.controls = (track.controls || []).filter(wanted);
+  return before - allOf(track).length;
+};
+const cutInside = (track, left, right) => keepOnly(track, e => e.tick < left || e.tick >= right);
+const cutOutside = (track, left, right) => keepOnly(track, e => e.tick >= left && e.tick < right);
+function reverseInside(track, left, right) {
+  let count = 0;
+  const turn = event => {
+    if (event.tick < left || event.tick >= right) return event;
+    count += 1;
+    return {...event, tick: Math.max(left, left + right - event.tick - (event.length ?? 1))};
+  };
+  track.events = track.events.map(turn);
+  track.controls = (track.controls || []).map(turn);
+  return count;
+}
+// Take the range out of all sixteen tracks and close the gap.
+function cutAndMove(pattern, left, right) {
+  let count = 0;
+  for (const track of pattern.tracks) {
+    count += cutInside(track, left, right);
+    for (const event of allOf(track)) if (event.tick >= right) event.tick -= right - left;
+  }
+  return count;
+}
+// Make room in all sixteen tracks by pushing back what comes after.
+function insertAndMove(pattern, left, right) {
+  for (const track of pattern.tracks)
+    for (const event of allOf(track)) if (event.tick >= left) event.tick += right - left;
+}
+
+// ---- chords ---------------------------------------------------------------
+// Notes at one position make a chord, highest first. QUANTIZE counts, so an
+// unquantized track can be quantized first, as the manual advises.
+function chordsOf(song, track) {
+  const at = new Map();
+  const heard = new Map(resolvedEvents(song, track).map(n => [n.id, n.tick]));
+  for (const note of track.events) {
+    const tick = heard.get(note.id) ?? note.tick;
+    if (!at.has(tick)) at.set(tick, []);
+    at.get(tick).push(note);
+  }
+  return [...at.values()].map(notes => notes.sort((a, b) => b.pitch - a.pitch));
+}
+function newLine(track, target, notes, label) {
+  const {id} = target;
+  Object.assign(target, clone(track), {id, name: `${track.name || 'Track'} ${label}`.slice(0, 24), events: notes, controls: []});
+}
+function extractLine(song, pattern, id, which) {
+  const track = trackOf(pattern, id);
+  const picked = chordsOf(song, track).filter(c => c.length > 1).map(c => which === 'lowest' ? c.at(-1) : c[0]);
+  if (!picked.length) throw Error('This track has no chords: no two notes share a position.');
+  const target = pattern.tracks.find(slotIsFree);
+  if (!target) throw Error('There is no empty track to put the line in.');
+  const ids = new Set(picked.map(n => n.id));
+  newLine(track, target, picked, which === 'lowest' ? 'low' : 'high');
+  track.events = track.events.filter(n => !ids.has(n.id));
+  return {track: target.id, count: picked.length};
+}
+// The highest voice stays; each lower one gets a track of its own.
+function extractAllLines(song, pattern, id) {
+  const track = trackOf(pattern, id), chords = chordsOf(song, track);
+  const voices = Math.max(0, ...chords.map(c => c.length));
+  if (voices < 2) throw Error('This track has no chords: no two notes share a position.');
+  const free = pattern.tracks.filter(slotIsFree);
+  if (free.length < voices - 1) throw Error(`The chords have ${voices} voices, but only ${free.length} empty track${free.length === 1 ? ' is' : 's are'} left.`);
+  for (let v = 1; v < voices; v += 1) newLine(track, free[v - 1], chords.map(c => c[v]).filter(Boolean), String(v + 1));
+  track.events = chords.map(c => c[0]);
+  return free.slice(0, voices - 1).map(t => t.id);
+}
+
+// ---- notes on the clipboard -----------------------------------------------
+// Whole bars from the first event's bar to the last one's, so that pasting after
+// the original keeps every event on its beat.
+function clipSpan(song, events) {
+  const bar = barTicks(song), ticks = events.map(e => e.tick);
+  return (Math.floor(Math.max(...ticks) / bar) - Math.floor(Math.min(...ticks) / bar) + 1) * bar;
+}
+function pasteEvents(track, events, shift) {
+  if (!track.controls) track.controls = [];
+  return events.map(event => {
+    const copy = {...fresh(event), tick: event.tick + shift};
+    (copy.pitch === undefined ? track.controls : track.events).push(copy);
+    return copy.id;
+  });
+}
+
+return {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,MOST_EVENTS,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents};
+})();
 modules["importers"] = (()=>{
 const {validateSong} = modules["model"];
 
@@ -3475,6 +3729,7 @@ const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
+const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
 const {exportMidi} = modules["midi"];
 const {eventBar,editEvent} = modules["event-editor"];
 
@@ -4849,11 +5104,11 @@ $('removeTrack').onclick=()=>{
 $('trackList').addEventListener('dragstart',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
   e.dataTransfer.setData('text/plain',JSON.stringify({kind:'track',id:Number(row.dataset.track)}));
-  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.effectAllowed='copyMove';
 });
 $('trackList').addEventListener('dragover',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
-  e.preventDefault();
+  e.preventDefault();e.dataTransfer.dropEffect=e.ctrlKey||e.metaKey?'copy':'move';
   for(const el of $('trackList').querySelectorAll('.drop-track'))el.classList.remove('drop-track');
   row.classList.add('drop-track');
 });
@@ -4868,9 +5123,271 @@ $('trackList').addEventListener('drop',e=>{
   if(data.kind!=='track')return;
   const to=Number(row.dataset.track);
   if(data.id===to)return;
-  change(`Track ${pad(data.id)} moved to slot ${pad(to)}.`,()=>{
-    swapTracks(state.song,currentPattern(),data.id,to);state.trackId=to;});
+  const from=data.id,keep=e.ctrlKey||e.metaKey,target=trackOf(currentPattern(),to);
+  if(slotIsFree(target)){
+    if(keep)change(`Track ${pad(from)} copied to ${pad(to)}.`,()=>{dropTrack(state.song,currentPattern(),from,to,'copy');state.trackId=to;});
+    else change(`Track ${pad(from)} moved to slot ${pad(to)}.`,()=>{swapTracks(state.song,currentPattern(),from,to);state.trackId=to;});
+    return;
+  }
+  const drop=(how,done)=>()=>{
+    let result;
+    change(done,()=>{result=dropTrack(state.song,currentPattern(),from,to,how,keep);state.trackId=to;});
+    if(result)message(done+mergeNotes(result,to));
+  };
+  askAt(e.clientX,e.clientY,[
+    [`Merge ${pad(from)} into ${pad(to)}`,drop('merge',`Track ${pad(from)} merged into ${pad(to)}.`)],
+    [`Replace ${pad(to)} with ${pad(from)}`,drop('replace',`Track ${pad(to)} replaced by ${pad(from)}.`)],
+    ...(keep?[]:[[`Swap ${pad(from)} and ${pad(to)}`,()=>change(`Tracks ${pad(from)} and ${pad(to)} swapped.`,
+      ()=>{swapTracks(state.song,currentPattern(),from,to);state.trackId=to;})]]),
+  ]);
 });
+const mergeNotes=({rerouted,kept,unrolled},id)=>{
+  const t=trackOf(currentPattern(),id);
+  return (rerouted?` All its notes now play on ${t.port||'A'}${t.channel+1}.`:'')+(unrolled?' LOOP is written out to the end of the pattern.':'')+(kept?' The original stays, because a ghost plays it.':'');
+};
+// A small choice at the pointer. Escape or a click elsewhere changes nothing.
+let asking=null;
+function askAt(x,y,choices){
+  asking?.remove();
+  const box=asking=document.createElement('div');
+  box.className='pattern-menu ask-menu';box.setAttribute('role','group');box.setAttribute('aria-label','What to do');
+  const close=()=>{box.remove();if(asking===box)asking=null;};
+  for(const [label,run] of [...choices,['Cancel',()=>{}]]){
+    const button=document.createElement('button');button.textContent=label;
+    button.onclick=()=>{close();run();};box.append(button);
+  }
+  box.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape')return close();
+    const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+    e.preventDefault();
+    const rows=[...box.children];rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)].focus();
+  });
+  document.body.append(box);
+  box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
+  box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
+  box.firstChild.focus();
+}
+document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)){asking.remove();asking=null;}},true);
+
+// CLIPBOARD. It works on the selected track, or on the selected events while the
+// Event Editor has the keys.
+let clip=null;
+function copyToClip(events){
+  if(events){
+    const track=currentTrack(),real=ghostSource(state.song,track)||track;
+    const picked=[...real.events,...(real.controls||[])].filter(n=>selection.has(n.id));
+    if(!picked.length){message('Select the notes to copy first.');return false;}
+    clip={kind:'events',events:clone(picked),home:`${state.patternId}/${state.trackId}`,span:clipSpan(state.song,picked),pasted:[]};
+    message(`${picked.length} event${picked.length===1?'':'s'} copied. Ctrl V puts them in the bars that follow, or at the same place in another track.`);
+  }else{
+    const track=currentTrack();
+    if(slotIsFree(track)){message(`Track ${pad(track.id)} is empty.`);return false;}
+    clip={kind:'track',track:clone(track),from:`${pad(currentPattern().number)} / ${pad(track.id)}`};
+    message(`Track ${pad(track.id)} copied. Select a track, in any pattern, and press Ctrl V.`);
+  }
+  return true;
+}
+function cutToClip(events){
+  if(events&&ghostSource(state.song,currentTrack()))return message('A ghost has no events of its own. EDIT makes it a real track.');
+  if(!copyToClip(events))return;
+  if(events)return $('deleteNote').click();
+  change(`Track ${pad(state.trackId)} cut. Ctrl V puts it back anywhere.`,()=>clearTrack(state.song,currentPattern(),state.trackId));
+}
+function pasteClip(x,y){
+  if(!clip)return message('Nothing has been copied yet.');
+  if(currentPattern().number===0)return message('Pattern 00 is the stop marker and holds no music.');
+  const id=state.trackId,track=currentTrack();
+  if(clip.kind==='events'){
+    if(track.ghostOf)return message('A ghost has no events of its own. EDIT makes it a real track.');
+    const home=clip.home===`${state.patternId}/${id}`;
+    // Each paste goes after the last one that is still there, so UNDO steps back.
+    while(clip.pasted.length&&!track.events.some(n=>n.id===clip.pasted.at(-1))&&!track.controls?.some(n=>n.id===clip.pasted.at(-1)))clip.pasted.pop();
+    const shift=home?(clip.pasted.length+1)*clip.span:0,first=Math.min(...clip.events.map(n=>n.tick))+shift;
+    change(`Pasted at ${formatPosition(state.song,first,state.grid)}.`,()=>{
+      const ids=pasteEvents(currentTrack(),clip.events,shift);
+      selection=new Set(ids);state.noteId=ids[0];if(home)clip.pasted.push(ids[0]);
+    });
+    return revealSelectedRow();
+  }
+  const from=clip.from,copy=clip.track;
+  const place=()=>change(`Track ${from} copied to ${pad(id)}.`,()=>placeTrack(state.song,currentPattern(),id,copy));
+  if(slotIsFree(track))return place();
+  const row=$('trackList').querySelector('.track-row.selected')?.getBoundingClientRect();
+  askAt(x??(row?row.left+60:80),y??(row?row.bottom:80),[
+    [`Merge ${from} into ${pad(id)}`,()=>{
+      let result;const done=`Track ${from} merged into ${pad(id)}.`;
+      change(done,()=>{result=mergeTrack(state.song,currentPattern(),id,copy);});
+      if(result)message(done+mergeNotes(result,id));
+    }],
+    [`Replace ${pad(id)} with ${from}`,place],
+  ]);
+}
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
+  const key=e.key.toLowerCase();if(!'cxv'.includes(key)||key.length!==1)return;
+  if(e.target.closest?.('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]'))return;
+  if(key==='c'&&String(getSelection?.()||''))return;   // text the reader has marked
+  e.preventDefault();
+  // Notes on the clipboard always go into the track on show; tracks go to the list.
+  if(key==='v')return pasteClip();
+  const events=inEditor(e.target);
+  if(key==='c')copyToClip(events);else cutToClip(events);
+});
+
+// FUNCTIONS. The cutting ones work between the locators, measured from the start
+// of this pattern: in Arrange that is the selected entry.
+function locatorRange(){
+  let offset=0;
+  if(state.scope==='arrange'){
+    const entry=currentEntry();
+    if(entry?.patternId!==state.patternId)return {error:'Select an Arrange entry that uses this pattern, or switch MODE to Pattern.'};
+    offset=entry.start;
+  }
+  const end=patternTicks(state.song,currentPattern());
+  const left=Math.max(0,(state.leftLocator??offset)-offset),right=(state.rightLocator??offset+end)-offset;
+  if(right<=left)return {error:'The locators are not over this pattern.'};
+  return {left,right};
+}
+const placeText=tick=>formatPosition(state.song,tick,state.grid).split(' ').slice(0,2).join(' ');
+function functionList(){
+  const p=currentPattern(),t=currentTrack(),range=locatorRange(),free=freePatternNumber();
+  const span=range.error?(state.scope==='arrange'&&currentEntry()?.patternId!==state.patternId?'select its Arrange entry':'locators are elsewhere'):`${placeText(range.left)} to ${placeText(range.right)}`;
+  const none=trackHasEvents(t)?'':'This track has no events of its own.',stop=p.number===0?'Pattern 00 is the stop marker.':'';
+  const events=n=>`${n} event${n===1?'':'s'}`;
+  const own=()=>currentTrack();
+  return [
+    ['COPY'],
+    ['Copy bars\u2026','one or more tracks',stop,openSegment],
+    [`Copy pattern ${pad(p.number)} to ${free===null?'\u2014':pad(free)}`,'all 16 tracks',stop||(free===null?'All 99 patterns are in use.':''),
+      ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
+    [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,span],
+    ['Cut inside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutInside(own(),range.left,range.right))],
+    ['Cut outside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutOutside(own(),range.left,range.right))],
+    ['Reverse inside locators','',range.error||none,()=>tally(n=>`${events(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
+    [`PATTERN ${pad(p.number)}, BETWEEN LOCATORS`,span],
+    ['Cut and close the gap','all 16 tracks',stop||range.error,()=>tally(n=>`${events(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
+    ['Insert empty space','all 16 tracks',stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
+    [`CHORDS IN TRACK ${pad(t.id)}`],
+    ['Highest notes to a new track','',none,()=>splitLine('highest')],
+    ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
+    ['Each voice to its own track','',none,()=>{
+      let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
+      if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
+    ['CLEAR'],
+    [`Clear pattern ${pad(p.number)}`,'all 16 tracks',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
+      ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
+    ['New song','keeps MIDI STUDIO','',newSong],
+  ];
+}
+function tally(text,run){
+  let count;change('Done.',()=>{count=run();});
+  if(count!==undefined)message(text(count));
+}
+function splitLine(which){
+  let made;change('Line split off.',()=>{made=extractLine(state.song,currentPattern(),state.trackId,which);});
+  if(made)message(`${made.count} notes moved to track ${pad(made.track)}.`);
+}
+function newSong(){
+  engine.stop();
+  change('New song. UNDO brings the old one back.',()=>{
+    const song=createDemo();   // for the shape of a song; its music goes
+    const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
+    if(state.song.studio){blank.studio=clone(state.song.studio);}
+    const first=ensurePattern(blank,1),entry=addEntry(blank,first.id,'A',0);
+    Object.assign(state,{song:blank,leftLocator:undefined,rightLocator:undefined,patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
+  });
+  setSessionName('NEW SONG');
+}
+let functions=[];
+function showFunctions(open){
+  $('functionsMenu').hidden=!open;$('functionsOpen').setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  functions=functionList();
+  $('functionsMenu').innerHTML=functions.map(([label,note='',why='',run],i)=>run
+    ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
+    :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
+  $('functionsMenu').querySelector('button:not(:disabled)')?.focus();
+}
+$('functionsOpen').onclick=()=>{
+  if(rec)return message('Stop recording first.');
+  showFunctions($('functionsMenu').hidden);
+};
+$('functionsMenu').onclick=e=>{
+  const row=e.target.closest('[data-function]');if(!row||row.disabled)return;
+  const run=functions[Number(row.dataset.function)][3];
+  showFunctions(false);$('functionsOpen').focus();run();
+};
+$('functionsMenu').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopPropagation();showFunctions(false);return $('functionsOpen').focus();}
+  const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+  e.preventDefault();
+  const rows=[...$('functionsMenu').querySelectorAll('button:not(:disabled)')];
+  rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!$('functionsMenu').hidden&&!e.target.closest('#functionsMenu,#functionsOpen'))showFunctions(false);
+},true);
+
+// COPY BARS: the manual's Segment Copy and Multicopy in one. One track can go to
+// any other; several keep their numbers.
+let segmentPicked=new Set();
+function openSegment(){
+  const range=locatorRange(),end=patternTicks(state.song,currentPattern()),text=tick=>formatPosition(state.song,tick,state.grid);
+  const left=range.error?0:range.left,right=range.error?end:range.right;
+  segmentPicked=new Set([state.trackId]);
+  $('segmentTitle').textContent=`COPY BARS FROM PATTERN ${pad(currentPattern().number)}`;
+  $('segmentLeft').value=text(left);$('segmentRight').value=text(right);$('segmentTo').value=text(right);
+  $('segmentPattern').value=currentPattern().number;$('segmentTrack').value=state.trackId;
+  $('segmentCopies').value=1;$('segmentReplace').checked=false;
+  drawSegment();$('segmentDialog').showModal();
+}
+function drawSegment(){
+  $('segmentTracks').innerHTML=currentPattern().tracks.map(t=>
+    `<button data-segment-track="${t.id}" aria-pressed="${segmentPicked.has(t.id)}" class="${eventsOf(state.song,t).length||controlsOf(state.song,t).length?'':'bare'}" title="${esc(t.name||'empty')}">${t.id}</button>`).join('')+
+    '<button data-segment-all>ALL</button>';
+  const one=segmentPicked.size===1;
+  $('segmentTrack').disabled=!one;
+  $('segmentNote').textContent=one?'':'Several tracks keep their own track numbers.';
+}
+$('segmentTracks').onclick=e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if('segmentAll' in button.dataset)segmentPicked=new Set(segmentPicked.size===16?[state.trackId]:currentPattern().tracks.map(t=>t.id));
+  else{
+    const id=Number(button.dataset.segmentTrack);
+    if(!segmentPicked.delete(id))segmentPicked.add(id);
+    if(!segmentPicked.size)segmentPicked.add(id);
+    if(segmentPicked.size===1)$('segmentTrack').value=[...segmentPicked][0];
+  }
+  drawSegment();
+};
+$('segmentGo').onclick=()=>{
+  const read=id=>parsePosition(state.song,$(id).value,state.grid),whole=id=>Number($(id).value);
+  const [left,right,to]=['segmentLeft','segmentRight','segmentTo'].map(read),copies=whole('segmentCopies');
+  const number=whole('segmentPattern'),track=whole('segmentTrack'),picked=[...segmentPicked].sort((a,b)=>a-b);
+  const wrong=left===null||right===null||to===null||left<0?'Positions are written as bar, beat, division and tick, such as 5 1 1 1.'
+    :!(Number.isInteger(number)&&number>=1&&number<=99)?'Pattern is 1 to 99.'
+    :picked.length===1&&!(Number.isInteger(track)&&track>=1&&track<=16)?'Track is 1 to 16.':'';
+  if(wrong){$('segmentNote').textContent=wrong;return;}
+  let count=0,failed='';
+  change('Bars copied.',()=>{
+    try{
+      const source=currentPattern(),target=ensurePattern(state.song,number);
+      for(const id of picked){
+        const from=trackOf(source,id),into=trackOf(target,picked.length===1?track:id);
+        // In several tracks at once, a ghost or an empty slot has nothing to copy.
+        if(picked.length>1&&!trackHasEvents(from))continue;
+        count+=copySegment(state.song,from,into,{left,right,to,copies,replace:$('segmentReplace').checked});
+      }
+      if(!count)throw Error('There is nothing between those limits.');
+      state.patternId=target.id;if(picked.length===1)state.trackId=track;
+    }catch(error){failed=error.message;throw error;}
+  });
+  if(failed){$('segmentNote').textContent=failed;return;}
+  $('segmentDialog').close();
+  message(`${count} event${count===1?'':'s'} copied to pattern ${pad(number)}, from ${placeText(to)} on.`);
+};
+$('segmentClose').onclick=$('segmentCancel').onclick=()=>$('segmentDialog').close();
 for(const [id,key,min,max] of [['transpose','transpose',-127,127],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
 // THE WHEEL. It changes a field only once that field has been clicked, and only
 // with the pointer over it, so scrolling the page never changes a value. One
@@ -5300,7 +5817,8 @@ $('matrix').addEventListener('pointerdown',e=>{
       clamp(Math.floor(point.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-state.grid));
   }
   const grip=e.target.closest('[data-matrix-resize]');
-  if(grip&&matrixSpec){
+  // Alt copies, and on a short note the grip covers nearly all of it.
+  if(grip&&matrixSpec&&!e.altKey){
     e.preventDefault();
     const gid=grip.dataset.matrixResize,note=currentTrack().events.find(x=>x.id===gid);
     if(!note)return;
@@ -5312,7 +5830,7 @@ $('matrix').addEventListener('pointerdown',e=>{
       tick:note.tick,grip:fresh,body,moved:false};
     return;
   }
-  const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note]');
+  const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note]')||grip;
   if(!vel&&!pitchEl){
     if(state.lowerView!=='matrix'||!matrixSpec)return;
     const point=matrixPoint(e);
@@ -5323,7 +5841,7 @@ $('matrix').addEventListener('pointerdown',e=>{
     return;
   }
   e.preventDefault();
-  const id=vel?vel.dataset.velocityNote:pitchEl.dataset.matrixNote;
+  const id=vel?vel.dataset.velocityNote:pitchEl.dataset.matrixNote||pitchEl.dataset.matrixResize;
   const start=matrixPoint(e);
   if(!selection.has(id))selection=new Set([id]);
   selectNote(id,true,true);
@@ -5439,7 +5957,15 @@ $('matrix').addEventListener('pointerup',e=>{
   }
   if(!dragNote||dragNote.pointer!==e.pointerId)return;const drag=dragNote;dragNote=null;
   try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-  if(drag.moved)change(drag.group.length>1?`${drag.group.length} notes moved.`:'Note moved in matrix.',()=>{
+  if(drag.moved&&e.altKey)change(drag.group.length>1?`${drag.group.length} notes copied.`:'Note copied.',()=>{
+    const track=currentTrack(),dp=drag.nextPitch-drag.pitch,dt=drag.nextTick-drag.tick;
+    if(!dp&&!dt)return;
+    const ids=pasteEvents(track,drag.group.map(held=>{
+      const note=track.events.find(x=>x.id===held.id);
+      return {...note,pitch:held.pitch+dp};}),dt);
+    selection=new Set(ids);state.noteId=ids[0];
+  });
+  else if(drag.moved)change(drag.group.length>1?`${drag.group.length} notes moved.`:'Note moved in matrix.',()=>{
     const track=currentTrack();
     const dp=drag.nextPitch-drag.pitch,dt=drag.nextTick-drag.tick;
     for(const held of drag.group){

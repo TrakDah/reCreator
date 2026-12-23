@@ -7,6 +7,7 @@ import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
+import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {exportMidi} from './modules/midi.js';
 import {eventBar,editEvent} from './modules/event-editor.js';
 
@@ -1381,11 +1382,11 @@ $('removeTrack').onclick=()=>{
 $('trackList').addEventListener('dragstart',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
   e.dataTransfer.setData('text/plain',JSON.stringify({kind:'track',id:Number(row.dataset.track)}));
-  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.effectAllowed='copyMove';
 });
 $('trackList').addEventListener('dragover',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
-  e.preventDefault();
+  e.preventDefault();e.dataTransfer.dropEffect=e.ctrlKey||e.metaKey?'copy':'move';
   for(const el of $('trackList').querySelectorAll('.drop-track'))el.classList.remove('drop-track');
   row.classList.add('drop-track');
 });
@@ -1400,9 +1401,271 @@ $('trackList').addEventListener('drop',e=>{
   if(data.kind!=='track')return;
   const to=Number(row.dataset.track);
   if(data.id===to)return;
-  change(`Track ${pad(data.id)} moved to slot ${pad(to)}.`,()=>{
-    swapTracks(state.song,currentPattern(),data.id,to);state.trackId=to;});
+  const from=data.id,keep=e.ctrlKey||e.metaKey,target=trackOf(currentPattern(),to);
+  if(slotIsFree(target)){
+    if(keep)change(`Track ${pad(from)} copied to ${pad(to)}.`,()=>{dropTrack(state.song,currentPattern(),from,to,'copy');state.trackId=to;});
+    else change(`Track ${pad(from)} moved to slot ${pad(to)}.`,()=>{swapTracks(state.song,currentPattern(),from,to);state.trackId=to;});
+    return;
+  }
+  const drop=(how,done)=>()=>{
+    let result;
+    change(done,()=>{result=dropTrack(state.song,currentPattern(),from,to,how,keep);state.trackId=to;});
+    if(result)message(done+mergeNotes(result,to));
+  };
+  askAt(e.clientX,e.clientY,[
+    [`Merge ${pad(from)} into ${pad(to)}`,drop('merge',`Track ${pad(from)} merged into ${pad(to)}.`)],
+    [`Replace ${pad(to)} with ${pad(from)}`,drop('replace',`Track ${pad(to)} replaced by ${pad(from)}.`)],
+    ...(keep?[]:[[`Swap ${pad(from)} and ${pad(to)}`,()=>change(`Tracks ${pad(from)} and ${pad(to)} swapped.`,
+      ()=>{swapTracks(state.song,currentPattern(),from,to);state.trackId=to;})]]),
+  ]);
 });
+const mergeNotes=({rerouted,kept,unrolled},id)=>{
+  const t=trackOf(currentPattern(),id);
+  return (rerouted?` All its notes now play on ${t.port||'A'}${t.channel+1}.`:'')+(unrolled?' LOOP is written out to the end of the pattern.':'')+(kept?' The original stays, because a ghost plays it.':'');
+};
+// A small choice at the pointer. Escape or a click elsewhere changes nothing.
+let asking=null;
+function askAt(x,y,choices){
+  asking?.remove();
+  const box=asking=document.createElement('div');
+  box.className='pattern-menu ask-menu';box.setAttribute('role','group');box.setAttribute('aria-label','What to do');
+  const close=()=>{box.remove();if(asking===box)asking=null;};
+  for(const [label,run] of [...choices,['Cancel',()=>{}]]){
+    const button=document.createElement('button');button.textContent=label;
+    button.onclick=()=>{close();run();};box.append(button);
+  }
+  box.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape')return close();
+    const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+    e.preventDefault();
+    const rows=[...box.children];rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)].focus();
+  });
+  document.body.append(box);
+  box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
+  box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
+  box.firstChild.focus();
+}
+document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)){asking.remove();asking=null;}},true);
+
+// CLIPBOARD. It works on the selected track, or on the selected events while the
+// Event Editor has the keys.
+let clip=null;
+function copyToClip(events){
+  if(events){
+    const track=currentTrack(),real=ghostSource(state.song,track)||track;
+    const picked=[...real.events,...(real.controls||[])].filter(n=>selection.has(n.id));
+    if(!picked.length){message('Select the notes to copy first.');return false;}
+    clip={kind:'events',events:clone(picked),home:`${state.patternId}/${state.trackId}`,span:clipSpan(state.song,picked),pasted:[]};
+    message(`${picked.length} event${picked.length===1?'':'s'} copied. Ctrl V puts them in the bars that follow, or at the same place in another track.`);
+  }else{
+    const track=currentTrack();
+    if(slotIsFree(track)){message(`Track ${pad(track.id)} is empty.`);return false;}
+    clip={kind:'track',track:clone(track),from:`${pad(currentPattern().number)} / ${pad(track.id)}`};
+    message(`Track ${pad(track.id)} copied. Select a track, in any pattern, and press Ctrl V.`);
+  }
+  return true;
+}
+function cutToClip(events){
+  if(events&&ghostSource(state.song,currentTrack()))return message('A ghost has no events of its own. EDIT makes it a real track.');
+  if(!copyToClip(events))return;
+  if(events)return $('deleteNote').click();
+  change(`Track ${pad(state.trackId)} cut. Ctrl V puts it back anywhere.`,()=>clearTrack(state.song,currentPattern(),state.trackId));
+}
+function pasteClip(x,y){
+  if(!clip)return message('Nothing has been copied yet.');
+  if(currentPattern().number===0)return message('Pattern 00 is the stop marker and holds no music.');
+  const id=state.trackId,track=currentTrack();
+  if(clip.kind==='events'){
+    if(track.ghostOf)return message('A ghost has no events of its own. EDIT makes it a real track.');
+    const home=clip.home===`${state.patternId}/${id}`;
+    // Each paste goes after the last one that is still there, so UNDO steps back.
+    while(clip.pasted.length&&!track.events.some(n=>n.id===clip.pasted.at(-1))&&!track.controls?.some(n=>n.id===clip.pasted.at(-1)))clip.pasted.pop();
+    const shift=home?(clip.pasted.length+1)*clip.span:0,first=Math.min(...clip.events.map(n=>n.tick))+shift;
+    change(`Pasted at ${formatPosition(state.song,first,state.grid)}.`,()=>{
+      const ids=pasteEvents(currentTrack(),clip.events,shift);
+      selection=new Set(ids);state.noteId=ids[0];if(home)clip.pasted.push(ids[0]);
+    });
+    return revealSelectedRow();
+  }
+  const from=clip.from,copy=clip.track;
+  const place=()=>change(`Track ${from} copied to ${pad(id)}.`,()=>placeTrack(state.song,currentPattern(),id,copy));
+  if(slotIsFree(track))return place();
+  const row=$('trackList').querySelector('.track-row.selected')?.getBoundingClientRect();
+  askAt(x??(row?row.left+60:80),y??(row?row.bottom:80),[
+    [`Merge ${from} into ${pad(id)}`,()=>{
+      let result;const done=`Track ${from} merged into ${pad(id)}.`;
+      change(done,()=>{result=mergeTrack(state.song,currentPattern(),id,copy);});
+      if(result)message(done+mergeNotes(result,id));
+    }],
+    [`Replace ${pad(id)} with ${from}`,place],
+  ]);
+}
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;
+  const key=e.key.toLowerCase();if(!'cxv'.includes(key)||key.length!==1)return;
+  if(e.target.closest?.('input,select,textarea,[contenteditable]')||document.querySelector('dialog[open]'))return;
+  if(key==='c'&&String(getSelection?.()||''))return;   // text the reader has marked
+  e.preventDefault();
+  // Notes on the clipboard always go into the track on show; tracks go to the list.
+  if(key==='v')return pasteClip();
+  const events=inEditor(e.target);
+  if(key==='c')copyToClip(events);else cutToClip(events);
+});
+
+// FUNCTIONS. The cutting ones work between the locators, measured from the start
+// of this pattern: in Arrange that is the selected entry.
+function locatorRange(){
+  let offset=0;
+  if(state.scope==='arrange'){
+    const entry=currentEntry();
+    if(entry?.patternId!==state.patternId)return {error:'Select an Arrange entry that uses this pattern, or switch MODE to Pattern.'};
+    offset=entry.start;
+  }
+  const end=patternTicks(state.song,currentPattern());
+  const left=Math.max(0,(state.leftLocator??offset)-offset),right=(state.rightLocator??offset+end)-offset;
+  if(right<=left)return {error:'The locators are not over this pattern.'};
+  return {left,right};
+}
+const placeText=tick=>formatPosition(state.song,tick,state.grid).split(' ').slice(0,2).join(' ');
+function functionList(){
+  const p=currentPattern(),t=currentTrack(),range=locatorRange(),free=freePatternNumber();
+  const span=range.error?(state.scope==='arrange'&&currentEntry()?.patternId!==state.patternId?'select its Arrange entry':'locators are elsewhere'):`${placeText(range.left)} to ${placeText(range.right)}`;
+  const none=trackHasEvents(t)?'':'This track has no events of its own.',stop=p.number===0?'Pattern 00 is the stop marker.':'';
+  const events=n=>`${n} event${n===1?'':'s'}`;
+  const own=()=>currentTrack();
+  return [
+    ['COPY'],
+    ['Copy bars\u2026','one or more tracks',stop,openSegment],
+    [`Copy pattern ${pad(p.number)} to ${free===null?'\u2014':pad(free)}`,'all 16 tracks',stop||(free===null?'All 99 patterns are in use.':''),
+      ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
+    [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,span],
+    ['Cut inside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutInside(own(),range.left,range.right))],
+    ['Cut outside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutOutside(own(),range.left,range.right))],
+    ['Reverse inside locators','',range.error||none,()=>tally(n=>`${events(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
+    [`PATTERN ${pad(p.number)}, BETWEEN LOCATORS`,span],
+    ['Cut and close the gap','all 16 tracks',stop||range.error,()=>tally(n=>`${events(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
+    ['Insert empty space','all 16 tracks',stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
+    [`CHORDS IN TRACK ${pad(t.id)}`],
+    ['Highest notes to a new track','',none,()=>splitLine('highest')],
+    ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
+    ['Each voice to its own track','',none,()=>{
+      let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
+      if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
+    ['CLEAR'],
+    [`Clear pattern ${pad(p.number)}`,'all 16 tracks',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
+      ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
+    ['New song','keeps MIDI STUDIO','',newSong],
+  ];
+}
+function tally(text,run){
+  let count;change('Done.',()=>{count=run();});
+  if(count!==undefined)message(text(count));
+}
+function splitLine(which){
+  let made;change('Line split off.',()=>{made=extractLine(state.song,currentPattern(),state.trackId,which);});
+  if(made)message(`${made.count} notes moved to track ${pad(made.track)}.`);
+}
+function newSong(){
+  engine.stop();
+  change('New song. UNDO brings the old one back.',()=>{
+    const song=createDemo();   // for the shape of a song; its music goes
+    const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
+    if(state.song.studio){blank.studio=clone(state.song.studio);}
+    const first=ensurePattern(blank,1),entry=addEntry(blank,first.id,'A',0);
+    Object.assign(state,{song:blank,leftLocator:undefined,rightLocator:undefined,patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
+  });
+  setSessionName('NEW SONG');
+}
+let functions=[];
+function showFunctions(open){
+  $('functionsMenu').hidden=!open;$('functionsOpen').setAttribute('aria-expanded',String(open));
+  if(!open)return;
+  functions=functionList();
+  $('functionsMenu').innerHTML=functions.map(([label,note='',why='',run],i)=>run
+    ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
+    :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
+  $('functionsMenu').querySelector('button:not(:disabled)')?.focus();
+}
+$('functionsOpen').onclick=()=>{
+  if(rec)return message('Stop recording first.');
+  showFunctions($('functionsMenu').hidden);
+};
+$('functionsMenu').onclick=e=>{
+  const row=e.target.closest('[data-function]');if(!row||row.disabled)return;
+  const run=functions[Number(row.dataset.function)][3];
+  showFunctions(false);$('functionsOpen').focus();run();
+};
+$('functionsMenu').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.stopPropagation();showFunctions(false);return $('functionsOpen').focus();}
+  const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+  e.preventDefault();
+  const rows=[...$('functionsMenu').querySelectorAll('button:not(:disabled)')];
+  rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
+});
+document.addEventListener('pointerdown',e=>{
+  if(!$('functionsMenu').hidden&&!e.target.closest('#functionsMenu,#functionsOpen'))showFunctions(false);
+},true);
+
+// COPY BARS: the manual's Segment Copy and Multicopy in one. One track can go to
+// any other; several keep their numbers.
+let segmentPicked=new Set();
+function openSegment(){
+  const range=locatorRange(),end=patternTicks(state.song,currentPattern()),text=tick=>formatPosition(state.song,tick,state.grid);
+  const left=range.error?0:range.left,right=range.error?end:range.right;
+  segmentPicked=new Set([state.trackId]);
+  $('segmentTitle').textContent=`COPY BARS FROM PATTERN ${pad(currentPattern().number)}`;
+  $('segmentLeft').value=text(left);$('segmentRight').value=text(right);$('segmentTo').value=text(right);
+  $('segmentPattern').value=currentPattern().number;$('segmentTrack').value=state.trackId;
+  $('segmentCopies').value=1;$('segmentReplace').checked=false;
+  drawSegment();$('segmentDialog').showModal();
+}
+function drawSegment(){
+  $('segmentTracks').innerHTML=currentPattern().tracks.map(t=>
+    `<button data-segment-track="${t.id}" aria-pressed="${segmentPicked.has(t.id)}" class="${eventsOf(state.song,t).length||controlsOf(state.song,t).length?'':'bare'}" title="${esc(t.name||'empty')}">${t.id}</button>`).join('')+
+    '<button data-segment-all>ALL</button>';
+  const one=segmentPicked.size===1;
+  $('segmentTrack').disabled=!one;
+  $('segmentNote').textContent=one?'':'Several tracks keep their own track numbers.';
+}
+$('segmentTracks').onclick=e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if('segmentAll' in button.dataset)segmentPicked=new Set(segmentPicked.size===16?[state.trackId]:currentPattern().tracks.map(t=>t.id));
+  else{
+    const id=Number(button.dataset.segmentTrack);
+    if(!segmentPicked.delete(id))segmentPicked.add(id);
+    if(!segmentPicked.size)segmentPicked.add(id);
+    if(segmentPicked.size===1)$('segmentTrack').value=[...segmentPicked][0];
+  }
+  drawSegment();
+};
+$('segmentGo').onclick=()=>{
+  const read=id=>parsePosition(state.song,$(id).value,state.grid),whole=id=>Number($(id).value);
+  const [left,right,to]=['segmentLeft','segmentRight','segmentTo'].map(read),copies=whole('segmentCopies');
+  const number=whole('segmentPattern'),track=whole('segmentTrack'),picked=[...segmentPicked].sort((a,b)=>a-b);
+  const wrong=left===null||right===null||to===null||left<0?'Positions are written as bar, beat, division and tick, such as 5 1 1 1.'
+    :!(Number.isInteger(number)&&number>=1&&number<=99)?'Pattern is 1 to 99.'
+    :picked.length===1&&!(Number.isInteger(track)&&track>=1&&track<=16)?'Track is 1 to 16.':'';
+  if(wrong){$('segmentNote').textContent=wrong;return;}
+  let count=0,failed='';
+  change('Bars copied.',()=>{
+    try{
+      const source=currentPattern(),target=ensurePattern(state.song,number);
+      for(const id of picked){
+        const from=trackOf(source,id),into=trackOf(target,picked.length===1?track:id);
+        // In several tracks at once, a ghost or an empty slot has nothing to copy.
+        if(picked.length>1&&!trackHasEvents(from))continue;
+        count+=copySegment(state.song,from,into,{left,right,to,copies,replace:$('segmentReplace').checked});
+      }
+      if(!count)throw Error('There is nothing between those limits.');
+      state.patternId=target.id;if(picked.length===1)state.trackId=track;
+    }catch(error){failed=error.message;throw error;}
+  });
+  if(failed){$('segmentNote').textContent=failed;return;}
+  $('segmentDialog').close();
+  message(`${count} event${count===1?'':'s'} copied to pattern ${pad(number)}, from ${placeText(to)} on.`);
+};
+$('segmentClose').onclick=$('segmentCancel').onclick=()=>$('segmentDialog').close();
 for(const [id,key,min,max] of [['transpose','transpose',-127,127],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
 // THE WHEEL. It changes a field only once that field has been clicked, and only
 // with the pointer over it, so scrolling the page never changes a value. One
@@ -1832,7 +2095,8 @@ $('matrix').addEventListener('pointerdown',e=>{
       clamp(Math.floor(point.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-state.grid));
   }
   const grip=e.target.closest('[data-matrix-resize]');
-  if(grip&&matrixSpec){
+  // Alt copies, and on a short note the grip covers nearly all of it.
+  if(grip&&matrixSpec&&!e.altKey){
     e.preventDefault();
     const gid=grip.dataset.matrixResize,note=currentTrack().events.find(x=>x.id===gid);
     if(!note)return;
@@ -1844,7 +2108,7 @@ $('matrix').addEventListener('pointerdown',e=>{
       tick:note.tick,grip:fresh,body,moved:false};
     return;
   }
-  const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note]');
+  const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note]')||grip;
   if(!vel&&!pitchEl){
     if(state.lowerView!=='matrix'||!matrixSpec)return;
     const point=matrixPoint(e);
@@ -1855,7 +2119,7 @@ $('matrix').addEventListener('pointerdown',e=>{
     return;
   }
   e.preventDefault();
-  const id=vel?vel.dataset.velocityNote:pitchEl.dataset.matrixNote;
+  const id=vel?vel.dataset.velocityNote:pitchEl.dataset.matrixNote||pitchEl.dataset.matrixResize;
   const start=matrixPoint(e);
   if(!selection.has(id))selection=new Set([id]);
   selectNote(id,true,true);
@@ -1971,7 +2235,15 @@ $('matrix').addEventListener('pointerup',e=>{
   }
   if(!dragNote||dragNote.pointer!==e.pointerId)return;const drag=dragNote;dragNote=null;
   try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-  if(drag.moved)change(drag.group.length>1?`${drag.group.length} notes moved.`:'Note moved in matrix.',()=>{
+  if(drag.moved&&e.altKey)change(drag.group.length>1?`${drag.group.length} notes copied.`:'Note copied.',()=>{
+    const track=currentTrack(),dp=drag.nextPitch-drag.pitch,dt=drag.nextTick-drag.tick;
+    if(!dp&&!dt)return;
+    const ids=pasteEvents(track,drag.group.map(held=>{
+      const note=track.events.find(x=>x.id===held.id);
+      return {...note,pitch:held.pitch+dp};}),dt);
+    selection=new Set(ids);state.noteId=ids[0];
+  });
+  else if(drag.moved)change(drag.group.length>1?`${drag.group.length} notes moved.`:'Note moved in matrix.',()=>{
     const track=currentTrack();
     const dp=drag.nextPitch-drag.pitch,dt=drag.nextTick-drag.tick;
     for(const held of drag.group){
