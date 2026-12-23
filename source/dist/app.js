@@ -319,7 +319,7 @@ function renderMatrix(){
     keys.push(`<rect data-key="${pitch}" x="${x}" width="${cell}" height="${black?20:29}" fill="${black?'#303d33':'#fafbf4'}" stroke="#85927d" stroke-width=".5"><title>${noteName(pitch)}</title></rect>`);
     if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-2}</text>`);
   }
-  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
+  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
 }
 function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
@@ -822,7 +822,7 @@ function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
 midiIn.onnote=e=>{
   if($('timingDialog').open)return;
   endRinging(e.key);
-  const note=e.on&&prefs.thru?liveNote(e.pitch,e.velocity):null;
+  const note=e.on&&(prefs.thru||e.screen)?liveNote(e.pitch,e.velocity):null;
   if(note)ringing.set(e.key,engine.live(note));
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
@@ -1490,8 +1490,46 @@ $('arrangeCatch').onclick=()=>{caughtEntry=null;state.arrangeCatch=!state.arrang
   message(state.arrangeCatch?'Arrange follows playback.':'Arrange catch is off.');};
 $('midiOut').onclick=()=>{state.midiOut=!state.midiOut;$('midiOut').setAttribute('aria-pressed',String(state.midiOut));
   message(state.midiOut?'MIDI OUT is on; editing auditions notes.':'MIDI OUT is off; editing is silent.');};
-$('keyboard').addEventListener('pointerdown',e=>{const k=e.target.closest('[data-key]');
-  if(k)sound(Number(k.dataset.key),96,PPQ/2,currentTrack().instrument);});
+// The keys under the matrix play like a real keyboard: a note lasts while the
+// button is down, and dragging runs over the keys. Along the bottom edge, below
+// the black keys, only the white ones sound. It records like any other playing.
+let sliding=null;
+function keyUnder(e){
+  const box=$('keyboard').getBoundingClientRect(),{min,max,label,cell,width}=matrixSpec;
+  const pitch=clamp(min+Math.floor(((e.clientX-box.left)/box.width*width-label)/cell),min,max);
+  const low=(e.clientY-box.top)/box.height*30>20;
+  return low&&[1,3,6,8,10].includes(pitch%12)?null:pitch;
+}
+function slideTo(e){
+  const pitch=keyUnder(e);
+  if(pitch===null||pitch===sliding.pitch)return;
+  sliding.pitch=pitch;
+  midiIn.onnote({on:true,screen:true,key:'screen',pitch,velocity:96,at:e.timeStamp||performance.now()});
+  markKey();
+}
+function markKey(){
+  $('keyboard').querySelector('.down')?.classList.remove('down');
+  if(sliding&&sliding.pitch!==null)$('keyboard').querySelector(`[data-key="${sliding.pitch}"]`)?.classList.add('down');
+}
+function endSlide(e){
+  if(!sliding||(e.pointerId!==undefined&&e.pointerId!==sliding.pointer))return;
+  const pitch=sliding.pitch;sliding=null;
+  if(pitch!==null)midiIn.onnote({on:false,key:'screen',pitch,velocity:0,at:e.timeStamp||performance.now()});
+  markKey();
+}
+$('keyboard').addEventListener('pointerdown',e=>{
+  if(e.button!==0||sliding||!matrixSpec)return;
+  e.preventDefault();sliding={pointer:e.pointerId,pitch:null};
+  try{$('keyboard').setPointerCapture(e.pointerId);}catch{/* the pointer is gone already */}
+  slideTo(e);
+});
+$('keyboard').addEventListener('pointermove',e=>{
+  if(sliding?.pointer!==e.pointerId)return;
+  const steps=e.getCoalescedEvents?.()||[];
+  for(const step of steps.length?steps:[e])slideTo(step);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])$('keyboard').addEventListener(type,endSlide);
+window.addEventListener('blur',endSlide);
 $('snap').onclick=()=>{state.snap=!state.snap;$('snap').setAttribute('aria-pressed',String(state.snap));message(state.snap?'Snap to grid is on.':'Snap is off; drag freely.');};
 
 $('grid').onchange=e=>{state.grid=Number(e.target.value);$('format').value=e.target.value;renderEvents();};$('selectAll').onclick=()=>{

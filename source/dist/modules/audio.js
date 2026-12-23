@@ -276,7 +276,12 @@ export class AudioEngine {
   // A note played by hand. Returns what ends it when the key comes up.
   live(note){
     if(this.sink)return this.sink.live?this.sink.live(note):()=>{};
-    if(!this.context||this.context.state!=='running'){this.unlock().catch(()=>{});return ()=>{};}
+    if(!this.context||this.context.state!=='running'){
+      // The very first note has to wake the audio up, and plays if still held.
+      let held=true,end=null;
+      this.unlock().then(()=>{if(held)end=this.live(note);}).catch(()=>{});
+      return ()=>{held=false;if(end)end();};
+    }
     const voice=this.voice(note,this.context.currentTime+.002,20);
     if(!voice)return ()=>{};
     return ()=>{
