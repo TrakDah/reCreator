@@ -274,9 +274,21 @@ export function studioRows(song) {
     .sort((a, b) => PORTS.indexOf(a.port) - PORTS.indexOf(b.port) || a.channel - b.channel)
     .map(row => ({...row,
       label: channelLabel(song, row.port, row.channel),
+      fixed: channelFixed(song, row.port, row.channel),
       unmapped: channelUnmapped(song, row.port, row.channel),
       program: channelProgram(song, row.port, row.channel),
       output: portOutput(song, row.port)}));
+}
+
+// Pattern TRANSPOSE in Arrange leaves some channels alone: drums, where another
+// key is another drum. Channel 10 is one until told otherwise.
+export const channelFixed = (song, port, channel) =>
+  song.studio?.fixed?.[channelKey(port, channel)] ?? channel === DRUM_CHANNEL;
+export function setChannelFixed(song, port, channel, fixed) {
+  const studio = song.studio || (song.studio = {labels: {}, outputs: {}});
+  if (!studio.fixed) studio.fixed = {};
+  if (fixed === (channel === DRUM_CHANNEL)) delete studio.fixed[channelKey(port, channel)];
+  else studio.fixed[channelKey(port, channel)] = fixed;
 }
 
 // A port and channel is a destination: a box at the end of a cable. Re-patching
@@ -300,6 +312,10 @@ export function repatchChannel(song, fromPort, channel, toPort) {
   if (studio.labels?.[from] && !studio.labels[to]) studio.labels[to] = studio.labels[from];
   if (studio.labels?.[from]) delete studio.labels[from];
   if (studio.imported) { delete studio.imported[from]; delete studio.imported[to]; }
+  if (studio.fixed && studio.fixed[from] !== undefined) {
+    if (studio.fixed[to] === undefined) studio.fixed[to] = studio.fixed[from];
+    delete studio.fixed[from];
+  }
   const sounds = song.channelSounds;
   if (sounds && sounds[from] !== undefined) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];
@@ -467,27 +483,36 @@ export function setOccurrenceLength(song, entryId, ticks) {
   if (!entry) throw Error('No entry selected.');
   const bar = barTicks(song);
   const wanted = Math.max(bar, Math.round(ticks / bar) * bar);
-  const later = orderedChain(song, entry.chain).filter(e => e.start > entry.start);
+  const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
   if (!later.length) throw Error('The final entry has no later entries to move.');
-  const delta = entry.start + wanted - later[0].start;
+  const delta = entryFrom(entry) + wanted - entryFrom(later[0]);
   if (!delta) return 0;
   if (later.some(e => e.start + delta < MIN_START_BARS * bar)) throw Error('This would move an entry before the earliest allowed position.');
   for (const e of later) e.start += delta;
   return delta;
 }
+// An entry's `start` is where its pattern's 1 1 1 1 falls. UPBEAT/CUT is `offset`:
+// the changeover from the entry before it comes that much later (a cut into the
+// pattern) or earlier (an upbeat). `entryFrom` is the place people see and use: the
+// first bar of a cut entry that is heard, and the downbeat of all others.
+export const entryOffset = entry => entry.offset || 0;
+export const entryPoint = entry => entry.start + entryOffset(entry);
+export const entryFrom = entry => entry.start + Math.max(0, entryOffset(entry));
+export const entryName = (song, entry) => entry.name || patternOf(song, entry.patternId)?.name || '';
+export const nextInChain = (song, entry) => orderedChain(song, entry.chain).find(e => entryPoint(e) > entryPoint(entry));
 export const entryEnd = (song, entry) => entry.start + patternTicks(song, patternOf(song, entry.patternId));
-export function orderedChain(song, chain) { return song.arrangement.filter(e => e.chain === chain).sort((a,b) => a.start - b.start); }
+export function orderedChain(song, chain) { return song.arrangement.filter(e => e.chain === chain).sort((a,b) => entryPoint(a) - entryPoint(b)); }
 // The slot an occurrence owns: up to the next entry on its chain.
 export function slotEnd(song, entry) {
-  const next = orderedChain(song, entry.chain).find(e => e.start > entry.start);
-  return next ? next.start : entryEnd(song, entry);
+  const next = nextInChain(song, entry);
+  return next ? entryPoint(next) : entryEnd(song, entry);
 }
 export function effectiveEnd(song, entry) {
-  const next = orderedChain(song, entry.chain).find(e => e.start > entry.start);
+  const next = nextInChain(song, entry);
   const pattern=patternOf(song,entry.patternId);
   const looping=pattern.tracks.some(t=>trackLoopTicks(song,t)>0&&eventsOf(song,t).length);
   const open = Math.max(songTicks(song), entry.start + loopHorizon(song));
-  return Math.min(looping ? open : entryEnd(song, entry), next?.start ?? Infinity);
+  return Math.min(looping ? open : entryEnd(song, entry), next ? entryPoint(next) : Infinity);
 }
 export function songTicks(song) {
   const natural = Math.max(barTicks(song), ...song.arrangement.map(e => entryEnd(song, e)));
@@ -498,10 +523,14 @@ export function songTicks(song) {
 export function songStop(song) {
   const stops = song.arrangement
     .filter(e => patternOf(song, e.patternId)?.number === 0)
-    .map(e => e.start);
+    .map(entryPoint);
   return stops.length ? Math.min(...stops) : Infinity;
 }
-export function songStart(song) { return Math.min(0, ...song.arrangement.map(e => e.start)); }
+// Playback, and an exported MIDI file, begin on a bar line.
+export function songStart(song) {
+  const bar = barTicks(song);
+  return Math.floor(Math.min(0, ...song.arrangement.map(entryPoint)) / bar) * bar;
+}
 // Notator calls MIDI note 60 C3, so the range runs from C-2 to G8.
 export function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-2); }
 export function noteNumber(text) {
@@ -549,9 +578,12 @@ export function addEntry(song, patternId, chain, start = null) {
 }
 export function duplicateEntry(song,id) {
   const source=entryOf(song,id); if(!source)return null;
-  const end=entryEnd(song,source), duration=end-source.start;
-  for(const other of song.arrangement) if(other.chain===source.chain&&other.start>=end)other.start+=duration;
-  const copy={...clone(source),id:uid('arr'),start:end}; song.arrangement.push(copy);return copy;
+  // The copy follows straight on; later entries make room only if they must.
+  const next=nextInChain(song,source),end=Math.min(entryEnd(song,source),next?entryFrom(next):Infinity);
+  const length=Math.max(barTicks(song),end-entryFrom(source)),at=entryFrom(source)+length;
+  if(next&&entryFrom(next)<at+length)
+    for(const other of orderedChain(song,source.chain))if(entryPoint(other)>entryPoint(source))other.start+=length;
+  const copy={...clone(source),id:uid('arr'),start:source.start+length};song.arrangement.push(copy);return copy;
 }
 export function relocateEntry(song,id,chain,start) {
   const e=entryOf(song,id); if(!e||!CHAINS.includes(chain))return;
@@ -647,19 +679,23 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
   const stop=scope==='pattern'?Infinity:songStop(song);
   for(const entry of rows){
     const p=patternOf(song,entry.patternId);if(!p||p.number===0)continue;
-    if(entry.start>=stop)continue;
+    if(entryPoint(entry)>=stop)continue;
     const slot=scope==='pattern'?end:Math.min(effectiveEnd(song,entry),stop);
     for(const tr of p.tracks){
       if(entry.muted.includes(tr.id))continue;
       if(trackHidden(tr))continue;
       if(soloSilences(solo,entry,tr))continue;
       const events=resolvedEvents(song,tr),period=trackLoopTicks(song,tr),delay=trackDelay(tr);
+      // Nothing from before a cut is heard; an upbeat lets advanced notes through.
+      const offset=entryOffset(entry);
+      const from=entry.start+(offset>0?offset+Math.min(0,delay):Math.min(offset,delay,0));
+      const shift=channelFixed(song,tr.port,tr.channel)?0:entry.transpose||0;
       const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
         if(period&&event.tick>=period)continue;
         const tick=entry.start+repeat*period+event.tick+delay;
-        if(tick<start||tick<entry.start+Math.min(0,delay)||tick>=until)continue;
+        if(tick<start||tick<from||tick>=until)continue;
         controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
           trackId:tr.id,trackName:tr.name,port:tr.port||'A',channel:event.channel??tr.channel});
       }
@@ -669,9 +705,9 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
         const duration=Math.min(event.length,until-tick);
         // Advancing past the beginning pushes a note before playback starts, and
         // there it is simply not heard. The manual's answer is a matching UPBEAT.
-        if(tick<start||tick<entry.start+Math.min(0,delay)||tick>=until||duration<=0)continue;
+        if(tick<start||tick<from||tick>=until||duration<=0)continue;
         if(!inZone(tr,event.pitch))continue;
-        const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)));
+        const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
         const velocity=compressVelocity(event.velocity,trackCompress(tr),tr.velocityOffset||0);
         notes.push({id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
           trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain});

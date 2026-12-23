@@ -406,13 +406,13 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .studio-heading{font-size:11px;letter-spacing:.07em;margin:16px 0 6px;color:var(--dim)}
 .port-row,.chan-row{display:grid;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line)}
 .port-row{grid-template-columns:22px 1fr 52px 170px}
-.chan-row{grid-template-columns:46px 1fr 130px 60px}
+.chan-row{grid-template-columns:46px 1fr 72px 130px 60px}
 .port-row b{font-size:14px}
 .port-row small,.chan-row small{color:var(--dim);font-size:11px}
 .port-row select,.chan-row input,.chan-row button{width:100%;height:26px;font-size:12px}
 .port-row.unused{opacity:.5}
-.gm-tick{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim)}
-.gm-tick input{width:15px;height:15px;accent-color:var(--ink)}
+.gm-tick,.fixed-tick{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim)}
+.gm-tick input,.chan-row .fixed-tick input{width:15px;height:15px;accent-color:var(--ink)}
 .port-state{font-size:10px;letter-spacing:.04em}
 .port-state.missing{color:var(--alarm,#b3001b)}
 
@@ -475,7 +475,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 }
 
 /* The pattern list. */
-.tracks-panel .panel-title{position:relative}
+.tracks-panel .panel-title,.arrange-panel .panel-title{position:relative}
 #patternNumber{width:40px}
 #patternOpen{width:22px;height:24px;min-height:0;padding:0;margin-left:-9px;font-size:9px;box-shadow:none;border-left:0}
 .pattern-menu{position:absolute;top:100%;left:0;z-index:15;width:min(340px,100%);max-height:460px;overflow:auto;
@@ -492,7 +492,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 #patternNumber:focus,#trackNumber:focus,#transpose:focus,#velocityOffset:focus,#trackQuantize:focus,#trackDelay:focus{outline:2px solid var(--accent);outline-offset:0}
 
 /* ---- copy, merge, cut and move, v44 ---- */
-#functionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
+#functionsOpen,#entryFunctionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
 .functions-menu{left:auto;right:0;max-height:none}
 .functions-menu button,.ask-menu button{grid-template-columns:minmax(0,1fr) auto;height:25px}
 .functions-menu button:disabled{color:var(--dim);opacity:.55;cursor:default;background:none}
@@ -511,13 +511,22 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .selected .event-time-bar,.selected .event-time-bar:hover{background:#d9921a;border-color:#3a2a08}
 .selected .event-blip{background:#d9921a}
 .event-blip[data-time-body]{cursor:grab;touch-action:none}
+.arr-bar{position:relative}
+.arr-bar[data-offset]::after{content:attr(data-offset);position:absolute;right:-1px;top:-1px;font-size:10px;color:var(--alarm,#8a4b2a)}
+.arr-row.selected .arr-bar::after{color:inherit}
+.arr-name i{margin-left:5px;font-size:11px;font-style:normal;font-weight:bold;color:var(--alarm,#8a4b2a)}
+.arr-row.selected .arr-name i{color:inherit}
+.arr-bar-edit.arr-name-edit{text-align:left}
+button.mute-label{border:0;padding:0;margin:0;height:18px;min-height:0;background:none;box-shadow:none;text-decoration:underline}
+button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
+.arrange-panel .functions-menu{width:min(340px,96%)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v45</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v46</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson">Save RSON</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
@@ -533,9 +542,9 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
   <section class="window workspace-window" aria-label="reCreator sequencer">
     <div class="workspace">
       <section class="arrange-panel" aria-labelledby="arrangeHeading">
-        <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span></div>
-        <div class="arrange-head"><span>BAR</span><span>ARRANGE</span><span>LEN</span><button class="chain-mute" data-chain-mute="A" aria-pressed="false" title="Mute chain A">a</button><button class="chain-mute" data-chain-mute="B" aria-pressed="false" title="Mute chain B">b</button><button class="chain-mute" data-chain-mute="C" aria-pressed="false" title="Mute chain C">c</button><button class="chain-mute" data-chain-mute="D" aria-pressed="false" title="Mute chain D">d</button><span class="mute-label">MUTE</span></div><div class="arrange-body"><div class="arrange-rail"><div class="rail-row"><button id="moveUp" aria-label="Move entry one bar earlier">↑</button><button id="moveDown" aria-label="Move entry one bar later">↓</button><button id="deleteEntry" aria-label="Remove selected Arrange entry">×</button></div>
-        <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><div class="pair"><label><span class="eyebrow">UP BEAT</span><input id="upbeat" class="field-box" value="1 1 1" disabled title="Not implemented yet"></label><label><span class="eyebrow">CUT</span><input id="cut" class="field-box" value="—" disabled title="Not implemented yet"></label></div><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
+        <div class="panel-title"><h2 id="arrangeHeading">ARRANGE</h2><span id="arrangeCount" class="small-meta">6 ENTRIES</span><button id="entryFunctionsOpen" class="functions-open" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="entryFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Arrange functions" hidden></div><div id="muteFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Mute functions" hidden></div></div>
+        <div class="arrange-head"><span>BAR</span><span>ARRANGE</span><span>LEN</span><button class="chain-mute" data-chain-mute="A" aria-pressed="false" title="Mute chain A">a</button><button class="chain-mute" data-chain-mute="B" aria-pressed="false" title="Mute chain B">b</button><button class="chain-mute" data-chain-mute="C" aria-pressed="false" title="Mute chain C">c</button><button class="chain-mute" data-chain-mute="D" aria-pressed="false" title="Mute chain D">d</button><button id="muteFunctionsOpen" class="mute-label" aria-haspopup="true" aria-expanded="false" title="Mute functions">MUTE</button></div><div class="arrange-body"><div class="arrange-rail"><div class="rail-row"><button id="moveUp" aria-label="Move entry one bar earlier">↑</button><button id="moveDown" aria-label="Move entry one bar later">↓</button><button id="deleteEntry" aria-label="Remove selected Arrange entry">×</button></div>
+        <div class="rail-controls"><div class="rail-row"><button id="arrangeCatch" aria-pressed="true">CATCH</button><button id="appendPattern" aria-label="Add an Arrange entry">+ ENTRY</button></div><div class="rail-stack"><label title="Where in the pattern this entry takes over. Later than 1 1 1 1 is a cut, earlier an upbeat"><span class="eyebrow">UPBEAT / CUT</span><input id="entryOffset" class="field-box" aria-label="Upbeat or cut: bar beat division tick of the pattern"></label><label><span class="eyebrow">PATTERN LENGTH</span><input id="patLength" class="field-box" inputmode="numeric" aria-label="Occurrence length: bars beats divisions ticks"></label><label><span class="eyebrow">PATTERN POSITION</span><input id="patPosition" class="field-box" aria-label="Entry position: bar beat division tick"></label><label title="Transposes this entry only, on top of each track's own TRANSPOSE"><span class="eyebrow">TRANSPOSE</span><input id="entryTranspose" class="field-box" inputmode="text" aria-label="Transpose this entry, in semitones"></label></div></div></div><div class="arrange-scroll"><div class="arrange-list" id="arrangeGrid"></div></div><div class="mute-strip" id="muteStrip" role="group" aria-label="Track mutes"></div></div>
         </section>
       <section class="tracks-panel" aria-labelledby="tracksHeading">
         <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><button id="functionsOpen" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="functionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Functions" hidden></div><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
@@ -935,9 +944,21 @@ function studioRows(song) {
     .sort((a, b) => PORTS.indexOf(a.port) - PORTS.indexOf(b.port) || a.channel - b.channel)
     .map(row => ({...row,
       label: channelLabel(song, row.port, row.channel),
+      fixed: channelFixed(song, row.port, row.channel),
       unmapped: channelUnmapped(song, row.port, row.channel),
       program: channelProgram(song, row.port, row.channel),
       output: portOutput(song, row.port)}));
+}
+
+// Pattern TRANSPOSE in Arrange leaves some channels alone: drums, where another
+// key is another drum. Channel 10 is one until told otherwise.
+const channelFixed = (song, port, channel) =>
+  song.studio?.fixed?.[channelKey(port, channel)] ?? channel === DRUM_CHANNEL;
+function setChannelFixed(song, port, channel, fixed) {
+  const studio = song.studio || (song.studio = {labels: {}, outputs: {}});
+  if (!studio.fixed) studio.fixed = {};
+  if (fixed === (channel === DRUM_CHANNEL)) delete studio.fixed[channelKey(port, channel)];
+  else studio.fixed[channelKey(port, channel)] = fixed;
 }
 
 // A port and channel is a destination: a box at the end of a cable. Re-patching
@@ -961,6 +982,10 @@ function repatchChannel(song, fromPort, channel, toPort) {
   if (studio.labels?.[from] && !studio.labels[to]) studio.labels[to] = studio.labels[from];
   if (studio.labels?.[from]) delete studio.labels[from];
   if (studio.imported) { delete studio.imported[from]; delete studio.imported[to]; }
+  if (studio.fixed && studio.fixed[from] !== undefined) {
+    if (studio.fixed[to] === undefined) studio.fixed[to] = studio.fixed[from];
+    delete studio.fixed[from];
+  }
   const sounds = song.channelSounds;
   if (sounds && sounds[from] !== undefined) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];
@@ -1128,27 +1153,36 @@ function setOccurrenceLength(song, entryId, ticks) {
   if (!entry) throw Error('No entry selected.');
   const bar = barTicks(song);
   const wanted = Math.max(bar, Math.round(ticks / bar) * bar);
-  const later = orderedChain(song, entry.chain).filter(e => e.start > entry.start);
+  const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
   if (!later.length) throw Error('The final entry has no later entries to move.');
-  const delta = entry.start + wanted - later[0].start;
+  const delta = entryFrom(entry) + wanted - entryFrom(later[0]);
   if (!delta) return 0;
   if (later.some(e => e.start + delta < MIN_START_BARS * bar)) throw Error('This would move an entry before the earliest allowed position.');
   for (const e of later) e.start += delta;
   return delta;
 }
+// An entry's `start` is where its pattern's 1 1 1 1 falls. UPBEAT/CUT is `offset`:
+// the changeover from the entry before it comes that much later (a cut into the
+// pattern) or earlier (an upbeat). `entryFrom` is the place people see and use: the
+// first bar of a cut entry that is heard, and the downbeat of all others.
+const entryOffset = entry => entry.offset || 0;
+const entryPoint = entry => entry.start + entryOffset(entry);
+const entryFrom = entry => entry.start + Math.max(0, entryOffset(entry));
+const entryName = (song, entry) => entry.name || patternOf(song, entry.patternId)?.name || '';
+const nextInChain = (song, entry) => orderedChain(song, entry.chain).find(e => entryPoint(e) > entryPoint(entry));
 const entryEnd = (song, entry) => entry.start + patternTicks(song, patternOf(song, entry.patternId));
-function orderedChain(song, chain) { return song.arrangement.filter(e => e.chain === chain).sort((a,b) => a.start - b.start); }
+function orderedChain(song, chain) { return song.arrangement.filter(e => e.chain === chain).sort((a,b) => entryPoint(a) - entryPoint(b)); }
 // The slot an occurrence owns: up to the next entry on its chain.
 function slotEnd(song, entry) {
-  const next = orderedChain(song, entry.chain).find(e => e.start > entry.start);
-  return next ? next.start : entryEnd(song, entry);
+  const next = nextInChain(song, entry);
+  return next ? entryPoint(next) : entryEnd(song, entry);
 }
 function effectiveEnd(song, entry) {
-  const next = orderedChain(song, entry.chain).find(e => e.start > entry.start);
+  const next = nextInChain(song, entry);
   const pattern=patternOf(song,entry.patternId);
   const looping=pattern.tracks.some(t=>trackLoopTicks(song,t)>0&&eventsOf(song,t).length);
   const open = Math.max(songTicks(song), entry.start + loopHorizon(song));
-  return Math.min(looping ? open : entryEnd(song, entry), next?.start ?? Infinity);
+  return Math.min(looping ? open : entryEnd(song, entry), next ? entryPoint(next) : Infinity);
 }
 function songTicks(song) {
   const natural = Math.max(barTicks(song), ...song.arrangement.map(e => entryEnd(song, e)));
@@ -1159,10 +1193,14 @@ function songTicks(song) {
 function songStop(song) {
   const stops = song.arrangement
     .filter(e => patternOf(song, e.patternId)?.number === 0)
-    .map(e => e.start);
+    .map(entryPoint);
   return stops.length ? Math.min(...stops) : Infinity;
 }
-function songStart(song) { return Math.min(0, ...song.arrangement.map(e => e.start)); }
+// Playback, and an exported MIDI file, begin on a bar line.
+function songStart(song) {
+  const bar = barTicks(song);
+  return Math.floor(Math.min(0, ...song.arrangement.map(entryPoint)) / bar) * bar;
+}
 // Notator calls MIDI note 60 C3, so the range runs from C-2 to G8.
 function noteName(n) { return ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][((n%12)+12)%12]+(Math.floor(n/12)-2); }
 function noteNumber(text) {
@@ -1210,9 +1248,12 @@ function addEntry(song, patternId, chain, start = null) {
 }
 function duplicateEntry(song,id) {
   const source=entryOf(song,id); if(!source)return null;
-  const end=entryEnd(song,source), duration=end-source.start;
-  for(const other of song.arrangement) if(other.chain===source.chain&&other.start>=end)other.start+=duration;
-  const copy={...clone(source),id:uid('arr'),start:end}; song.arrangement.push(copy);return copy;
+  // The copy follows straight on; later entries make room only if they must.
+  const next=nextInChain(song,source),end=Math.min(entryEnd(song,source),next?entryFrom(next):Infinity);
+  const length=Math.max(barTicks(song),end-entryFrom(source)),at=entryFrom(source)+length;
+  if(next&&entryFrom(next)<at+length)
+    for(const other of orderedChain(song,source.chain))if(entryPoint(other)>entryPoint(source))other.start+=length;
+  const copy={...clone(source),id:uid('arr'),start:source.start+length};song.arrangement.push(copy);return copy;
 }
 function relocateEntry(song,id,chain,start) {
   const e=entryOf(song,id); if(!e||!CHAINS.includes(chain))return;
@@ -1308,19 +1349,23 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
   const stop=scope==='pattern'?Infinity:songStop(song);
   for(const entry of rows){
     const p=patternOf(song,entry.patternId);if(!p||p.number===0)continue;
-    if(entry.start>=stop)continue;
+    if(entryPoint(entry)>=stop)continue;
     const slot=scope==='pattern'?end:Math.min(effectiveEnd(song,entry),stop);
     for(const tr of p.tracks){
       if(entry.muted.includes(tr.id))continue;
       if(trackHidden(tr))continue;
       if(soloSilences(solo,entry,tr))continue;
       const events=resolvedEvents(song,tr),period=trackLoopTicks(song,tr),delay=trackDelay(tr);
+      // Nothing from before a cut is heard; an upbeat lets advanced notes through.
+      const offset=entryOffset(entry);
+      const from=entry.start+(offset>0?offset+Math.min(0,delay):Math.min(offset,delay,0));
+      const shift=channelFixed(song,tr.port,tr.channel)?0:entry.transpose||0;
       const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
         if(period&&event.tick>=period)continue;
         const tick=entry.start+repeat*period+event.tick+delay;
-        if(tick<start||tick<entry.start+Math.min(0,delay)||tick>=until)continue;
+        if(tick<start||tick<from||tick>=until)continue;
         controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
           trackId:tr.id,trackName:tr.name,port:tr.port||'A',channel:event.channel??tr.channel});
       }
@@ -1330,9 +1375,9 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
         const duration=Math.min(event.length,until-tick);
         // Advancing past the beginning pushes a note before playback starts, and
         // there it is simply not heard. The manual's answer is a matching UPBEAT.
-        if(tick<start||tick<entry.start+Math.min(0,delay)||tick>=until||duration<=0)continue;
+        if(tick<start||tick<from||tick>=until||duration<=0)continue;
         if(!inZone(tr,event.pitch))continue;
-        const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)));
+        const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
         const velocity=compressVelocity(event.velocity,trackCompress(tr),tr.velocityOffset||0);
         notes.push({id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
           trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain});
@@ -1449,7 +1494,7 @@ function swapTracks(song, pattern, a, b) {
   }
 }
 
-return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryEnd,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
+return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
 modules["rson"] = (()=>{
 const {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
@@ -1498,7 +1543,9 @@ function validate(project){
  }
  for(const e of s.arrangement){
   if(!object(e)||!id(e.id)||entryIds.has(e.id)||!patterns.has(e.patternId)||!CHAINS.includes(e.chain)||
-     !Number.isSafeInteger(e.start)||!mutes(e.muted))fail();
+     !Number.isSafeInteger(e.start)||!mutes(e.muted)||
+     (e.offset!==undefined&&!integer(e.offset,-1e7,1e7))||(e.transpose!==undefined&&!integer(e.transpose,-127,127))||
+     (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
@@ -1517,6 +1564,11 @@ function validate(project){
    if(!object(s.studio.imported))fail();
    for(const [key,value] of Object.entries(s.studio.imported))
     if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||value!==true)fail();
+  }
+  if(s.studio.fixed!==undefined){
+   if(!object(s.studio.fixed))fail();
+   for(const [key,value] of Object.entries(s.studio.fixed))
+    if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||typeof value!=='boolean')fail();
   }
   if(s.studio.gm!==undefined){
    if(!object(s.studio.gm))fail();
@@ -2099,6 +2151,9 @@ function readSong(bytes, filename) {
         chain: 'ABCD'[raw[5]],
         tick,
         bar_assuming_4_4: 1 + tick / 768,
+        // UPBEAT/CUT: the record's position is the changeover, and this says where
+        // in the pattern that is. Taken off, the downbeat lands on a bar line.
+        own_name: label(raw.subarray(12, 20).map(b => b & 127)).replace(/[\s:]+$/, ''),
         source_offset_assumed: (u16(raw, 8) | ((raw[7] & 15) << 16)) - ORIGIN,
         unresolved_fields: { byte6: raw[6], byte7: raw[7], word10_11: u16(raw, 10) },
         enabled_tracks: null,
@@ -2585,8 +2640,11 @@ function sonToSong(decoded, warn) {
     const enabled = byIndex.get(row.index)?.enabled_tracks || [];
     const muted = [];
     for (let id = 1; id <= 16; id += 1) if (!enabled.includes(id)) muted.push(id);
-    song.arrangement.push({id: `a${row.index}`, chain: row.chain,
-      patternId: pattern.id, start: row.tick, muted});
+    const offset = row.source_offset_assumed;
+    const entry = {id: `a${row.index}`, chain: row.chain, patternId: pattern.id, start: row.tick - offset, muted};
+    if (offset) entry.offset = offset;
+    if (row.own_name && row.own_name !== 'pattern' && row.own_name !== pattern.name) entry.name = row.own_name;
+    song.arrangement.push(entry);
   }
   const earliest = Math.min(0, ...song.arrangement.map(e => e.start));
   return {song, preRoll: earliest};
@@ -3683,6 +3741,172 @@ function pasteEvents(track, events, shift) {
 
 return {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,MOST_EVENTS,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents};
 })();
+modules["arrange"] = (()=>{
+const {uid,clone,CHAINS,barTicks,patternOf,trackOf,entryPoint,entryFrom,entryOffset,orderedChain,nextInChain,effectiveEnd,songStop,ensurePattern,trackHasEvents,compile} = modules["model"];
+const {MOST_EVENTS} = modules["copy"];
+
+// Chapter 20 of the manual: working on the arrangement as a whole.
+
+const isStop = (song, entry) => patternOf(song, entry.patternId)?.number === 0;
+const inOrder = song => song.arrangement.slice()
+  .sort((a, b) => entryFrom(a) - entryFrom(b) || CHAINS.indexOf(a.chain) - CHAINS.indexOf(b.chain));
+// What comes after an entry in the list, whichever chain it is on.
+function followers(song, entry) {
+  const all = inOrder(song);
+  return all.slice(all.findIndex(e => e.id === entry.id) + 1).filter(e => !isStop(song, e));
+}
+
+// ---- one entry ------------------------------------------------------------
+const tidy = (entry, key, value) => { if (value) entry[key] = value; else delete entry[key]; };
+const setEntryTranspose = (entry, value) => tidy(entry, 'transpose', value);
+const setEntryOffset = (entry, value) => tidy(entry, 'offset', value);
+const setEntryName = (song, entry, name) =>
+  tidy(entry, 'name', name === patternOf(song, entry.patternId)?.name ? '' : name.trim().slice(0, 24));
+
+// Mutes belong to track numbers, so they only make sense where the same pattern plays.
+function copySetting(song, entry, what, all) {
+  const later = followers(song, entry).filter(e => what !== 'mutes' || e.patternId === entry.patternId);
+  const targets = all ? later : later.slice(0, 1);
+  for (const target of targets) {
+    if (what === 'mutes') target.muted = [...entry.muted];
+    else if (what === 'transpose') setEntryTranspose(target, entry.transpose || 0);
+    else setEntryOffset(target, entryOffset(entry));
+  }
+  return targets.length;
+}
+// The same entry on the next chain that has nothing starting there.
+function chainBeside(song, entry) {
+  const at = CHAINS.indexOf(entry.chain);
+  return [1, 2, 3].map(n => CHAINS[(at + n) % 4])
+    .find(chain => !song.arrangement.some(e => e.chain === chain && entryFrom(e) === entryFrom(entry))) || null;
+}
+function copyBeside(song, entry) {
+  const chain = chainBeside(song, entry);
+  if (!chain) throw Error('All four chains have an entry here.');
+  const copy = {...clone(entry), id: uid('arr'), chain};
+  song.arrangement.push(copy);
+  return copy;
+}
+function removeAndClose(song, entry) {
+  const next = nextInChain(song, entry), gap = next ? entryFrom(next) - entryFrom(entry) : 0;
+  const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
+  song.arrangement = song.arrangement.filter(e => e.id !== entry.id);
+  for (const e of later) e.start -= gap;
+  return next || null;
+}
+
+// ---- the song between two places, on all four chains ----------------------
+// A pattern that goes on over a border is carried across it with a CUT, so every
+// note on either side still starts where it did. A note held over it stops there.
+const resumed = (entry, at, shift) => ({...clone(entry), id: uid('arr'), start: entry.start + shift, offset: at - entry.start});
+// The entry of a chain that is still sounding when the song reaches `at`.
+function soundingAt(song, chain, at) {
+  const entry = orderedChain(song, chain).filter(e => entryFrom(e) < at).at(-1);
+  if (!entry || isStop(song, entry)) return null;
+  return Math.min(effectiveEnd(song, entry), songStop(song)) > at ? entry : null;
+}
+// Stops what a chain is playing without starting anything.
+function silence(song, chain, at) {
+  const free = p => p.number > 0 && p.name === 'SILENCE' && !p.tracks.some(t => trackHasEvents(t) || t.ghostOf);
+  let pattern = song.patterns.find(free);
+  if (!pattern) {
+    const number = Array.from({length: 99}, (_, n) => 99 - n).find(n => !song.patterns.some(p => p.number === n));
+    if (!number) throw Error('This needs an empty pattern, and all 99 are in use.');
+    pattern = ensurePattern(song, number);
+    pattern.name = 'SILENCE';
+  }
+  return {id: uid('arr'), chain, patternId: pattern.id, start: at, muted: []};
+}
+function checkSpan(song, left, right) {
+  if (!(right > left)) throw Error('The right locator must be after the left one.');
+  if (left >= songStop(song)) throw Error('The locators are after the end of the song.');
+}
+const pushFrom = (song, at, span) => { for (const e of song.arrangement) if (entryFrom(e) >= at) e.start += span; };
+
+function insertTime(song, left, right) {
+  checkSpan(song, left, right);
+  const span = right - left, added = [];
+  for (const chain of CHAINS) {
+    const entry = soundingAt(song, chain, left);
+    if (entry) added.push(resumed(entry, left, span), silence(song, chain, left));
+  }
+  pushFrom(song, left, span);
+  song.arrangement.push(...added);
+}
+function cutTime(song, left, right) {
+  checkSpan(song, left, right);
+  const span = right - left, stop = songStop(song), added = [];
+  for (const chain of CHAINS) {
+    const entry = soundingAt(song, chain, right);
+    if (entry) added.push(resumed(entry, right, -span));
+    // What began before the cut must not run on where there was nothing after it.
+    else if (soundingAt(song, chain, left) && right < stop) added.push(silence(song, chain, left));
+  }
+  const inside = e => entryFrom(e) >= left && entryFrom(e) < right;
+  const ends = song.arrangement.filter(e => isStop(song, e) && inside(e));
+  song.arrangement = song.arrangement.filter(e => !inside(e));
+  pushFrom(song, right, -span);
+  song.arrangement.push(...added.filter(e => !song.arrangement.some(x => x.chain === e.chain && entryFrom(x) === left)));
+  // The song still ends, only sooner.
+  if (ends.length) song.arrangement.push({...ends[0], start: left});
+}
+function repeatTime(song, left, right) {
+  checkSpan(song, left, right);
+  if (right > songStop(song)) throw Error('The right locator is after the end of the song.');
+  const span = right - left, added = [];
+  for (const chain of CHAINS) {
+    const before = soundingAt(song, chain, left), after = soundingAt(song, chain, right);
+    const again = song.arrangement.filter(e => e.chain === chain && entryFrom(e) >= left && entryFrom(e) < right);
+    const place = (e, start) => added.push({...clone(e), id: uid('arr'), start});
+    for (const e of again) place(e, e.start + span);
+    if (!again.some(e => entryFrom(e) === left)) {
+      if (before) added.push(resumed(before, left, span));
+      else if (after) added.push(silence(song, chain, right));
+    }
+    if (after) added.push(resumed(after, right, span));
+  }
+  pushFrom(song, right, span);
+  song.arrangement.push(...added);
+  return added.length;
+}
+
+// ---- a chain as one pattern -----------------------------------------------
+// Everything the chain plays, with mutes, loops, quantizing and transposing
+// written into the notes. A track number that plays on several channels needs a
+// track for each, since a track has one channel.
+function chainToPattern(song, chain, number) {
+  const entries = orderedChain(song, chain).filter(e => !isStop(song, e));
+  if (!entries.length) throw Error(`Chain ${chain.toLowerCase()} is empty.`);
+  const heard = compile({...song, chainMute: {}, arrangement: song.arrangement.filter(e => e.chain === chain || isStop(song, e))});
+  const events = [...heard.notes, ...heard.controls];
+  if (!events.length) throw Error(`Chain ${chain.toLowerCase()} plays nothing.`);
+  if (events.length > MOST_EVENTS) throw Error('That is more than 100,000 events.');
+  const bar = barTicks(song), base = Math.floor(Math.min(...entries.map(entryFrom), ...events.map(e => e.tick)) / bar) * bar;
+  const sourceOf = e => trackOf(patternOf(song, e.patternId), e.trackId);
+  const parts = new Map();
+  for (const event of events.sort((a, b) => a.tick - b.tick)) {
+    const track = sourceOf(event), key = `${track.id}/${track.port || 'A'}/${track.channel}`;
+    if (!parts.has(key)) parts.set(key, {track, events: []});
+    parts.get(key).events.push(event);
+  }
+  if (parts.size > 16) throw Error(`This needs ${parts.size} tracks, because some track numbers change channel along the chain. A pattern has 16.`);
+  const taken = new Set(), later = [];
+  for (const part of parts.values()) if (taken.has(part.track.id)) later.push(part); else { part.id = part.track.id; taken.add(part.id); }
+  for (const part of later) { part.id = Array.from({length: 16}, (_, n) => n + 1).find(n => !taken.has(n)); taken.add(part.id); }
+  const pattern = ensurePattern(song, number);
+  pattern.name = `CHAIN ${chain}`;
+  for (const {id, track, events: own} of parts.values()) {
+    const target = trackOf(pattern, id), notes = own.filter(e => e.pitch !== undefined);
+    Object.assign(target, {name: track.name, instrument: track.instrument, port: track.port || 'A', channel: track.channel});
+    target.events = notes.map(n => ({id: uid('note'), tick: n.tick - base, length: n.length, pitch: n.pitch, velocity: n.velocity}));
+    target.controls = own.filter(e => e.pitch === undefined).map(c => ({id: uid('event'), type: c.type, tick: c.tick - base,
+      data1: c.data1, data2: c.data2, ...(c.channel !== track.channel ? {channel: c.channel} : {})}));
+  }
+  return {pattern, base, moved: later.length};
+}
+
+return {followers,setEntryTranspose,setEntryOffset,setEntryName,copySetting,chainBeside,copyBeside,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern};
+})();
 modules["importers"] = (()=>{
 const {validateSong} = modules["model"];
 
@@ -3729,17 +3953,19 @@ const {saveRson,openRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
-const {inZone,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,slotEnd,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {inZone,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
+const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
 const {exportMidi} = modules["midi"];
 const {eventBar,editEvent} = modules["event-editor"];
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const signed=n=>n>0?`+${n}`:String(n);
 const pad=(n,k=2)=>String(n).padStart(k,'0');
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // The strapline shows the demo until a project is saved or opened, then the file.
@@ -3874,40 +4100,48 @@ function render(){
 function renderArrange(){
   const song=state.song,p=currentPattern(),selected=currentEntry();
   $('arrangeCount').textContent=`${song.arrangement.length} ENTRIES`;
-  const rows=song.arrangement.slice().sort((a,b)=>a.start-b.start||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain));
+  const rows=song.arrangement.slice().sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain));
   $('arrangeGrid').innerHTML=rows.length?rows.map(e=>{
-    const pat=patternOf(song,e.patternId),bar=e.start/barTicks(song)+1;
+    const pat=patternOf(song,e.patternId),bar=entryFrom(e)/barTicks(song)+1;
     const silenced=e.muted.filter(id=>trackOf(pat,id)?.events.length).length;
     void silenced;
     const stopper=pat.number===0;
-    const plays=stopper?0:Math.round((effectiveEnd(song,e)-e.start)/barTicks(song)*10)/10;
-    const cutShort=!stopper&&plays<patternBars(song,pat);
+    const plays=stopper?0:Math.round(Math.max(0,effectiveEnd(song,e)-entryFrom(e))/barTicks(song)*10)/10;
+    const cutShort=!stopper&&plays<patternBars(song,pat)-Math.max(0,entryOffset(e))/barTicks(song);
+    const offset=entryOffset(e),name=entryName(song,e);
     const cells=CHAINS.map(c=>c===e.chain
       ? `<span class="arr-cell on" data-chain-cell="${c}" data-pattern-edit>${pad(pat.number)}</span>`
       : `<span class="arr-cell" data-chain-cell="${c}"></span>`).join('');
-    return `<div class="arr-row ${stopper?'stopper':''} ${selected?.id===e.id?'selected':''}" data-entry="${e.id}" tabindex="0" role="option" aria-selected="${selected?.id===e.id}" title="${esc(pat.name)} in chain ${e.chain}, bar ${Number(bar.toFixed(3))}, ${silenced} muted tracks">`+
-      `<span class="arr-bar" data-bar-edit>${Number(bar.toFixed(3))}</span>`+
-      `<span class="arr-name">${esc(pat.name)}</span>`+
+    return `<div class="arr-row ${stopper?'stopper':''} ${selected?.id===e.id?'selected':''}" data-entry="${e.id}" tabindex="0" role="option" aria-selected="${selected?.id===e.id}" title="${esc(name)} in chain ${e.chain}, bar ${Number(bar.toFixed(3))}, ${silenced} muted tracks${offset?`, ${offset>0?'cut: starts':'upbeat: starts'} at ${formatPosition(song,offset,state.grid)} of the pattern`:''}${e.transpose?`, transposed ${signed(e.transpose)}`:''}">`+
+      `<span class="arr-bar" data-bar-edit data-offset="${offset?(offset>0?'+':'\u2212'):bar%1?'\u00b7':''}">${Math.floor(bar)}</span>`+
+      `<span class="arr-name" data-name-edit>${esc(name)}${e.transpose?`<i>${signed(e.transpose)}</i>`:''}</span>`+
       `<span class="arr-len ${cutShort?'cut':''}">${stopper?'\u25a0':plays}</span>${cells}</div>`;
   }).join(''):'<div class="arr-empty">No entries yet.<br>Press + ENTRY to add one.</div>';
   for(const id of ['moveUp','moveDown','deleteEntry'])$(id).disabled=!selected;
   if(selected){
-    $('moveUp').disabled=selected.start<=MIN_START_BARS*barTicks(song);
+    $('moveUp').disabled=entryFrom(selected)<=MIN_START_BARS*barTicks(song);
     $('moveDown').disabled=false;
   }
   for(const b of $('arrangeGrid').closest('section').querySelectorAll('[data-chain-mute]'))
     b.setAttribute('aria-pressed',String(chainMuted(song,b.dataset.chainMute)));
   renderMuteStrip();
   // With nothing after it on the chain, an entry has no defined length.
-  const openEnded=selected&&!orderedChain(song,selected.chain).some(e=>e.start>selected.start);
+  const next=selected&&nextInChain(song,selected),openEnded=selected&&!next;
   if(document.activeElement!==$('patLength'))
     $('patLength').value=!selected?''
       :openEnded?'\u2014'
-      :`${room(Math.round((slotEnd(song,selected)-selected.start)/barTicks(song)),3)} 0 0 0`;
+      :lengthText(entryFrom(next)-entryFrom(selected));
   $('patLength').disabled=!selected||openEnded;
   if(document.activeElement!==$('patPosition'))
-    $('patPosition').value=selected?steadyPosition(selected.start):'';
+    $('patPosition').value=selected?steadyPosition(entryFrom(selected)):'';
   $('patPosition').disabled=!selected;
+  if(document.activeElement!==$('entryOffset'))$('entryOffset').value=selected?steadyPosition(entryOffset(selected)):'';
+  if(document.activeElement!==$('entryTranspose'))$('entryTranspose').value=selected?signed(selected.transpose||0):'';
+  $('entryOffset').disabled=$('entryTranspose').disabled=!selected||patternOf(song,selected.patternId).number===0;
+}
+function lengthText(ticks){
+  const p=positionParts(state.song,ticks,state.grid);
+  return `${room(p.bar-1,3)} ${p.beat-1} ${p.div-1} ${p.tick-1}`;
 }
 function renderMuteStrip(){
   const pattern=currentPattern(),entry=currentEntry();
@@ -3917,7 +4151,7 @@ function renderMuteStrip(){
   for(let id=1;id<=16;id++){
     const track=trackOf(pattern,id),has=trackHasEvents(track),on=set.includes(id);
     cells.push(`<button class="mute-cell" data-mute="${id}" aria-pressed="${on}" `+
-      `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entry.start/barTicks(state.song)+1)}">`+
+      `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entryFrom(entry)/barTicks(state.song)+1)}">`+
       `${on?'\u00d7':(has?'':'\u00b7')}</button>`);
   }
   $('muteStrip').innerHTML=cells.join('');
@@ -4112,7 +4346,9 @@ function startPosition(){
   const entry=state.scope==='arrange'?currentEntry():null;
   if(!entry)return state.scope==='arrange'?engine.timeline.start||0:0;
   const bar=barTicks(state.song);
-  return Math.floor(entry.start/bar)*bar;
+  // An upbeat is heard; anything else starts on its bar line.
+  if(entryOffset(entry)<0)return entryPoint(entry);
+  return Math.floor(entryFrom(entry)/bar)*bar;
 }
 function startPlayback(){
   if(state.starting)return;
@@ -4130,8 +4366,8 @@ function stopPlayback(){
   if(engine.playing){engine.pause();return message('Stopped. CONT goes on from here, STOP again returns to 1 1 1 1.');}
   engine.seek(0);
   if(state.arrangeCatch&&state.scope==='arrange'){
-    const first=state.song.arrangement.filter(e=>e.start<=0&&effectiveEnd(state.song,e)>0)
-      .sort((a,b)=>a.start-b.start||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
+    const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
+      .sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
     if(first&&first.id!==state.entryId)selectEntry(first.id);
   }
   renderTransport();message('Back at 1 1 1 1.');
@@ -4158,6 +4394,10 @@ function createNote(pitch=null,tick=null){
 }
 function deleteSelectedNote(){const n=currentNote();if(!n)return;change('Note deleted.',()=>{currentTrack().events=currentTrack().events.filter(e=>e.id!==n.id);state.noteId=null;});}
 
+// Positions are where an entry is first heard; its 1 1 1 1 may be earlier.
+const downbeatFor=(entry,at)=>at-(entryFrom(entry)-entry.start);
+// Where the next entry of the chain comes in, or this pattern ends.
+const followOn=entry=>{const next=nextInChain(state.song,entry);return next?entryFrom(next):Math.max(entryEnd(state.song,entry),entryFrom(entry)+barTicks(state.song));};
 function editArrangeBar(cell,id){
   if(cell.querySelector('input'))return;
   const original=cell.textContent.trim();
@@ -4170,9 +4410,28 @@ function editArrangeBar(cell,id){
     if(!save||!Number.isFinite(bar)||bar<1||String(bar)===original)return render();
     const entry=entryOf(state.song,id);if(!entry)return render();
     change('Arrange entry moved.',()=>{
-      relocateEntry(state.song,id,entry.chain,Math.round(bar-1)*barTicks(state.song));state.entryId=id;});
+      relocateEntry(state.song,id,entry.chain,downbeatFor(entry,Math.round(bar-1)*barTicks(state.song)));state.entryId=id;});
   };
   input.addEventListener('keydown',ev=>{
+    if(ev.key==='Enter'){ev.preventDefault();finish(true);}
+    else if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
+  input.addEventListener('blur',()=>finish(true));
+}
+// An entry can have a name of its own. Left empty it shows the pattern's again.
+function editEntryName(cell,id){
+  if(cell.querySelector('input'))return;
+  const entry=entryOf(state.song,id),original=entryName(state.song,entry);
+  cell.innerHTML=`<input class="arr-bar-edit arr-name-edit" value="${esc(original)}" maxlength="24" aria-label="Entry name; empty shows the pattern name">`;
+  const input=cell.firstChild;input.focus();input.select();
+  let settled=false;
+  const finish=save=>{
+    if(settled)return;settled=true;
+    const name=input.value.trim();
+    if(!save||name===original)return render();
+    change(name?`Entry named ${name}.`:'Entry shows the pattern name.',()=>setEntryName(state.song,entryOf(state.song,id),name));
+  };
+  input.addEventListener('keydown',ev=>{
+    ev.stopPropagation();
     if(ev.key==='Enter'){ev.preventDefault();finish(true);}
     else if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
   input.addEventListener('blur',()=>finish(true));
@@ -4208,6 +4467,8 @@ $('arrangeGrid').addEventListener('click',e=>{
   if(id===state.entryId){
     const barCell=e.target.closest('[data-bar-edit]');
     if(barCell){editArrangeBar(barCell,id);return;}
+    const nameCell=e.target.closest('[data-name-edit]');
+    if(nameCell){editEntryName(nameCell,id);return;}
     const patCell=e.target.closest('[data-pattern-edit]');
     if(patCell){editArrangePattern(patCell,id);return;}
   }
@@ -4215,18 +4476,22 @@ $('arrangeGrid').addEventListener('click',e=>{
   const entry=entryOf(state.song,id);
   if(entry){
     // The locators follow the selection, so CYCLE loops the occurrence you clicked.
-    state.leftLocator=entry.start;
-    state.rightLocator=slotEnd(state.song,entry);
+    state.leftLocator=entryFrom(entry);
+    state.rightLocator=followOn(entry);
     // Only push the range into the engine when CYCLE is on: setCycleRange
     // restarts playback, and a click should not stutter what is playing.
     if(engine.loop)engine.setCycleRange(state.leftLocator,state.rightLocator);
   }
-  if(entry&&state.scope==='arrange'){engine.seek(entry.start);
-    message(`Playback position: bar ${entry.start/barTicks(state.song)+1}.`);}
+  if(entry&&state.scope==='arrange'){engine.seek(entryFrom(entry));
+    message(`Playback position: bar ${entryFrom(entry)/barTicks(state.song)+1}.`);}
 });
 $('arrangeGrid').addEventListener('keydown',e=>{
-  if(e.key!=='Enter')return;const row=e.target.closest('[data-entry]');
-  if(row){e.preventDefault();selectEntry(row.dataset.entry);}
+  const row=e.target.closest('[data-entry]');if(!row||e.target.closest('input'))return;
+  if(e.key==='Enter'){e.preventDefault();selectEntry(row.dataset.entry);}
+  // As on the Atari, Insert puts the same entry on the next chain.
+  else if(e.key==='Insert'||e.key==='Delete'){
+    e.preventDefault();e.stopPropagation();selectEntry(row.dataset.entry);
+    if(e.key==='Insert')entryBeside();else $('deleteEntry').click();}
 });
 // Pointer dragging keeps the occurrence's exact time. The A–D columns, including
 // their headers and empty row space, are full-height drop targets.
@@ -4398,7 +4663,7 @@ $('muteStrip').addEventListener('click',e=>{
   const cell=e.target.closest('[data-mute]');if(!cell)return;
   const id=Number(cell.dataset.mute),entry=currentEntry();
   if(!entry)return message('Select an Arrange entry to change its mutes.');
-  change(`Mute changed for track ${id} in ${entry.chain}, bar ${entry.start/barTicks(state.song)+1}.`,
+  change(`Mute changed for track ${id} in ${entry.chain}, bar ${entryFrom(entry)/barTicks(state.song)+1}.`,
     ()=>toggleMute(entry,id));
 });
 for(const button of document.querySelectorAll('[data-chain-mute]'))button.onclick=()=>{
@@ -4411,7 +4676,26 @@ $('patPosition').onchange=e=>{
   const tick=parsePosition(state.song,e.target.value,state.grid);
   if(tick===null){message('Enter bar beat division tick, for example 5 1 1 1.');return render();}
   change(`Entry moved to ${formatPosition(state.song,tick,state.grid)}.`,()=>{
-    relocateEntry(state.song,entry.id,entry.chain,tick);state.entryId=entry.id;});
+    relocateEntry(state.song,entry.id,entry.chain,downbeatFor(entry,tick));state.entryId=entry.id;});
+};
+function offsetError(entry,offset){
+  const bar=barTicks(state.song),most=Math.max(patternTicks(state.song,patternOf(state.song,entry.patternId)),effectiveEnd(state.song,entry)-entry.start);
+  if(offset>=most)return 'That is after the end of the pattern.';
+  if(entry.start+offset<MIN_START_BARS*bar)return 'The earliest allowed position has been reached.';
+  return null;
+}
+const offsetLabel=offset=>offset>0?`Cut: this entry begins at ${formatPosition(state.song,offset,state.grid)} of its pattern.`
+  :offset?`Upbeat: this entry takes over at ${formatPosition(state.song,offset,state.grid)}.`:'No upbeat or cut.';
+$('entryOffset').onchange=e=>{
+  const entry=currentEntry();if(!entry)return render();
+  const value=parsePosition(state.song,e.target.value,state.grid),why=value===null?'Enter bar beat division tick, for example 5 1 1 1.':offsetError(entry,value);
+  if(why){message(why);return render();}
+  if(value!==entryOffset(entry))change(offsetLabel(value),()=>setEntryOffset(currentEntry(),value));else render();
+};
+$('entryTranspose').onchange=e=>{
+  const entry=currentEntry(),value=Math.round(Number(e.target.value));if(!entry)return render();
+  if(!(e.target.value.trim()&&Math.abs(value)<=127)){message('TRANSPOSE is -127 to +127.');return render();}
+  if(value!==(entry.transpose||0))change(`Entry transposed ${signed(value)}.`,()=>setEntryTranspose(currentEntry(),value));else render();
 };
 function openGhostPicker(){
   const track=currentTrack();
@@ -4503,6 +4787,7 @@ function drawStudio(){
     const gm=portIsGM(state.song,r.port);
     return `<div class="chan-row"><b>${r.port}${r.channel+1}</b>`+
       `<input data-label="${r.key}" ${r.unmapped?'class="unmapped" title="Name from the .SON, not mapped yet" ':''}value="${esc(r.label)}" maxlength="24" placeholder="what is on this channel">`+
+      `<label class="fixed-tick" title="TRANSPOSE in Arrange leaves this channel alone. For drums."><input type="checkbox" data-fixed="${r.key}"${r.fixed?' checked':''}>DRUMS</label>`+
       (gm?`<button data-prog="${r.key}">${esc(r.channel===9?'Drum Kit':GM_PROGRAMS[r.program])}</button>`
          :`<small>${r.tracks} track${r.tracks===1?'':'s'}</small>`)+
       (r.unmapped?`<button data-keep="${r.key}" title="The right sound is on ${r.port}${r.channel+1}, so keep this name">KEEP</button>`:'<span></span>')+
@@ -4520,6 +4805,12 @@ async function openStudio(){
 $('openStudio').onclick=openStudio;
 $('closeStudio').onclick=()=>$('studioDialog').close();
 $('studioPorts').addEventListener('change',e=>{
+  const fixed=e.target.closest('[data-fixed]');
+  if(fixed){
+    const [port,channel]=fixed.dataset.fixed.split(':');
+    return change(`${port}${Number(channel)+1} ${fixed.checked?'keeps its keys':'follows TRANSPOSE'} in Arrange.`,
+      ()=>{setChannelFixed(state.song,port,Number(channel),fixed.checked);drawStudio();});
+  }
   const gm=e.target.closest('[data-gm]');
   if(gm)return change(`Port ${gm.dataset.gm} ${gm.checked?'is a General MIDI device':'is not General MIDI'}.`,
     ()=>{setPortGM(state.song,gm.dataset.gm,gm.checked);drawStudio();});
@@ -4998,10 +5289,10 @@ $('arrangeGrid').addEventListener('wheel',e=>{
   const entry=currentEntry();if(!e.shiftKey||!entry)return;
   e.preventDefault();
   const step=(e.deltaY||e.deltaX)>0?1:-1;
-  const bar=entry.start/barTicks(state.song)+1+step;
+  const bar=entryFrom(entry)/barTicks(state.song)+1+step;
   if(bar-1<MIN_START_BARS)return;
   change(`Entry moved to bar ${bar}.`,()=>{
-    relocateEntry(state.song,entry.id,entry.chain,(bar-1)*barTicks(state.song));state.entryId=entry.id;});
+    relocateEntry(state.song,entry.id,entry.chain,downbeatFor(entry,(bar-1)*barTicks(state.song)));state.entryId=entry.id;});
 },{passive:false});
 function applySignature(){
   const beats=Math.round(Number($('sigBeats').value)),unit=Math.round(Number($('sigUnit').value));
@@ -5334,35 +5625,101 @@ function newSong(){
   });
   setSessionName('NEW SONG');
 }
-let functions=[];
-function showFunctions(open){
-  $('functionsMenu').hidden=!open;$('functionsOpen').setAttribute('aria-expanded',String(open));
-  if(!open)return;
-  functions=functionList();
-  $('functionsMenu').innerHTML=functions.map(([label,note='',why='',run],i)=>run
-    ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
-    :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
-  $('functionsMenu').querySelector('button:not(:disabled)')?.focus();
+function functionMenu(open,menu,list){
+  let functions=[];
+  const show=on=>{
+    menu.hidden=!on;open.setAttribute('aria-expanded',String(on));
+    if(!on)return;
+    functions=list();
+    menu.innerHTML=functions.map(([label,note='',why='',run],i)=>run
+      ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
+      :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
+    menu.querySelector('button:not(:disabled)')?.focus();
+  };
+  open.onclick=()=>rec?message('Stop recording first.'):show(menu.hidden);
+  menu.onclick=e=>{
+    const row=e.target.closest('[data-function]');if(!row||row.disabled)return;
+    const run=functions[Number(row.dataset.function)][3];
+    show(false);open.focus();run();
+  };
+  menu.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){show(false);return open.focus();}
+    const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
+    e.preventDefault();
+    const rows=[...menu.querySelectorAll('button:not(:disabled)')];
+    rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(!menu.hidden&&!menu.contains(e.target)&&!open.contains(e.target))show(false);
+  },true);
 }
-$('functionsOpen').onclick=()=>{
-  if(rec)return message('Stop recording first.');
-  showFunctions($('functionsMenu').hidden);
-};
-$('functionsMenu').onclick=e=>{
-  const row=e.target.closest('[data-function]');if(!row||row.disabled)return;
-  const run=functions[Number(row.dataset.function)][3];
-  showFunctions(false);$('functionsOpen').focus();run();
-};
-$('functionsMenu').addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.stopPropagation();showFunctions(false);return $('functionsOpen').focus();}
-  const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
-  e.preventDefault();
-  const rows=[...$('functionsMenu').querySelectorAll('button:not(:disabled)')];
-  rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
-});
-document.addEventListener('pointerdown',e=>{
-  if(!$('functionsMenu').hidden&&!e.target.closest('#functionsMenu,#functionsOpen'))showFunctions(false);
-},true);
+functionMenu($('functionsOpen'),$('functionsMenu'),functionList);
+functionMenu($('entryFunctionsOpen'),$('entryFunctionsMenu'),entryFunctionList);
+functionMenu($('muteFunctionsOpen'),$('muteFunctionsMenu'),muteFunctionList);
+
+// ARRANGE FUNCTIONS, chapter 20 of the manual.
+const entryPlace=e=>`P${pad(patternOf(state.song,e.patternId).number)} at bar ${Number((entryFrom(e)/barTicks(state.song)+1).toFixed(3))}, chain ${e.chain.toLowerCase()}`;
+function entryBeside(){
+  const entry=currentEntry(),chain=entry&&chainBeside(state.song,entry);
+  if(!chain)return message(entry?'All four chains have an entry here.':'Select an Arrange entry first.');
+  change(`Entry copied to chain ${chain.toLowerCase()}.`,()=>{state.entryId=copyBeside(state.song,currentEntry()).id;});
+}
+function spread(what,label,all){
+  let n=0;
+  change(label,()=>{n=copySetting(state.song,currentEntry(),what,all);});
+  message(`${label.replace(/\.$/,'')} to ${n} ${n===1?'entry':'entries'}.`);
+}
+function entryFunctionList(){
+  const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
+  const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
+  const next=e&&followers(song,e)[0],last=stop||(next?'':'There is no entry after this one.');
+  const beside=e&&chainBeside(song,e),chain=e?.chain||'A',free=freePatternNumber();
+  const left=state.leftLocator??0,right=state.rightLocator??songTicks(song);
+  const bars=right>left?'':'The right locator must be after the left one.';
+  const timed=(label,fn)=>()=>change(label,()=>{
+    fn();if(!entryOf(state.song,state.entryId))state.entryId=null;});
+  return [
+    ['THIS ENTRY',e?entryPlace(e):'none selected'],
+    ['Duplicate after itself','later ones make room',stop,()=>change('Entry duplicated.',()=>{state.entryId=duplicateEntry(state.song,state.entryId).id;})],
+    [`Copy to chain ${beside?beside.toLowerCase():'\u2014'}, same bar`,'Insert',stop||(beside?'':'All four chains have an entry here.'),entryBeside],
+    ['Remove and close the gap',`chain ${chain.toLowerCase()} moves up`,none,()=>change('Entry removed, and the gap closed.',()=>{
+      const gone=currentEntry(),then=removeAndClose(state.song,gone);state.entryId=then?.id??null;})],
+    ['COPY ITS TRANSPOSE',e?signed(e.transpose||0):''],
+    ['To the next entry',next?entryPlace(next):'',last,()=>spread('transpose','TRANSPOSE copied.',false)],
+    ['To all that follow','',last,()=>spread('transpose','TRANSPOSE copied.',true)],
+    ['COPY ITS UPBEAT / CUT',e?formatPosition(song,entryOffset(e),state.grid):''],
+    ['To the next entry',next?entryPlace(next):'',last,()=>spread('offset','UPBEAT / CUT copied.',false)],
+    ['To all that follow','',last,()=>spread('offset','UPBEAT / CUT copied.',true)],
+    ['BETWEEN LOCATORS, ALL CHAINS',bars?'':`${placeText(left)} to ${placeText(right)}`],
+    ['Repeat this part','the rest moves back',bars,timed('Part repeated.',()=>repeatTime(state.song,left,right))],
+    ['Insert empty space','the rest moves back',bars,timed('Empty space inserted.',()=>insertTime(state.song,left,right))],
+    ['Cut and close the gap','the rest moves up',bars,timed('Part cut out, and the gap closed.',()=>cutTime(state.song,left,right))],
+    [`CHAIN ${chain}`],
+    [`Write as one pattern, ${free===null?'\u2014':pad(free)}`,'Arrange stays as it is',free===null?'All 99 patterns are in use.':'',()=>{
+      let made=null;
+      change(`Chain ${chain.toLowerCase()} written as pattern ${pad(free)}.`,()=>{
+        made=chainToPattern(state.song,chain,free);state.patternId=made.pattern.id;state.entryId=null;});
+      if(made)message(`Chain ${chain.toLowerCase()} written as pattern ${pad(free)}, starting at bar ${made.base/barTicks(state.song)+1}.${made.moved?` ${made.moved} part${made.moved===1?'':'s'} with another channel went to unused tracks.`:''}`);}],
+    ['Clear the whole list','patterns stay',song.arrangement.length?'':'The list is empty.',()=>change('Arrange list cleared. UNDO brings it back.',()=>{state.song.arrangement=[];state.entryId=null;})],
+  ];
+}
+function muteFunctionList(){
+  const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
+  const ids=Array.from({length:16},(_,n)=>n+1),same=e?followers(song,e).filter(x=>x.patternId===e.patternId):[];
+  const last=none||(same.length?'':'This pattern does not play again after this entry.');
+  const set=(label,to)=>()=>change(label,()=>{const entry=currentEntry();entry.muted=ids.filter(id=>to(id,entry.muted.includes(id)));});
+  return [
+    ['MUTES',e?entryPlace(e):'none selected'],
+    ['Unmute all','',none,set('All tracks unmuted.',()=>false)],
+    ['Mute all','',none,set('All tracks muted.',()=>true)],
+    ['Invert','',none,set('Mutes inverted.',(id,on)=>!on)],
+    [`Only track ${pad(state.trackId)}`,'',none,set(`Only track ${pad(state.trackId)} plays in this entry.`,id=>id!==state.trackId)],
+    ['COPY THESE MUTES',e?`pattern ${pad(patternOf(song,e.patternId).number)}`:''],
+    ['To its next entry',same[0]?entryPlace(same[0]):'',last,()=>spread('mutes','Mutes copied.',false)],
+    ['To all its following entries',same.length?`${same.length}`:'',last,()=>spread('mutes','Mutes copied.',true)],
+  ];
+}
 
 // COPY BARS: the manual's Segment Copy and Multicopy in one. One track can go to
 // any other; several keep their numbers.
@@ -5450,13 +5807,25 @@ function wheelChange(name,label,fn){
   change(label,fn,joined);
   wheelTurn={key,time:now,mark:past.at(-1)};
 }
-const signed=n=>n>0?`+${n}`:String(n);
 for(const [id,key,label,limit] of [['transpose','transpose','TRANSPOSE',127],['velocityOffset','velocityOffset','VELOCITY',64]])
   onWheel($(id),steps=>{
     const typed=$(id).value.trim()===''?NaN:Number($(id).value),now=currentTrack()[key];
     const value=clamp(Math.round(Number.isFinite(typed)?typed:now)+steps,-limit,limit);
     if(value!==now)wheelChange(key,`${label} ${signed(value)}.`,()=>{currentTrack()[key]=value;});
   });
+onWheel($('entryTranspose'),steps=>{
+  const entry=currentEntry(),now=entry?.transpose||0,value=clamp(now+steps,-127,127);if(!entry||value===now)return;
+  wheelChange(`entry-transpose/${entry.id}`,`Entry transposed ${signed(value)}.`,()=>setEntryTranspose(currentEntry(),value));
+  $('entryTranspose').value=signed(value);
+});
+// One beat a notch.
+onWheel($('entryOffset'),steps=>{
+  const entry=currentEntry();if(!entry)return;
+  const value=entryOffset(entry)+steps*barTicks(state.song)/state.song.beatsPerBar,why=offsetError(entry,value);
+  if(why)return message(why);
+  wheelChange(`entry-offset/${entry.id}`,offsetLabel(value),()=>setEntryOffset(currentEntry(),value));
+  $('entryOffset').value=steadyPosition(value);
+});
 onWheel($('trackQuantize'),steps=>{
   const now=QUANTIZE_STEPS.findIndex(s=>s.ticks===trackQuantize(currentTrack()));
   const to=QUANTIZE_STEPS[clamp(now+steps,0,QUANTIZE_STEPS.length-1)];
@@ -5615,7 +5984,7 @@ $('viewMatrix').onclick=()=>setLowerView('matrix');
 $('viewVelocity').onclick=()=>setLowerView('velocity');
 $('appendPattern').onclick=()=>{
   const selected=currentEntry();
-  const chain=selected?.chain||'A',start=selected?slotEnd(state.song,selected):null;
+  const chain=selected?.chain||'A',start=selected?followOn(selected):null;
   change('Arrange entry added.',()=>{
     const added=addEntry(state.song,state.patternId,chain,start);
     if(selected?.patternId===state.patternId)added.muted=[...selected.muted];
@@ -5625,15 +5994,15 @@ $('appendPattern').onclick=()=>{
 };
 function nudgeEntry(step){
   const e=currentEntry();if(!e)return;
-  const bar=e.start/barTicks(state.song)+1+step;
+  const bar=entryFrom(e)/barTicks(state.song)+1+step;
   if(bar-1<MIN_START_BARS)return message('The earliest allowed position has been reached.');
   change(`Entry moved to bar ${bar}.`,()=>{
-    relocateEntry(state.song,e.id,e.chain,(bar-1)*barTicks(state.song));state.entryId=e.id;});
+    relocateEntry(state.song,e.id,e.chain,downbeatFor(e,(bar-1)*barTicks(state.song)));state.entryId=e.id;});
 }
 $('moveUp').onclick=()=>nudgeEntry(-1);
 $('moveDown').onclick=()=>nudgeEntry(1);
 $('deleteEntry').onclick=()=>{const e=currentEntry();if(!e)return;
-  change('Arrange-posten borttagen.',()=>{
+  change('Arrange entry removed. The others stay where they are.',()=>{
     state.song.arrangement=state.song.arrangement.filter(x=>x.id!==e.id);state.entryId=null;});};
 $('arrangeCatch').onclick=()=>{caughtEntry=null;state.arrangeCatch=!state.arrangeCatch;
   $('arrangeCatch').setAttribute('aria-pressed',String(state.arrangeCatch));
@@ -6208,7 +6577,7 @@ function frame(now){
   const sounding=engine.playing?engine.timeline.notes.filter(n=>n.tick<=tick&&n.tick+n.length>tick):[];
   const meters=new Map();for(const n of sounding)if(n.patternId===state.patternId)meters.set(n.trackId,Math.max(meters.get(n.trackId)||0,n.velocity));
   for(const el of $('trackList').querySelectorAll('[data-meter]'))el.style.width=`${(meters.get(Number(el.dataset.meter))||0)/127*100}%`;
-  const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=e.start&&tick<effectiveEnd(state.song,e)):[];
+  const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
@@ -6218,7 +6587,7 @@ function frame(now){
     // Several chains can sound at once. CATCH follows the lowest of them in the
     // list, and selects it, so the Pattern and that occurrence's mutes are shown.
     const order=state.song.arrangement.slice()
-      .sort((a,b)=>a.start-b.start||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain));
+      .sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain));
     const playing=order.filter(e=>activeIds.has(e.id));
     const follow=playing[playing.length-1];
     if(follow&&follow.id!==state.entryId&&follow.id!==caughtEntry){

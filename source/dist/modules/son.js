@@ -235,6 +235,9 @@ function readSong(bytes, filename) {
         chain: 'ABCD'[raw[5]],
         tick,
         bar_assuming_4_4: 1 + tick / 768,
+        // UPBEAT/CUT: the record's position is the changeover, and this says where
+        // in the pattern that is. Taken off, the downbeat lands on a bar line.
+        own_name: label(raw.subarray(12, 20).map(b => b & 127)).replace(/[\s:]+$/, ''),
         source_offset_assumed: (u16(raw, 8) | ((raw[7] & 15) << 16)) - ORIGIN,
         unresolved_fields: { byte6: raw[6], byte7: raw[7], word10_11: u16(raw, 10) },
         enabled_tracks: null,
@@ -721,8 +724,11 @@ export function sonToSong(decoded, warn) {
     const enabled = byIndex.get(row.index)?.enabled_tracks || [];
     const muted = [];
     for (let id = 1; id <= 16; id += 1) if (!enabled.includes(id)) muted.push(id);
-    song.arrangement.push({id: `a${row.index}`, chain: row.chain,
-      patternId: pattern.id, start: row.tick, muted});
+    const offset = row.source_offset_assumed;
+    const entry = {id: `a${row.index}`, chain: row.chain, patternId: pattern.id, start: row.tick - offset, muted};
+    if (offset) entry.offset = offset;
+    if (row.own_name && row.own_name !== 'pattern' && row.own_name !== pattern.name) entry.name = row.own_name;
+    song.arrangement.push(entry);
   }
   const earliest = Math.min(0, ...song.arrangement.map(e => e.start));
   return {song, preRoll: earliest};

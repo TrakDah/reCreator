@@ -398,13 +398,13 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .studio-heading{font-size:11px;letter-spacing:.07em;margin:16px 0 6px;color:var(--dim)}
 .port-row,.chan-row{display:grid;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line)}
 .port-row{grid-template-columns:22px 1fr 52px 170px}
-.chan-row{grid-template-columns:46px 1fr 130px 60px}
+.chan-row{grid-template-columns:46px 1fr 72px 130px 60px}
 .port-row b{font-size:14px}
 .port-row small,.chan-row small{color:var(--dim);font-size:11px}
 .port-row select,.chan-row input,.chan-row button{width:100%;height:26px;font-size:12px}
 .port-row.unused{opacity:.5}
-.gm-tick{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim)}
-.gm-tick input{width:15px;height:15px;accent-color:var(--ink)}
+.gm-tick,.fixed-tick{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim)}
+.gm-tick input,.chan-row .fixed-tick input{width:15px;height:15px;accent-color:var(--ink)}
 .port-state{font-size:10px;letter-spacing:.04em}
 .port-state.missing{color:var(--alarm,#b3001b)}
 
@@ -467,7 +467,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 }
 
 /* The pattern list. */
-.tracks-panel .panel-title{position:relative}
+.tracks-panel .panel-title,.arrange-panel .panel-title{position:relative}
 #patternNumber{width:40px}
 #patternOpen{width:22px;height:24px;min-height:0;padding:0;margin-left:-9px;font-size:9px;box-shadow:none;border-left:0}
 .pattern-menu{position:absolute;top:100%;left:0;z-index:15;width:min(340px,100%);max-height:460px;overflow:auto;
@@ -484,7 +484,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 #patternNumber:focus,#trackNumber:focus,#transpose:focus,#velocityOffset:focus,#trackQuantize:focus,#trackDelay:focus{outline:2px solid var(--accent);outline-offset:0}
 
 /* ---- copy, merge, cut and move, v44 ---- */
-#functionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
+#functionsOpen,#entryFunctionsOpen{height:22px;min-height:0;padding:0 7px;margin-left:auto;font-size:10.5px;white-space:nowrap;box-shadow:none;flex:none}
 .functions-menu{left:auto;right:0;max-height:none}
 .functions-menu button,.ask-menu button{grid-template-columns:minmax(0,1fr) auto;height:25px}
 .functions-menu button:disabled{color:var(--dim);opacity:.55;cursor:default;background:none}
@@ -503,3 +503,12 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .selected .event-time-bar,.selected .event-time-bar:hover{background:#d9921a;border-color:#3a2a08}
 .selected .event-blip{background:#d9921a}
 .event-blip[data-time-body]{cursor:grab;touch-action:none}
+.arr-bar{position:relative}
+.arr-bar[data-offset]::after{content:attr(data-offset);position:absolute;right:-1px;top:-1px;font-size:10px;color:var(--alarm,#8a4b2a)}
+.arr-row.selected .arr-bar::after{color:inherit}
+.arr-name i{margin-left:5px;font-size:11px;font-style:normal;font-weight:bold;color:var(--alarm,#8a4b2a)}
+.arr-row.selected .arr-name i{color:inherit}
+.arr-bar-edit.arr-name-edit{text-align:left}
+button.mute-label{border:0;padding:0;margin:0;height:18px;min-height:0;background:none;box-shadow:none;text-decoration:underline}
+button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
+.arrange-panel .functions-menu{width:min(340px,96%)}

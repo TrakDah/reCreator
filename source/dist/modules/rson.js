@@ -44,7 +44,9 @@ function validate(project){
  }
  for(const e of s.arrangement){
   if(!object(e)||!id(e.id)||entryIds.has(e.id)||!patterns.has(e.patternId)||!CHAINS.includes(e.chain)||
-     !Number.isSafeInteger(e.start)||!mutes(e.muted))fail();
+     !Number.isSafeInteger(e.start)||!mutes(e.muted)||
+     (e.offset!==undefined&&!integer(e.offset,-1e7,1e7))||(e.transpose!==undefined&&!integer(e.transpose,-127,127))||
+     (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
@@ -63,6 +65,11 @@ function validate(project){
    if(!object(s.studio.imported))fail();
    for(const [key,value] of Object.entries(s.studio.imported))
     if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||value!==true)fail();
+  }
+  if(s.studio.fixed!==undefined){
+   if(!object(s.studio.fixed))fail();
+   for(const [key,value] of Object.entries(s.studio.fixed))
+    if(!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||typeof value!=='boolean')fail();
   }
   if(s.studio.gm!==undefined){
    if(!object(s.studio.gm))fail();
