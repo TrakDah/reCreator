@@ -1,12 +1,15 @@
 import {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
-const fail=()=>{throw Error('Invalid RSON project.');};
+// `spot` follows the check through the song, so a refusal says where the fault is.
+let spot='';
+const fail=()=>{throw Error(`Invalid RSON project${spot?`: ${spot}`:''}.`);};
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const integer=(x,min,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]+$/.test(x)&&x.length<=128;
 const mutes=x=>Array.isArray(x)&&x.every(n=>integer(n,1,16));
 function validate(project){
+ spot='song settings';
  if(!object(project)||project.format!=='RSON')throw Error('This is not an RSON file.');
  if(project.version!==1)throw Error('Unsupported RSON version.');
  if(project.ppq!==PPQ)throw Error('Unsupported RSON timing resolution.');
@@ -16,10 +19,12 @@ function validate(project){
     !Array.isArray(s.patterns)||!s.patterns.length||!Array.isArray(s.arrangement))fail();
  const patterns=new Map(),numbers=new Set(),eventIds=new Set(),entryIds=new Set();
  for(const p of s.patterns){
+  spot=`pattern ${p?.number}`;
   if(!object(p)||!id(p.id)||patterns.has(p.id)||!integer(p.number,0,99)||numbers.has(p.number)||
      typeof p.name!=='string'||!mutes(p.defaultMuted)||!Array.isArray(p.tracks)||p.tracks.length!==16)fail();
   patterns.set(p.id,p);numbers.add(p.number);const slots=new Set();
   for(const t of p.tracks){
+   spot=`pattern ${p.number}, track ${t?.id}`;
    if(!object(t)||!integer(t.id,1,16)||slots.has(t.id)||typeof t.name!=='string'||
       !Object.hasOwn(INSTRUMENTS,t.instrument)||!integer(t.channel,0,15)||
       !integer(t.transpose,-127,127)||!integer(t.velocityOffset,-127,127)||
@@ -39,16 +44,19 @@ function validate(project){
   }
  }
  for(const p of s.patterns)for(const t of p.tracks)if(t.ghostOf){
+  spot=`pattern ${p.number}, track ${t.id}, ghost`;
   const g=t.ghostOf,src=patterns.get(g.patternId)?.tracks.find(x=>x.id===g.trackId);
   if(!src||src===t||src.ghostOf)fail();
  }
  for(const e of s.arrangement){
+  spot=`Arrange entry ${e?.id}`;
   if(!object(e)||!id(e.id)||entryIds.has(e.id)||!patterns.has(e.patternId)||!CHAINS.includes(e.chain)||
      !Number.isSafeInteger(e.start)||!mutes(e.muted)||
      (e.offset!==undefined&&!integer(e.offset,-1e7,1e7))||(e.transpose!==undefined&&!integer(e.transpose,-127,127))||
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
+ spot='MIDI STUDIO';
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
  if(s.channelSounds!==undefined&&(!object(s.channelSounds)||Object.entries(s.channelSounds).some(([key,value])=>!/^([A-F]):([0-9]|1[0-5])$/.test(key)||!(Number.isInteger(value)&&value>=0&&value<=127)&&!['piano','bass','percussion'].includes(value))))fail();
  // The studio travels with the song, as it did in Notator, where the track list
@@ -82,6 +90,7 @@ function validate(project){
     if(!/^[A-F]$/.test(key)||typeof value!=='string'||!value.length)fail();
   }
  }
+ spot='locators';
  const session=project.session??{};
  if(!object(session))fail();
  for(const key of ['leftLocator','rightLocator'])if(session[key]!==undefined&&!Number.isSafeInteger(session[key]))fail();
@@ -95,8 +104,13 @@ function validate(project){
  for(const p of s.patterns)for(const t of p.tracks)if(typeof t.loop==='boolean')t.loop=0;
  return {song:s,session:{localMutes:session.localMutes??{},leftLocator:session.leftLocator,rightLocator:session.rightLocator}};
 }
+// The locators are a convenience: unset or odd ones are left out, and never stop a
+// song from being saved.
 export function saveRson(song,session={}){
- const project={format:'RSON',version:1,ppq:PPQ,song,session};validate(project);
+ const {leftLocator:left,rightLocator:right,...kept}=session,whole=Number.isSafeInteger;
+ if(whole(left)&&!(whole(right)&&right<=left))kept.leftLocator=left;
+ if(whole(right)&&!(whole(left)&&right<=left))kept.rightLocator=right;
+ const project={format:'RSON',version:1,ppq:PPQ,song,session:kept};validate(project);
  return JSON.stringify(project,null,2)+'\n';
 }
 export function openRson(text){

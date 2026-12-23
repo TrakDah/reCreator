@@ -2850,7 +2850,7 @@ $('sonOpen').onclick=()=>{
   engine.stop();engine.setLoop(false);
   change('SON file opened. Undo restores the previous project.',()=>{
     state.song=loaded.song;
-    state.leftLocator=0;state.rightLocator=null;
+    state.leftLocator=0;state.rightLocator=undefined;
     state.entryId=state.song.arrangement[0]?.id||null;
     state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
     state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
