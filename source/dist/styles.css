@@ -496,3 +496,10 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .segment-tracks button[data-segment-all]{width:48px}
 .segment-tracks button.bare{color:var(--dim)}
 .segment-tracks button[aria-pressed=true]{background:var(--accent);color:var(--white)}
+
+/* ---- one colour for what is selected, in the list and in the matrix, v45 ---- */
+.matrix-room{fill:transparent;cursor:grab}
+.matrix-note.selected,.matrix-note[data-velocity-note].selected{fill:#d9921a;stroke:#3a2a08;stroke-width:1.2}
+.selected .event-time-bar,.selected .event-time-bar:hover{background:#d9921a;border-color:#3a2a08}
+.selected .event-blip{background:#d9921a}
+.event-blip[data-time-body]{cursor:grab;touch-action:none}
