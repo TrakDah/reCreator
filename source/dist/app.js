@@ -1000,7 +1000,7 @@ $('trackList').addEventListener('drop',e=>{
   change(`Track ${pad(data.id)} moved to slot ${pad(to)}.`,()=>{
     swapTracks(state.song,currentPattern(),data.id,to);state.trackId=to;});
 });
-for(const [id,key,min,max] of [['transpose','transpose',-24,24],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
+for(const [id,key,min,max] of [['transpose','transpose',-127,127],['velocityOffset','velocityOffset',-64,64]])$(id).onchange=e=>{const value=Number(e.target.value);if(Number.isFinite(value))change('Track setting changed.',()=>{currentTrack()[key]=clamp(Math.round(value),min,max);});};
 function toggleHide(id){
   const track=trackOf(currentPattern(),id??state.trackId);
   if(!track)return;
