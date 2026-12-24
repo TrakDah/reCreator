@@ -71,9 +71,6 @@
 #keyboard rect[data-key]{cursor:pointer}
 #keyboard rect[data-key]:hover{fill:var(--amber)}
 
-.matrix-note[data-velocity-note]{cursor:ew-resize;fill:var(--accent)}
-.matrix-note[data-velocity-note].selected{fill:#b48736}
-.velocity-hit{fill:transparent;cursor:ew-resize}
 
 
 /* Arrange as a list of entries, after the Notator original. */
@@ -504,7 +501,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 
 /* ---- one colour for what is selected, in the list and in the matrix, v45 ---- */
 .matrix-room{fill:transparent;cursor:grab}
-.matrix-note.selected,.matrix-note[data-velocity-note].selected{fill:#d9921a;stroke:#3a2a08;stroke-width:1.2}
+.matrix-note.selected{fill:#d9921a;stroke:#3a2a08;stroke-width:1.2}
 .selected .event-time-bar,.selected .event-time-bar:hover{background:#d9921a;border-color:#3a2a08}
 .selected .event-blip{background:#d9921a}
 .event-blip[data-time-body]{cursor:grab;touch-action:none}
@@ -728,13 +725,31 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 /* v101: one colour for notes that are not where they were played: a groove moved them, or
    they belong to the source of a ghost. Paler than what is selected. */
 :root{--elsewhere:#e6c48e;--elsewhere-edge:#a8782f;--elsewhere-ink:#8a5a14}
-.elsewhere:not(.selected) .event-time-bar,.of-ghost .event-time-bar,.of-ghost .event-blip{background:var(--elsewhere);border-color:var(--elsewhere-edge)}
-.event-list tbody tr.elsewhere:not(.selected) :is(td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(5)),.of-ghost .event-list tbody td{color:var(--elsewhere-ink)}
-#matrix .matrix-note.elsewhere:not(.selected),.of-ghost #matrix .matrix-note{fill:var(--elsewhere);stroke:var(--elsewhere-edge);stroke-width:1}
-.beam.elsewhere:not(.selected),.of-ghost .beam,.of-ghost .beam-hold{fill:var(--elsewhere)}
+.elsewhere:not(.selected) .event-time-bar{background:var(--elsewhere);border-color:var(--elsewhere-edge)}
+.event-list tbody tr.elsewhere:not(.selected) :is(td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(5)){color:var(--elsewhere-ink)}
+#matrix .matrix-note.elsewhere:not(.selected){fill:var(--elsewhere);stroke:var(--elsewhere-edge);stroke-width:1}
+.beam.elsewhere:not(.selected){fill:var(--elsewhere)}
 .of-ghost #eventRows td,.of-ghost .event-time-bar,.of-ghost #matrix .matrix-note,.of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{cursor:default}
 .of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{fill:transparent}
 /* v102: what sounds, small beside what is stored. It takes no room, so no column moves. */
 .event-list td[data-heard]{position:relative}
 .event-list td[data-heard]::after{content:'\2192' attr(data-heard);position:absolute;margin-left:5px;font-size:11px;line-height:20px;font-weight:normal;color:var(--elsewhere-ink)}
 .event-list tbody tr.selected td[data-heard]::after{color:var(--elsewhere)}.event-list td[data-heard]:has(input)::after{display:none}
+/* v104: velocity or one controller beside the matrix, and FILTER in the head of the list. */
+.matrix-panel{--levels:0px}.matrix-panel.with-levels{--levels:132px}
+.matrix-panel.with-levels{background:#d0d8c8}.with-levels .matrix-scroll{background:var(--white)}
+.matrix-scroll:not([hidden]){display:flex;align-items:flex-start}
+.matrix-scroll #matrix{flex:1;min-width:0}
+.matrix-scroll #levels{display:none}.with-levels .matrix-scroll #levels{display:block;flex:none;width:var(--levels);border-right:2px solid var(--ink);cursor:crosshair}
+.event-main #keyboard{width:calc(100% - var(--levels));margin-left:var(--levels)}
+.lower-names{display:flex;min-width:0;white-space:nowrap}.with-levels #levelsHeading{width:calc(var(--levels) - 6px);overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.levels-pick strong{display:block;font-size:12px;margin-bottom:5px}.levels-pick button{width:100%;min-height:27px;padding:4px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.info-head span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#eventFilter{flex:none;height:20px;min-height:0;padding:0 7px;font-size:11px;font-weight:normal;margin:-2px 6px -2px 0}#eventFilter.on{background:var(--elsewhere)}
+@media(max-width:650px){.matrix-panel.with-levels{--levels:64px}}
+/* A ghost is the green of the notes, paled, also where a groove has moved it. */
+:root{--ghost:#a8c7bd;--ghost-edge:#6d968b;--ghost-ink:#4b7269}
+#eventWindow.of-ghost :is(.event-time-bar,.event-blip){background:var(--ghost);border-color:var(--ghost-edge)}
+#eventWindow.of-ghost tbody tr:not(.selected) td:nth-child(n){color:var(--ghost-ink)}
+#eventWindow.of-ghost #matrix .matrix-note:not(.selected){fill:var(--ghost);stroke:var(--ghost-edge);stroke-width:1}
+#eventWindow.of-ghost .beam:not(.selected){fill:var(--ghost)}#eventWindow.of-ghost .beam-hold{fill:var(--ghost)}

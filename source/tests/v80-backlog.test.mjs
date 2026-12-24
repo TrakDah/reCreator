@@ -261,3 +261,34 @@ test('A note that QUANTIZE has moved has the colour of a moved note',()=>app(nul
   assert.equal(before,0);assert.ok(moved()>0);
   assert.equal(moved(),[...$('eventRows').querySelectorAll('[data-note]')].filter(x=>/Played at/.test(x.title)).length);
 }));
+
+test('The strip beside the matrix shows velocity or a controller, or nothing',()=>app(null,async({w,$})=>{
+  const choose=(id,text)=>{$(id).click();[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.includes(text)).click();};
+  const beams=()=>$('levels').querySelectorAll('.beam').length,shown=()=>$('levels').closest('.matrix-panel').classList.contains('with-levels');
+  assert.equal(beams(),$('eventRows').querySelectorAll('[data-note]').length);assert.ok(shown());
+  $('addControl').value='control:1:0';$('addControl').dispatchEvent(new w.Event('change',{bubbles:true}));
+  choose('levelsPick','Modulation');assert.equal(beams(),1);assert.equal($('levelsHeading').textContent,'MODULATION');
+  // Drawing: 126 of 132 wide is the whole range, a quarter note is 44 high.
+  $('levels').getBoundingClientRect=()=>({left:0,top:0,width:132,height:Number($('levels').getAttribute('height'))});
+  const point=(type,x,y,button=0)=>{const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,button});Object.defineProperty(e,'pointerId',{value:1});$('levels').dispatchEvent(e);};
+  const values=()=>[...$('levels').querySelectorAll('.beam title')].map(t=>Number(t.textContent.split(' ').at(-1)));
+  point('pointerdown',63,23);point('pointermove',126,43);point('pointerup',126,43);
+  assert.equal(beams(),3);assert.ok(values()[1]>60&&values()[2]>values()[1],'a rising line');
+  point('pointerdown',63,23,2);point('pointermove',63,43,2);point('pointerup',63,43,2);
+  assert.equal(beams(),1,'the right button wipes');
+  choose('levelsPick','OFF');assert.ok(!shown());assert.equal(beams(),0);
+}));
+
+test('FILTER hides kinds of event from the list, and nothing unseen is deleted',()=>app(null,async({w,$})=>{
+  const row=text=>[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.includes(text));
+  const count=()=>[$('eventRows').querySelectorAll('[data-note]:not([data-control])').length,$('eventRows').querySelectorAll('[data-control]').length];
+  const add=value=>{$('addControl').value=value;$('addControl').dispatchEvent(new w.Event('change',{bubbles:true}));};
+  const [notes]=count();add('control:1:0');add('bend:0:64');assert.deepEqual(count(),[notes,2]);
+  $('eventFilter').click();assert.ok(!row('Volume'),'only what is in the track');
+  row('Pitch bend').click();assert.deepEqual(count(),[notes,1]);assert.ok($('eventFilter').classList.contains('on'));
+  assert.ok($('deleteNote').disabled,'the hidden bend is not selected any more');
+  row('Notes').click();assert.deepEqual(count(),[0,1],'the menu stays for the next choice');
+  $('selectAll').click();$('deleteNote').click();assert.deepEqual(count(),[0,0]);
+  if(!w.document.querySelector('.ask-menu'))$('eventFilter').click();
+  row('Show all').click();assert.deepEqual(count(),[notes,1]);assert.ok(!$('eventFilter').classList.contains('on'));
+}));

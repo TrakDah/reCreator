@@ -3,7 +3,7 @@ import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
 import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,resolvedEvents,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
-import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
+import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany,isLaneKey} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
@@ -35,11 +35,11 @@ function setSessionName(name){
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
 midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
-const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,showOther:true,arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
+const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,levels:'note',hidden:new Set(),arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
 let caughtEntry=null;
-let selection=new Set(),matrixSpec=null,dragNote=null,velDrag=null,lenDrag=null,marquee=null,lastFrame=0;
+let selection=new Set(),matrixSpec=null,dragNote=null,lenDrag=null,marquee=null,lastFrame=0,levelSpec=null;
 const currentPattern=()=>patternOf(state.song,state.patternId);
 const currentTrack=()=>trackOf(currentPattern(),state.trackId);
 const currentEntry=()=>entryOf(state.song,state.entryId);
@@ -172,7 +172,7 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
 function revealInMatrix(id){
   if(state.lowerView==='hyper')return revealInHyper(id);
   const n=heardNotes().find(x=>x.id===id);if(!n||!matrixSpec)return;
-  if(state.lowerView==='matrix'&&(n.pitch<state.lowestC||n.pitch>state.lowestC+59)){
+  if(n.pitch<state.lowestC||n.pitch>state.lowestC+59){
     const options=[...$('lowestC').options].map(o=>Number(o.value));
     state.lowestC=options.reduce((best,c)=>Math.abs(n.pitch-c-30)<Math.abs(n.pitch-best-30)?c:best,options[0]);
     $('lowestC').value=String(state.lowestC);renderMatrix();
@@ -185,8 +185,9 @@ function markSelection(){
   for(const row of $('eventRows').querySelectorAll('[data-note]')){
     const on=selection.has(row.dataset.note);row.classList.toggle('selected',on);row.setAttribute('aria-selected',String(on));}
   for(const el of $('matrix').querySelectorAll('.matrix-note')){
-    const on=selection.has(el.dataset.matrixNote||el.dataset.velocityNote);el.classList.toggle('selected',on);
+    const on=selection.has(el.dataset.matrixNote);el.classList.toggle('selected',on);
     if(el.dataset.picked!==undefined)el.dataset.picked=on?'1':'0';}
+  for(const el of $('levels').querySelectorAll('[data-beam]'))el.classList.toggle('selected',selection.has(el.dataset.beam));
   $('deleteNote').disabled=!selection.size;
 }
 function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
@@ -365,7 +366,7 @@ function renderEvents(){
   $('eventSubtitle').textContent=`P${pad(p.number)} / ${t.name||'Track '+t.id}${source?` \u00b7 plays P${pad(patternOf(song,t.ghostOf.patternId).number)} / ${pad(source.id)}`:''}`;
   $('eventWindow').classList.toggle('of-ghost',Boolean(source));
   const scroll=$('eventListScroll').scrollTop;
-  const sorted=heardNotes(t).slice().sort((a,b)=>a.tick-b.tick||a.pitch-b.pitch);
+  const sorted=(state.hidden.has('note')?[]:heardNotes(t).slice()).sort((a,b)=>a.tick-b.tick||a.pitch-b.pitch);
   const divs=divisionsPerBar(song,state.grid);
   $('legendBeats').textContent=song.beatsPerBar;$('legendDivs').textContent=divs;$('legendTicks').textContent=barTicks(song);
   const grid=gridMarks();
@@ -376,8 +377,10 @@ function renderEvents(){
   $('eventListScroll').style.setProperty('--divlines',barTicks(song)/state.grid);
   $('eventListScroll').style.setProperty('--beats',song.beatsPerBar);
   $('eventListScroll').style.setProperty('--divs',divs);
-  const controls=source?controlsOf(song,t):t.controls||[],others=state.showOther?controls:[];
-  $('showOther').textContent=`OTHER ${controls.length||''}`.trim();
+  const controls=source?controlsOf(song,t):t.controls||[],others=controls.filter(isListed);
+  const without=[...kindsIn(t).keys()].filter(kind=>state.hidden.has(kind));
+  $('eventFilter').classList.toggle('on',without.length>0);
+  $('eventFilter').title=without.length?`Not shown: ${without.map(listKindName).join(', ')}. It still plays.`:'Choose what the list shows';
   // At the same place, what sets up a sound comes before the notes it is for.
   const rows=others.length?[...others,...sorted].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):sorted;
   const sounds=soundsAs(t);
@@ -386,7 +389,7 @@ function renderEvents(){
     if(n.type)return controlRow(n,pos,t);
     const as=sounds(n);
     return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${elsewhere(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td${heardCell(as.channel)}>${t.channel+1}</td><td data-edit="d1"${heardCell(as.pitch,as.why)}><b>${noteName(n.pitch)}</b></td><td data-edit="d2"${heardCell(as.velocity)}>${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
-  }).join(''):'<tr class="empty-events"><td colspan="10">Nothing in this track.<br>Shift-click the matrix to add a note.</td></tr>';
+  }).join(''):`<tr class="empty-events"><td colspan="10">${without.length?'FILTER hides everything in this track.':'Nothing in this track.<br>Shift-click the matrix to add a note.'}</td></tr>`;
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
   renderMatrix();
@@ -405,6 +408,9 @@ function noteBoxes(n){
 }
 function renderMatrix(){
   const hyper=state.lowerView==='hyper';
+  $('levelsHeading').textContent=hyper||!state.levels?'':(state.levels==='note'?'Velocity':laneTitle(state.levels)).toUpperCase();
+  $('levelsPick').textContent=`${!state.levels?'OFF':state.levels==='note'?'Velocity':laneTitle(state.levels)} \u25bc`;
+  $('levelsPick').disabled=hyper;$('levels').closest('.matrix-panel').classList.toggle('with-levels',!hyper&&Boolean(state.levels));
   for(const [id,shown] of [['matrixScroll',!hyper],['hyper',hyper],['hyperTools',hyper]])$(id).hidden=!shown;
   if(hyper){
     $('lowerHeading').textContent='HYPER EDIT';$('lowestC').disabled=true;$('keyboard').style.display='none';
@@ -442,26 +448,15 @@ function renderMatrix(){
   }
   content.push('<rect id="matrixMarquee" class="matrix-marquee" x="0" y="0" width="0" height="0" visibility="hidden"/>');
   content.push(`<line id="matrixPlayhead" class="matrix-playhead" x1="${label}" x2="${width}" y1="0" y2="0" visibility="hidden"/>`);
-  if(state.lowerView==='velocity'){
-    content.splice(1,content.length-2);
-    for(let v=0;v<=127;v+=16)content.push(`<path d="M${label+v/127*(width-label)} 0 V${height}" stroke="#c4cdbb"/>`);
-    for(const n of heard){
-      const y=n.tick*scale;
-      content.push(`<rect class="velocity-hit" data-velocity-note="${n.id}" x="${label}" y="${y-5}" width="${width-label}" height="14"/>`);
-      content.push(`<rect data-velocity-note="${n.id}" class="matrix-note ${selection.has(n.id)?'selected':''}${elsewhere(n)}" x="${label}" y="${y-2}" width="${Math.max(1,n.velocity/127*(width-label))}" height="7"><title>Velocity ${n.velocity}</title></rect>`);
-    }
-  }
-  $('lowerHeading').textContent=state.lowerView==='matrix'?'MATRIX':'VELOCITY 0–127';
-  $('lowestC').disabled=state.lowerView!=='matrix';
-  $('keyboard').style.display=state.lowerView==='matrix'?'block':'none';
-  const scroll=$('matrixScroll').scrollTop,svg=$('matrix');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('height',String(height));svg.setAttribute('preserveAspectRatio','none');svg.innerHTML=content.join('');$('matrixScroll').scrollTop=scroll;
+  $('lowerHeading').textContent='MATRIX';$('lowestC').disabled=false;$('keyboard').style.display='block';
+  const scroll=$('matrixScroll').scrollTop,svg=$('matrix');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('height',String(height));svg.setAttribute('preserveAspectRatio','none');svg.innerHTML=content.join('');renderLevels(heard);$('matrixScroll').scrollTop=scroll;
   const keys=[`<rect width="${width}" height="30" fill="#d0d8c8"/>`];
   for(let pitch=min;pitch<=max;pitch++){
     const x=label+(pitch-min)*cell,black=[1,3,6,8,10].includes(pitch%12);
     keys.push(`<rect data-key="${pitch}" x="${x}" width="${cell}" height="${black?20:29}" fill="${black?'#303d33':'#fafbf4'}" stroke="#85927d" stroke-width=".5"><title>${noteName(pitch)}</title></rect>`);
     if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-2}</text>`);
   }
-  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
+  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=`${noteName(min)}–${noteName(max)}`;
 }
 const locatorText=tick=>{const p=position(state.song,tick);return `${barText(p.bar)} ${room(p.beat,String(state.song.beatsPerBar).length)}`;};
 function renderTransport(){
@@ -2096,11 +2091,11 @@ rightClick($('eventRows'),e=>{
   return noteMenu(id);
 });
 rightClick($('matrix'),e=>{
-  const hit=e.target.closest('[data-matrix-note],[data-matrix-resize],[data-matrix-room],[data-velocity-note]');
-  const id=hit&&(hit.dataset.matrixNote||hit.dataset.matrixRoom||hit.dataset.matrixResize||hit.dataset.velocityNote);
+  const hit=e.target.closest('[data-matrix-note],[data-matrix-resize],[data-matrix-room]');
+  const id=hit&&(hit.dataset.matrixNote||hit.dataset.matrixRoom||hit.dataset.matrixResize);
   if(id&&!selection.has(id))selectNote(id,false,false,true);
   let place=null;
-  if(!id&&matrixSpec&&state.lowerView==='matrix'){
+  if(!id&&matrixSpec){
     const at=matrixPoint(e),step=state.snap?state.grid:1;
     if(at.x>=matrixSpec.label)place=[clamp(matrixSpec.min+Math.floor((at.x-matrixSpec.label)/matrixSpec.cell),0,127),
       clamp(Math.floor(at.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-state.grid)];
@@ -3190,11 +3185,9 @@ $('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.clos
 $('lowestC').onchange=e=>{state.lowestC=Number(e.target.value);renderMatrix();};
 function setLowerView(view){state.lowerView=view;
   $('viewMatrix').setAttribute('aria-pressed',String(view==='matrix'));
-  $('viewVelocity').setAttribute('aria-pressed',String(view==='velocity'));
   $('viewHyper').setAttribute('aria-pressed',String(view==='hyper'));renderMatrix();if(state.noteId)revealInMatrix(state.noteId);}
 $('viewMatrix').onclick=()=>setLowerView('matrix');
 $('viewHyper').onclick=()=>setLowerView('hyper');
-$('viewVelocity').onclick=()=>setLowerView('velocity');
 $('appendPattern').onclick=()=>{
   const selected=currentEntry();
   const chain=selected?.chain||'A',start=selected?followOn(selected):null;
@@ -3260,11 +3253,13 @@ $('snap').onclick=()=>{state.snap=!state.snap;$('snap').setAttribute('aria-press
 
 $('grid').onchange=e=>{state.grid=Number(e.target.value);$('format').value=e.target.value;renderEvents();};$('selectAll').onclick=()=>{
   const track=currentTrack();
-  if(!track.events.length)return message('This track has no notes.');
-  selection=new Set(track.events.map(n=>n.id));
-  state.noteId=track.events.slice().sort((x,y)=>x.tick-y.tick)[0].id;
+  // Notes, as always. With the notes hidden, whatever else the list shows.
+  const all=state.hidden.has('note')?(track.controls||[]).filter(isListed):track.events;
+  if(!all.length)return message(state.hidden.has('note')?'The list shows nothing to select.':'This track has no notes.');
+  selection=new Set(all.map(n=>n.id));
+  state.noteId=all.slice().sort((x,y)=>x.tick-y.tick)[0].id;
   renderEvents();
-  message(`${selection.size} note${selection.size===1?'':'s'} selected in this track.`);
+  message(`${selection.size} ${all[0].type?'event':'note'}${selection.size===1?'':'s'} selected in this track.`);
 };
 const ZOOM_MIN=0.5,ZOOM_MAX=8;
 function setZoom(next){
@@ -3335,7 +3330,7 @@ $('addControl').onchange=e=>{
   if(!type)return;
   if(isGhost())return message(ghostText);
   const picked=currentNote()||currentControl(),at=picked?heardNote(picked).tick:0;
-  state.showOther=true;$('showOther').setAttribute('aria-pressed','true');
+  state.hidden.delete(listKind({type,data1:Number(data1)}));
   change('Event added. Click its values to change them.',()=>{
     const track=currentTrack(),event={id:uid('event'),tick:at,type,data1:Number(data1),data2:Number(data2)};
     track.controls=[...(track.controls||[]),event];
@@ -3344,8 +3339,37 @@ $('addControl').onchange=e=>{
   });
   revealSelectedRow();
 };
-$('showOther').onclick=()=>{state.showOther=!state.showOther;
-  $('showOther').setAttribute('aria-pressed',String(state.showOther));renderEvents();};
+// FILTER. It offers the kinds of event that are in the track, so it stays short however
+// many controllers there are. What it hides from the list still plays.
+const listKind=event=>event.type==='control'?`control:${event.data1}`:event.type||'note';
+const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change'})[kind]||laneTitle(kind);
+const isListed=event=>!state.hidden.has(listKind(event));
+function kindsIn(track){
+  const {events,controls}=heardContents(track),found=new Map(events.length?[['note',events.length]]:[]);
+  for(const c of controls)found.set(listKind(c),(found.get(listKind(c))||0)+1);
+  return found;
+}
+// Nothing stays selected that can be seen nowhere, or DELETE would take it unnoticed.
+function dropUnseen(){
+  const seen=c=>isListed(c)||state.lowerView==='hyper'||state.levels&&laneHas(state.levels,c);
+  for(const c of currentTrack().controls||[])if(!seen(c))selection.delete(c.id);
+  if(!selection.has(state.noteId))state.noteId=[...selection][0]||null;
+}
+function setHidden(kinds,row=0){
+  state.hidden=new Set(kinds);dropUnseen();renderEvents();
+  // The menu stays, since there is often more than one kind to choose.
+  $('eventFilter').click();asking?.querySelectorAll('button')[row]?.focus({preventScroll:true});
+}
+dropDown($('eventFilter'),()=>{
+  const found=[...kindsIn(currentTrack())],hidden=state.hidden,some=found.some(([kind])=>hidden.has(kind));
+  if(!found.length)return [['Nothing in this track']];
+  return [['SHOWN IN THE LIST'],
+    ...found.map(([kind,count],i)=>[`${hidden.has(kind)?'\u2007':'\u2713'} ${listKindName(kind)}`,String(count),'',()=>{
+      const next=new Set(hidden);if(!next.delete(kind))next.add(kind);setHidden(next,i);}]),
+    ['ALL AT ONCE'],
+    ['Show all','',some?'':'all are shown',()=>setHidden([])],
+    ['Only notes','',found.some(([kind])=>kind!=='note'&&!hidden.has(kind))&&found[0][0]==='note'?'':'so it is',()=>setHidden([...hidden,...found.map(([kind])=>kind)].filter(kind=>kind!=='note'))]];
+});
 // A typed place moves the whole selection as far as this event goes.
 function moveHeld(event,tick){
   const end=editorTicks(state.song,currentPattern()),held=heldEvents(event.id),ticks=held.map(n=>n.tick);
@@ -3445,7 +3469,7 @@ function heldEvents(id){
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
 }
-const isDragging=()=>Boolean(stroke||laneDrag?.moved||beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
+const isDragging=()=>Boolean(stroke||laneDrag?.moved||beamDrag||timeDrag||dragNote||lenDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
 // lies off the grid leaves its time alone.
 const snapMove=(tick,delta,step)=>Math.abs(delta)<step/2?0:Math.round((tick+delta)/step)*step-tick;
@@ -3497,8 +3521,8 @@ $('eventRows').addEventListener('lostpointercapture',e=>{if(timeDrag?.pointer===
 
 function matrixPoint(e){const rect=$('matrix').getBoundingClientRect();return {x:(e.clientX-rect.left)/rect.width*matrixSpec.width,y:(e.clientY-rect.top)/rect.height*matrixSpec.height};}
 $('matrix').addEventListener('pointerdown',e=>{
-  const hit=e.target.closest('[data-matrix-note],[data-matrix-resize],[data-matrix-room],[data-velocity-note]');
-  const hitId=hit&&(hit.dataset.matrixNote||hit.dataset.matrixRoom||hit.dataset.matrixResize||hit.dataset.velocityNote);
+  const hit=e.target.closest('[data-matrix-note],[data-matrix-resize],[data-matrix-room]');
+  const hitId=hit&&(hit.dataset.matrixNote||hit.dataset.matrixRoom||hit.dataset.matrixResize);
   if(e.button!==0)return;
   if(hitId&&(e.ctrlKey||e.metaKey)){
     e.preventDefault();
@@ -3506,7 +3530,7 @@ $('matrix').addEventListener('pointerdown',e=>{
     state.noteId=selection.has(hitId)?hitId:([...selection][0]||null);
     renderEvents();return;
   }
-  if(state.lowerView==='matrix'&&e.shiftKey&&!e.target.closest('[data-matrix-note],[data-matrix-resize],[data-velocity-note]')&&matrixSpec){
+  if(e.shiftKey&&!e.target.closest('[data-matrix-note],[data-matrix-resize]')&&matrixSpec){
     e.preventDefault();
     const point=matrixPoint(e),step=state.snap?state.grid:1;
     if(point.x<matrixSpec.label)return;
@@ -3528,9 +3552,9 @@ $('matrix').addEventListener('pointerdown',e=>{
     lenDrag={pointer:e.pointerId,id:gid,start,original:{...note},held,pending:held.filter(n=>!n.type)};
     return;
   }
-  const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note],[data-matrix-room]')||grip;
-  if(!vel&&!pitchEl){
-    if(state.lowerView!=='matrix'||!matrixSpec)return;
+  const pitchEl=e.target.closest('[data-matrix-note],[data-matrix-room]')||grip;
+  if(!pitchEl){
+    if(!matrixSpec)return;
     const point=matrixPoint(e);
     if(point.x<matrixSpec.label)return;
     e.preventDefault();
@@ -3539,19 +3563,17 @@ $('matrix').addEventListener('pointerdown',e=>{
     return;
   }
   e.preventDefault();
-  const id=vel?vel.dataset.velocityNote:hitId;
+  const id=hitId;
   const start=matrixPoint(e);
   if(!selection.has(id))selection=new Set([id]);
   selectNote(id,true,true,true);
-  const fresh=$('matrix').querySelector(vel?`[data-velocity-note="${id}"]`:`[data-matrix-note="${id}"]`);
+  const fresh=$('matrix').querySelector(`[data-matrix-note="${id}"]`);
   const n=currentNote();
   if(!fresh||!n)return;
   $('matrix').setPointerCapture(e.pointerId);
-  if(vel){velDrag={pointer:e.pointerId,id,el:fresh,velocity:n.velocity,next:n.velocity,moved:false};}
-  else{
-    const held=heldEvents(id);
-    dragNote={pointer:e.pointerId,id,start,pitch:n.pitch,tick:held.find(x=>x.id===id).tick,moved:false,sounded:n.pitch,held,pending:held};
-    fresh.classList.add('dragging');}
+  const held=heldEvents(id);
+  dragNote={pointer:e.pointerId,id,start,pitch:n.pitch,tick:held.find(x=>x.id===id).tick,moved:false,sounded:n.pitch,held,pending:held};
+fresh.classList.add('dragging');
 });
 $('matrix').addEventListener('pointermove',e=>dragInMatrix(e));
 function dragInMatrix(e){
@@ -3573,20 +3595,6 @@ function dragInMatrix(e){
       box.setAttribute('width',String(Math.abs(point.x-marquee.start.x)));
       box.setAttribute('height',String(Math.abs(point.y-marquee.start.y)));
       box.setAttribute('visibility','visible');
-    }
-    return;
-  }
-  if(velDrag&&velDrag.pointer===e.pointerId){
-    const span=matrixSpec.width-matrixSpec.label;
-    velDrag.next=clamp(Math.round((matrixPoint(e).x-matrixSpec.label)/span*127),1,127);
-    velDrag.moved=true;
-    // The whole selection follows, each note as much louder or softer.
-    for(const n of currentTrack().events){
-      if(!selection.has(n.id))continue;
-      const value=clamp(n.velocity+velDrag.next-velDrag.velocity,1,127);
-      $('matrix').querySelector(`.matrix-note[data-velocity-note="${n.id}"]`)?.setAttribute('width',String(Math.max(1,value/127*span)));
-      const row=$('eventRows').querySelector(`[data-note="${n.id}"]`);
-      if(row){row.cells[8].textContent=value;delete row.cells[8].dataset.heard;}
     }
     return;
   }
@@ -3649,14 +3657,6 @@ $('matrix').addEventListener('pointerup',e=>{
     message(picked.size?`${picked.size} note${picked.size===1?'':'s'} selected.`:'Selection cleared.');
     return;
   }
-  if(velDrag&&velDrag.pointer===e.pointerId){
-    const d=velDrag;velDrag=null;
-    try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-    if(d.moved&&d.next!==d.velocity)change(selection.size>1?'Velocities changed.':'Velocity changed.',()=>{
-      for(const n of currentTrack().events)if(selection.has(n.id))n.velocity=clamp(n.velocity+d.next-d.velocity,1,127);});
-    else renderEvents();
-    return;
-  }
   if(!dragNote||dragNote.pointer!==e.pointerId)return;const drag=dragNote;dragNote=null;
   try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
   if(!drag.moved){selection=new Set([drag.id]);renderEvents();return;}
@@ -3670,8 +3670,8 @@ $('matrix').addEventListener('pointerup',e=>{
   revealSelectedRow();
 });
 function cancelMatrixDrag(){
-  if(!dragNote&&!velDrag&&!lenDrag&&!marquee)return false;
-  dragNote=null;velDrag=null;lenDrag=null;marquee=null;renderEvents();return true;
+  if(!dragNote&&!lenDrag&&!marquee)return false;
+  dragNote=null;lenDrag=null;marquee=null;renderEvents();return true;
 }
 $('matrix').addEventListener('pointercancel',cancelMatrixDrag);
 window.addEventListener('blur',cancelMatrixDrag);
@@ -4210,7 +4210,7 @@ function frame(now){
   const local=state.scope==='pattern'?tick:activePattern?tick-activePattern.start:null;
   const line=$('matrixPlayhead');
   if(state.lowerView==='hyper'){moveHyperPlayhead(local);}
-  else   if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}}
+  else   if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}moveLevelsPlayhead(visible?local*matrixSpec.scale:null);}
   if(state.follow&&engine.playing&&!isDragging()){
     const target=activeNotes[0];
     if(target){
@@ -4271,7 +4271,7 @@ shareEditor(Number.isFinite(prefs.editorSplit)?clamp(prefs.editorSplit,.05,.9):n
 }
 // The pointer in the matrix shows on the keys, with its pitch and place by name.
 $('matrix').addEventListener('pointermove',e=>{
-  if(state.lowerView!=='matrix'||!matrixSpec)return;
+  if(!matrixSpec)return;
   const at=matrixPoint(e);if(at.x<matrixSpec.label)return leaveMatrix();
   const held=dragNote?.moved?dragNote.pending.find(n=>n.id===dragNote.id):null,step=state.snap?state.grid:1;
   const pitch=held?.pitch??clamp(matrixSpec.min+Math.floor((at.x-matrixSpec.label)/matrixSpec.cell),matrixSpec.min,matrixSpec.max);
@@ -4394,7 +4394,8 @@ function revealInHyper(id){
 function hyperPoint(e,index=null){
   const box=$('hyperLanes').getBoundingClientRect(),{scale,laneHeight:h,tickEnd,lanes}=hyperSpec,y=e.clientY-box.top;
   const i=index??Math.floor(y/h);
-  return {i,lane:lanes[i],y,tick:clamp((e.clientX-box.left)/scale,0,tickEnd-1),value:clamp(Math.round(((i+1)*h-3-y)/(h-8)*127),0,127)};
+  const raw=((i+1)*h-3-y)/(h-8)*127;
+  return {i,lane:lanes[i],y,raw,tick:clamp((e.clientX-box.left)/scale,0,tickEnd-1),value:clamp(Math.round(raw),0,127)};
 }
 function beamAt(point){
   const {scale}=hyperSpec,wide=clamp(laneGrid(point.lane)*scale*.8,3,14)/scale,near=3/scale;
@@ -4411,29 +4412,37 @@ $('hyperLanes').addEventListener('pointerdown',e=>{
   stroke={track:currentTrack().events,pointer:e.pointerId,i:point.i,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
     mode:e.button===2?'wipe':raising?'raise':'paint',draw:!hit||continuous(lane.key),
     phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*hyperSpec.scale*.8,3,14)/hyperSpec.scale,
-    silence:groupOf(hyperSpec.lanes,lane.key),still:Boolean(hit)};
+    silence:groupOf(hyperSpec.lanes,lane.key),still:Boolean(hit),end:hyperSpec.tickEnd,
+    leave:renderHyper,readout:hyperReadout,
+    show:s=>hyperSpec.lanes.forEach((other,i)=>{if(i===s.i||s.silence.includes(other.key))$('hyperLanes').querySelector(`[data-beams="${i}"]`).innerHTML=laneBeams(s.held,other,i);})};
   // A click on an event only selects it. Its value changes once the pointer moves.
   if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
 });
+// A stroke that is for the selected events only leaves the others alone.
+function among(s,held,fn){
+  if(!s.chosen)return fn(held);
+  const mine=n=>s.chosen.has(n.id),done=fn({events:held.events.filter(mine),controls:held.controls.filter(mine)});
+  const now=new Map([...done.events,...done.controls].map(n=>[n.id,n])),put=n=>now.get(n.id)||n;
+  return {events:held.events.map(put),controls:held.controls.map(put)};
+}
 function strokeTo(point,level=false){
   const s=stroke,{lane}=s;
   if(s.mode==='wipe')s.held=wipe(s.held,lane.key,s.last.tick,point.tick,{reach:s.reach,only:s.only});
-  else if(s.mode==='raise'){s.by=Math.round((s.first.y-point.y)/(hyperSpec.laneHeight-8)*127);s.held=raise(s.start,lane.key,s.by);}
+  else if(s.mode==='raise'){s.by=Math.round(point.raw-s.first.raw);s.held=among(s,s.start,held=>raise(held,lane.key,s.by));}
   else{
     const at={...point,value:level?s.level??=s.last.value:point.value};if(!level)s.level=null;
-    s.held=paint(s.held,lane.key,s.last,at,{draw:s.draw,grid:s.grid,phase:s.phase,reach:s.reach,length:laneLength(lane),end:hyperSpec.tickEnd,silence:s.silence});
+    s.held=among(s,s.held,held=>paint(held,lane.key,s.last,at,{draw:s.draw,grid:s.grid,phase:s.phase,reach:s.reach,length:laneLength(lane),end:s.end,silence:s.silence}));
     point=at;
   }
   s.last=point;
-  hyperSpec.lanes.forEach((other,i)=>{if(i===s.i||s.silence.includes(other.key))$('hyperLanes').querySelector(`[data-beams="${i}"]`).innerHTML=laneBeams(s.held,other,i);});
-  hyperReadout(point,s);
+  s.show(s);s.readout(point,s);
 }
 function hyperReadout(point,s=null){
   const place=formatPosition(state.song,Math.floor(point.tick/laneGrid(point.lane))*laneGrid(point.lane),state.grid);
   $('matrixRange').textContent=s?.mode==='raise'?`${laneName(point.lane)}: all ${signed(s.by)}`:`${laneName(point.lane)} at ${place}: ${s?.mode==='wipe'?'delete':point.value}`;
 }
 $('hyperLanes').addEventListener('pointermove',e=>{
-  if(!hyperSpec)return;
+  if(!hyperSpec||stroke&&stroke.leave!==renderHyper)return;
   if(!stroke){const at=hyperPoint(e);if(at.lane)hyperReadout(at);return;}
   if(stroke.pointer!==e.pointerId)return;
   const point=hyperPoint(e,stroke.i);
@@ -4447,16 +4456,16 @@ $('hyperLanes').addEventListener('pointerleave',()=>{if(!stroke)hyperRest();});
 function endStroke(cancel=false){
   if(!stroke)return false;
   const s=stroke;stroke=null;
-  if(cancel){renderHyper();return true;}
-  const track=currentTrack(),name=laneName(s.lane);
+  if(cancel){s.leave();return true;}
+  const track=currentTrack(),name=s.name||laneName(s.lane);
   if(s.still&&s.mode==='paint'){selectNote(s.hit.id,!s.hit.type,false,true);return true;}
   // Something else may have changed the track meanwhile, such as an UNDO by key.
-  if(!changedIn(s.start,s.held)||s.track!==track.events)renderHyper();
+  if(!changedIn(s.start,s.held)||s.track!==track.events)s.leave();
   else{
     const before=howMany(s.start),after=howMany(s.held),old=new Set([...s.start.events,...s.start.controls].map(n=>n.id));
     const fresh=[...s.held.events,...s.held.controls].filter(n=>!old.has(n.id));
-    if(s.mode==='wipe'&&before===after){renderHyper();return true;}
-    change(s.mode==='wipe'?`${name}: ${before-after} deleted.`:s.mode==='raise'?`${name}: all ${signed(s.by)}.`:fresh.length?`${name}: ${fresh.length} added.`:`${name} changed.`,
+    if(s.mode==='wipe'&&before===after){s.leave();return true;}
+    change(s.mode==='wipe'?`${name}: ${before-after} deleted.`:s.mode==='raise'?`${name}: ${s.chosen?`${s.chosen.size} selected`:'all'} ${signed(s.by)}.`:fresh.length?`${name}: ${fresh.length} added.`:`${name} changed.`,
       ()=>{writeLanes(asPlayed(s.start,s.held));if(fresh.length===1){selection=new Set([fresh[0].id]);state.noteId=fresh[0].id;}});
     if(fresh.length===1&&!fresh[0].type&&!engine.playing)sound(fresh[0].pitch+track.transpose,fresh[0].velocity+track.velocityOffset,fresh[0].length,track.instrument);
   }
@@ -4469,6 +4478,99 @@ function asPlayed(start,held){
   return {...held,events:held.events.map(({playedAt,by,...n})=>was.get(n.id)?.tick===n.tick?{...n,tick:was.get(n.id).playedAt}:n)};
 }
 function writeLanes(held){const track=currentTrack();track.events=held.events;if(held.controls.length||track.controls)track.controls=held.controls;}
+// THE LEVELS beside the matrix: velocity or one controller, on the time of the notes. It is
+// a lane of HYPER EDIT stood on end, with time downward and the value to the right, and is
+// drawn in the same way.
+const LEVELS_STORE='recreator.levels',LEVELS_WIDE=132;
+try{const kept=localStorage.getItem(LEVELS_STORE);if(kept==='off')state.levels=null;else if(kept&&isLaneKey(kept)&&lanePitch(kept)===null)state.levels=kept;}catch{/* no storage: velocity */}
+const levelsLane=()=>lanesOf(state.song,currentTrack()).find(lane=>lane.key===state.levels)||{key:state.levels};
+const levelsName=lane=>lane.key==='note'?'Velocity':laneName(lane);
+// A bend goes to either side of its middle.
+const levelsRest=key=>key==='bend'?64:0;
+const levelsAt=value=>value/127*(LEVELS_WIDE-6);
+function levelBeams(held,lane){
+  const {scale,tickEnd}=levelSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick||valueOf(b)-valueOf(a)),wide=clamp(laneGrid(lane)*scale*.8,3,9),rest=levelsRest(lane.key);
+  return events.map((n,i)=>{
+    const y=n.tick*scale,next=events.slice(i+1,i+13).find(m=>m.tick>n.tick)?.tick??Infinity,gap=(Math.min(next,tickEnd)-n.tick)*scale;
+    const from=levelsAt(Math.min(rest,valueOf(n))),long=Math.max(2,levelsAt(Math.abs(valueOf(n)-rest)));
+    return (continuous(lane.key)?`<rect class="beam-hold" x="${from}" y="${y}" width="${long}" height="${Math.max(1,gap)}"/>`:'')+
+      `<rect class="beam${selection.has(n.id)?' selected':''}${elsewhere(n)}" data-beam="${n.id}" x="${from}" y="${y}" width="${long}" height="${Math.max(2,Math.min(wide,gap-1))}"><title>${esc(levelsName(lane))} ${valueOf(n)}</title></rect>`;
+  }).join('');
+}
+function renderLevels(events){
+  const svg=$('levels');if(!state.levels){levelSpec=null;svg.innerHTML='';return;}
+  const {height,scale,tickEnd}=matrixSpec,lane=levelsLane(),bar=barTicks(state.song),beat=beatTicks(state.song),out=[`<rect width="${LEVELS_WIDE}" height="${height}" fill="#f5f6ef"/>`];
+  levelSpec={lane,height,scale,tickEnd};
+  for(const value of [32,64,96])out.push(`<path class="${value===levelsRest(lane.key)?'lane-beat':'lane-fine'}" d="M${levelsAt(value)} 0V${height}"/>`);
+  for(const tick of gridTicks(Math.max(1,state.grid),beat,tickEnd))out.push(`<path class="${tick%bar===0?'lane-bar':tick%beat===0?'lane-beat':'lane-fine'}" d="M0 ${tick*scale}H${LEVELS_WIDE}"/>`);
+  svg.setAttribute('viewBox',`0 0 ${LEVELS_WIDE} ${height}`);svg.setAttribute('height',String(height));
+  svg.innerHTML=out.join('')+`<g data-beams>${levelBeams({...heardContents(),events},lane)}</g><line id="levelsPlayhead" class="matrix-playhead" x1="0" x2="${LEVELS_WIDE}" visibility="hidden"/>`;
+}
+function moveLevelsPlayhead(y){
+  const line=$('levelsPlayhead');if(!line)return;
+  line.setAttribute('visibility',y===null?'hidden':'visible');if(y!==null){line.setAttribute('y1',String(y));line.setAttribute('y2',String(y));}
+}
+function levelsPoint(e){
+  const box=$('levels').getBoundingClientRect(),{lane,height,scale,tickEnd}=levelSpec;
+  const x=(e.clientX-box.left)/box.width*LEVELS_WIDE,y=(e.clientY-box.top)/box.height*height,raw=x/(LEVELS_WIDE-6)*127;
+  return {lane,x,y,raw,tick:clamp(y/scale,0,tickEnd-1),value:clamp(Math.round(raw),0,127)};
+}
+// Of a chord, the note whose bar shows under the pointer.
+function levelUnder(point){
+  const {scale}=levelSpec,wide=clamp(laneGrid(point.lane)*scale*.8,3,9)/scale,near=2/scale;
+  const hits=inLane(heardContents(),point.lane.key).filter(n=>point.tick>=n.tick-near&&point.tick<=n.tick+wide).sort((a,b)=>b.tick-a.tick||valueOf(a)-valueOf(b));
+  return hits.find(n=>n.tick===hits[0].tick&&valueOf(n)>=point.value)||hits.filter(n=>n.tick===hits[0].tick).at(-1);
+}
+function levelsReadout(point,s=null){
+  const step=laneGrid(point.lane),name=levelsName(point.lane);
+  $('matrixRange').textContent=s?.mode==='raise'?`${name}: ${s.chosen?'selected':'all'} ${signed(s.by)}`:`${name} at ${formatPosition(state.song,Math.floor(point.tick/step)*step,state.grid)}: ${s?.mode==='wipe'?'delete':point.value}`;
+}
+$('levels').addEventListener('pointerdown',e=>{
+  if(stroke||!levelSpec||e.button!==0&&e.button!==2)return;
+  const point=levelsPoint(e),{lane}=point,notes=lane.key==='note';
+  // Velocity belongs to a note, which the right button has a menu for.
+  if(e.button===2&&notes)return;
+  e.preventDefault();$('levels').setPointerCapture?.(e.pointerId);
+  const hit=levelUnder(point),grid=laneGrid(lane),start=heardContents(),all=e.button===0&&(e.ctrlKey||e.metaKey);
+  // From one of several selected, all of those follow. A single selected note is changed
+  // alone, so that one note of a chord can be.
+  const picked=e.button===0&&!all&&hit&&selection.has(hit.id),several=picked&&selection.size>1;
+  stroke={track:currentTrack().events,pointer:e.pointerId,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
+    mode:e.button===2?'wipe':all||several?'raise':'paint',chosen:several||picked&&notes?new Set(selection):null,draw:!notes&&!(picked&&several),
+    phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*levelSpec.scale*.8,3,9)/levelSpec.scale,silence:[],name:levelsName(lane),still:Boolean(hit),end:levelSpec.tickEnd,
+    leave:renderEvents,readout:levelsReadout,show:s=>{$('levels').querySelector('[data-beams]').innerHTML=levelBeams(s.held,lane);}};
+  if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
+});
+$('levels').addEventListener('pointermove',e=>{
+  if(!levelSpec)return;
+  if(!stroke)return levelsReadout(levelsPoint(e));
+  if(stroke.pointer!==e.pointerId||stroke.readout!==levelsReadout)return;
+  const point=levelsPoint(e);
+  if(stroke.still){
+    if(Math.abs(point.x-stroke.first.x)<3&&Math.abs(point.y-stroke.first.y)<3)return;
+    stroke.still=false;
+  }
+  strokeTo(point,e.shiftKey);
+});
+$('levels').addEventListener('pointerleave',()=>{if(!stroke)leaveMatrix();});
+$('levels').addEventListener('contextmenu',e=>e.preventDefault());
+rightClick($('levels'),e=>{
+  if(state.levels!=='note')return [];
+  const id=e.target.closest('[data-beam]')?.dataset.beam;
+  if(id&&!selection.has(id))selectNote(id,false,false,true);
+  return id?noteMenu(id):[];
+});
+function showLevels(key){
+  state.levels=key;try{localStorage.setItem(LEVELS_STORE,key||'off');}catch{/* kept until the page closes */}
+  dropUnseen();renderEvents();
+}
+dropDown($('levelsPick'),()=>{
+  const mark=(key,name)=>`${state.levels===key?'\u2713':'\u2007'} ${name}`,held=heardContents(),count=key=>inLane(held,key).length;
+  const own=lanesOf(state.song,{...currentTrack(),...held}).map(lane=>lane.key).filter(key=>!isNoteLane(key)&&count(key));
+  return [[mark(null,'\u2013 OFF \u2013'),'only the matrix','',()=>showLevels(null)],[mark('note','Velocity'),'','',()=>showLevels('note')],
+    ['IN THIS TRACK'],...own.map(key=>[mark(key,key.startsWith('keypressure')?laneTitle(key):listKindName(key)),String(count(key)),'',()=>showLevels(key)]),
+    ['ANOTHER'],...laneChoices(showLevels,false).filter(([text])=>!own.some(key=>listKindName(key)===text))];
+});
 window.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId)endStroke();});
 window.addEventListener('pointercancel',e=>{if(stroke?.pointer===e.pointerId)endStroke(true);if(laneDrag?.pointer===e.pointerId)endLaneDrag(true);});
 window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
