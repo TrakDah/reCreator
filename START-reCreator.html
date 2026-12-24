@@ -735,14 +735,14 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v96</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v97</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><strong class="fixed-value" id="studioSummary">BUILT-IN SYNTH</strong><span class="eyebrow">MIDI OUT</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
-      <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
+      <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="32">1/24</option><option value="48" selected>1/16</option><option value="64">1/12</option><option value="96">1/8</option><option value="128">1/6</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
       <div class="menu-group windows" role="group" aria-label="Windows"><button id="openStudio" title="Ports, devices, channel names and recording">MIDI STUDIO</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button><button id="menuEditor" aria-pressed="false" title="The Event Editor (E)">EDIT</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">NOTES</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help" title="Shortcuts and help">?</button></div>
     </div>
@@ -784,7 +784,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
-    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true">FUNCTIONS ▼</button><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
+    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true">FUNCTIONS ▼</button><label>Grid <select id="grid"><option value="24">1/32</option><option value="32">1/24</option><option value="48" selected>1/16</option><option value="64">1/12</option><option value="96">1/8</option><option value="128">1/6</option><option value="192">1/4</option></select></label></div>
     <div class="event-body">
       <aside class="event-controls" aria-label="Event display">
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
@@ -6489,14 +6489,19 @@ function renderSettings(){
     $('trackDelay').value=formatDelay(trackDelay(t),{ms:state.delayMs,bpm:state.song.bpm});
   showEditor();
 }
+// Where the lines of a grid go, up to and including the end. The beats are always there,
+// also when the grid goes across them, as 1/6 does.
+const gridTicks=(step,beat,end)=>{
+  const at=new Set([end]);
+  for(let t=0;t<end;t+=step)at.add(t);
+  for(let t=0;t<end;t+=beat)at.add(t);
+  return [...at].sort((a,b)=>a-b);
+};
 function gridMarks(){
   const song=state.song;
-  const perBar=divisionsPerBar(song,state.grid),perBeat=perBar/song.beatsPerBar;
-  const out=[];
-  for(let d=0;d<perBar;d++)
-    out.push({left:d/perBar*100,kind:d===0?'bar':(d%perBeat===0?'beat':'div'),
-      beat:d%perBeat===0?d/perBeat+1:null});
-  return {marks:out,perBar,perBeat};
+  const bar=barTicks(song),beat=beatTicks(song);
+  return {marks:gridTicks(state.grid,beat,bar).slice(0,-1).map(tick=>({left:tick/bar*100,
+    kind:tick===0?'bar':tick%beat===0?'beat':'div',beat:tick%beat===0?tick/beat+1:null}))};
 }
 function timeBarHTML(note){
   const g=eventBar(note,barTicks(state.song));
@@ -6524,7 +6529,7 @@ function renderEvents(){
     `<span class="tick ${m.kind}" style="left:${m.left}%"></span>`).join('');
   $('eventListScroll').style.setProperty('--barlines',1);
   $('eventListScroll').style.setProperty('--beatlines',song.beatsPerBar);
-  $('eventListScroll').style.setProperty('--divlines',grid.perBar);
+  $('eventListScroll').style.setProperty('--divlines',barTicks(song)/state.grid);
   $('eventListScroll').style.setProperty('--beats',song.beatsPerBar);
   $('eventListScroll').style.setProperty('--divs',divs);
   const others=state.showOther?(t.controls||[]):[];
@@ -6570,7 +6575,7 @@ function renderMatrix(){
     content.push(`<path d="M${x} 0 V${height}" stroke="#c4cdbb" stroke-width=".5"/>`);
   }
   const step=Math.max(1,state.grid),bar=barTicks(state.song),beat=beatTicks(state.song);
-  for(let tick=0;tick<=tickEnd;tick+=step){
+  for(const tick of gridTicks(step,beat,tickEnd)){
     const y=tick*scale,onBar=tick%bar===0,onBeat=tick%beat===0;
     const stroke=onBar?'#4a5647':onBeat?'#8b9c84':'#c4cdbb';
     const wide=onBar?2:onBeat?1:.6;

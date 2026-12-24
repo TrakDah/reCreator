@@ -297,14 +297,19 @@ function renderSettings(){
     $('trackDelay').value=formatDelay(trackDelay(t),{ms:state.delayMs,bpm:state.song.bpm});
   showEditor();
 }
+// Where the lines of a grid go, up to and including the end. The beats are always there,
+// also when the grid goes across them, as 1/6 does.
+const gridTicks=(step,beat,end)=>{
+  const at=new Set([end]);
+  for(let t=0;t<end;t+=step)at.add(t);
+  for(let t=0;t<end;t+=beat)at.add(t);
+  return [...at].sort((a,b)=>a-b);
+};
 function gridMarks(){
   const song=state.song;
-  const perBar=divisionsPerBar(song,state.grid),perBeat=perBar/song.beatsPerBar;
-  const out=[];
-  for(let d=0;d<perBar;d++)
-    out.push({left:d/perBar*100,kind:d===0?'bar':(d%perBeat===0?'beat':'div'),
-      beat:d%perBeat===0?d/perBeat+1:null});
-  return {marks:out,perBar,perBeat};
+  const bar=barTicks(song),beat=beatTicks(song);
+  return {marks:gridTicks(state.grid,beat,bar).slice(0,-1).map(tick=>({left:tick/bar*100,
+    kind:tick===0?'bar':tick%beat===0?'beat':'div',beat:tick%beat===0?tick/beat+1:null}))};
 }
 function timeBarHTML(note){
   const g=eventBar(note,barTicks(state.song));
@@ -332,7 +337,7 @@ function renderEvents(){
     `<span class="tick ${m.kind}" style="left:${m.left}%"></span>`).join('');
   $('eventListScroll').style.setProperty('--barlines',1);
   $('eventListScroll').style.setProperty('--beatlines',song.beatsPerBar);
-  $('eventListScroll').style.setProperty('--divlines',grid.perBar);
+  $('eventListScroll').style.setProperty('--divlines',barTicks(song)/state.grid);
   $('eventListScroll').style.setProperty('--beats',song.beatsPerBar);
   $('eventListScroll').style.setProperty('--divs',divs);
   const others=state.showOther?(t.controls||[]):[];
@@ -378,7 +383,7 @@ function renderMatrix(){
     content.push(`<path d="M${x} 0 V${height}" stroke="#c4cdbb" stroke-width=".5"/>`);
   }
   const step=Math.max(1,state.grid),bar=barTicks(state.song),beat=beatTicks(state.song);
-  for(let tick=0;tick<=tickEnd;tick+=step){
+  for(const tick of gridTicks(step,beat,tickEnd)){
     const y=tick*scale,onBar=tick%bar===0,onBeat=tick%beat===0;
     const stroke=onBar?'#4a5647':onBeat?'#8b9c84':'#c4cdbb';
     const wide=onBar?2:onBeat?1:.6;

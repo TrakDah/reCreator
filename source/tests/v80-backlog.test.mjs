@@ -210,3 +210,13 @@ test('Delete after a click in the matrix takes the note, whatever had the focus'
   assert.equal(notes(),all-1,'KEYS in between changes nothing');$('undo').click();
   press(row());row().focus();del();assert.equal(notes(),0,'on the track it still clears the track');
 }));
+
+test('FORMAT and Grid have the triplets, and the beats keep their lines',()=>app(null,async({w,$})=>{
+  const pick=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
+  for(const id of ['format','grid'])assert.deepEqual([...$(id).options].map(o=>o.textContent),['1/32','1/24','1/16','1/12','1/8','1/6','1/4']);
+  const marks=()=>[...$('eventTimeRuler').children].map(m=>m.className.replace('tick ','')).join(' ');
+  pick('format','64');assert.equal($('grid').value,'64');
+  assert.equal(marks(),'bar div div beat div div beat div div','3/4 in 1/12');
+  pick('grid','128');assert.equal($('format').value,'128');
+  assert.equal(marks(),'bar div beat div beat div'.replace('beat div beat div','beat div beat div'),'1/6 goes across the beats');
+}));
