@@ -228,7 +228,7 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 
 .track-row.empty .track-route{font-size:9px}
 .track-row .cell-edit{margin-top:1px;line-height:normal}
-.pattern-indicators{display:grid;grid-template-columns:repeat(2,1fr);border-top:2px solid var(--ink)}
+.pattern-indicators{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
 .pattern-indicators button{font-size:9px;padding:3px 0;min-height:22px;box-shadow:none;border:0;border-right:1px solid var(--ink);opacity:.65}
 .arrange-actions{justify-content:flex-end}
 .arr-cell{align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:25px;border-left:1px solid #ccd3c7}
@@ -670,13 +670,34 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #notesText{display:block;box-sizing:border-box;max-width:calc(100vw - 80px);max-height:60vh;padding:10px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:14px/1.5 var(--mono);white-space:pre;overflow:auto;resize:both}
 #notesButton{position:relative}
 #notesButton.written::after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+/* MIXER */
+.mixer{margin-top:18px}
+.mixer[hidden]{display:none}
+.mixer .event-title select{height:26px;font-size:12px;background:var(--panel);color:var(--ink)}
+.mixer-snaps [data-snap]{color:var(--ink)}
+.mixer-snaps{flex:1;flex-wrap:wrap;justify-content:flex-start}
+.mixer-strips{display:flex;overflow-x:auto;background:var(--panel)}
+.strip{flex:0 0 72px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 5px;border-right:1px solid var(--line)}
+.strip.unset input{opacity:.45}
+.strip-group{width:100%;min-height:22px;padding:2px;font-size:12px;font-weight:bold;box-shadow:none}
+.strip-group[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.strip-value{width:44px;height:22px;padding:0;text-align:center;font-size:12px}
+.strip-name{width:100%;font-size:11px;line-height:1.2;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip-moves{height:5px;width:5px;border-radius:50%;background:transparent}
+.strip-moves.on{background:var(--amber)}
+.strip input[type=range]{writing-mode:vertical-lr;direction:rtl;appearance:none;-webkit-appearance:none;width:34px;height:130px;margin:0;cursor:ns-resize;touch-action:none;
+  background:linear-gradient(var(--ink),var(--ink)) center/3px 100% no-repeat}
+.strip input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0}
+.strip input[type=range]::-moz-range-thumb{width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0;box-sizing:border-box}
+.mixer-none{padding:16px;font-size:13px;color:var(--dim)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v83</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v84</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
@@ -697,7 +718,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
       <section class="tracks-panel" aria-labelledby="tracksHeading">
         <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
         <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
-        <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button></div>
+        <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button></div>
         
       </section>
       <section class="settings-panel" aria-labelledby="settingsHeading">
@@ -716,6 +737,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
       </section>
     </div>
     
+  </section>
+  <section class="window mixer" id="mixer" aria-labelledby="mixerHeading" hidden>
+    <header class="event-title"><h2 id="mixerHeading">MIXER</h2><div class="mixer-snaps" id="mixerSnaps" role="group" aria-label="Snapshots"></div><div><select id="mixerControl" aria-label="What the faders control"></select><button id="closeMixer" class="chrome-button" title="Close the mixer (M)" aria-label="Close">×</button></div></header>
+    <div id="mixerStrips" class="mixer-strips"></div>
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
@@ -853,7 +878,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. With several events selected, what is changed on one changes on all. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1, and puts pitch bend, modulation and sustain back to rest. <b>Q</b> and <b>G</b> put the last QUANTIZE or GROOVE on the track, and take it off again. <b>V</b> takes the velocities of a followed track too. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. With several events selected, what is changed on one changes on all. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1, and puts pitch bend, modulation and sustain back to rest. <b>Q</b> and <b>G</b> put the last QUANTIZE or GROOVE on the track, and take it off again. <b>V</b> takes the velocities of a followed track too. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>MIXER</b> (M) has a fader for each channel: volume, pan or another controller. Where the faders stand is sent when the song starts. While you record, their movements go into the selected track, and they move along when it plays. Click a channel number to group faders; Alt moves one alone. <b>+ SNAPSHOT</b> keeps where they all stand. Right-click a fader or a snapshot for more.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -1272,7 +1297,10 @@ function repatchChannel(song, fromPort, channel, toPort) {
     delete sounds[from];
   }
   // HYPER EDIT: the names of its drums. And where its drums play.
-  for (const kept of [song.lanes, song.plays]) if (kept?.[from]) {
+  // Its place in the mixer, and the movements recorded for it from there.
+  for (const track of song.patterns.flatMap(p => p.tracks)) for (const event of track.controls || [])
+    if (event.port === fromPort && event.channel === channel) event.port = toPort;
+  for (const kept of [song.lanes, song.plays, song.mix, ...(song.mixes || []).map(m => m.mix)]) if (kept?.[from]) {
     if (!kept[to]) kept[to] = kept[from];
     delete kept[from];
   }
@@ -1672,7 +1700,7 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
         const tick=entry.start+repeat*period+event.tick+delay;
         if(tick<start||tick<from||tick>=until)continue;
         controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
-          trackId:tr.id,trackName:tr.name,port:tr.port||'A',channel:event.channel??tr.channel});
+          trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
         if(period&&event.tick>=period)continue;
@@ -2147,6 +2175,73 @@ const howMany = held => held.events.length + held.controls.length;
 
 return {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,isLaneKey,laneHas,laneTitle,laneNote,valueOf,isDrums,hasUsualDrums,splitsNotes,lanesOf,saveLanes,setSplit,setLane,addLanes,addSet,setIsThere,layHyperSets,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany};
 })();
+modules["mixer"] = (()=>{
+const {CONTROLLER_NAMES,channelKey,studioRows} = modules["model"];
+
+// THE MIXER. A fader for each channel the song uses, for one controller at a time.
+//
+//   song.mix     {'A:0': {7: 100, 10: 64}}: where a channel begins, sent ahead of the
+//                music each time it starts. Movements recorded in a track go over it.
+//   song.mixes   [{name, mix}]: snapshots, of the same shape
+//
+// A channel nobody has set is left alone, for the synth may have a level of its own.
+const MIX_CONTROLS = [7, 10, 91, 93, 11, 74, 71, 1];
+const USUAL = {7: 100, 8: 64, 10: 64, 11: 127, 71: 64, 74: 64, 91: 40};
+const usualValue = number => USUAL[number] ?? 0;
+const mixName = number => CONTROLLER_NAMES[number] || `Controller ${number}`;
+const mixStrips = song => studioRows(song).map(({port, channel, key}) => ({port, channel, key}));
+const placeOf = key => ({port: key.slice(0, 1), channel: Number(key.slice(2))});
+
+const mixEvent = (key, number, value) => ({type: 'control', data1: number, data2: value, ...placeOf(key)});
+const mixEvents = song => Object.entries(song.mix || {}).flatMap(([key, values]) =>
+  Object.entries(values).map(([number, value]) => mixEvent(key, Number(number), value)));
+
+// Changes are [{key, number, value}]. A value of null forgets the setting.
+function setMix(song, changes) {
+  const mix = {...song.mix};
+  for (const {key, number, value} of changes) {
+    mix[key] = {...mix[key]};
+    if (value === null) delete mix[key][number]; else mix[key][number] = value;
+    if (!Object.keys(mix[key]).length) delete mix[key];
+  }
+  if (Object.keys(mix).length) song.mix = mix; else delete song.mix;
+}
+
+// One fader of a group moves them all alike. Those that reach the end wait there, and
+// find their distance again on the way back within the same stroke.
+function moveTogether(start, moved, value) {
+  const by = value - start.get(moved);
+  return [...start].map(([key, from]) => ({key, value: Math.max(0, Math.min(127, from + by))}));
+}
+
+// The movements in what is playing, by channel, for one controller.
+function movementsOf(timeline, number) {
+  const found = new Map();
+  for (const c of timeline.controls || []) if (c.type === 'control' && c.data1 === number) {
+    const key = channelKey(c.port, c.channel);
+    if (!found.has(key)) found.set(key, []);
+    found.get(key).push(c);
+  }
+  return found;
+}
+// The last movement at a place, or undefined ahead of the first.
+function movementAt(list, tick) {
+  let low = 0, high = list?.length || 0;
+  while (low < high) { const middle = low + high >> 1; if (list[middle].tick <= tick) low = middle + 1; else high = middle; }
+  return low ? list[low - 1] : undefined;
+}
+// Whether an event in a track moves this fader.
+const movesFader = (track, key, number) => event => event.type === 'control' && event.data1 === number &&
+  channelKey(event.port ?? track.port, event.channel ?? track.channel) === key;
+
+function cleanMix(mix) {
+  const plain = x => x !== null && typeof x === 'object' && !Array.isArray(x), whole = n => Number.isInteger(n) && n >= 0 && n <= 127;
+  return plain(mix) && Object.entries(mix).every(([key, values]) => /^[A-F]:(\d|1[0-5])$/.test(key) && plain(values) &&
+    Object.entries(values).every(([number, value]) => /^\d{1,3}$/.test(number) && whole(Number(number)) && whole(value)));
+}
+
+return {MIX_CONTROLS,usualValue,mixName,mixStrips,mixEvent,mixEvents,setMix,moveTogether,movementsOf,movementAt,movesFader,cleanMix};
+})();
 modules["tempo"] = (()=>{
 const {PPQ,songTicks} = modules["model"];
 
@@ -2300,8 +2395,9 @@ function readTime(text) {
 return {MIN_BPM,cleanBpm,bpmText,tempoMap,bpmAt,tempoRuling,setTempo,removeTempo,moveTempo,tempoSteps,insertTempoTime,cutTempoTime,repeatTempoTime,fitTime,timeText,readTime};
 })();
 modules["rson"] = (()=>{
+const {cleanMix} = modules["mixer"];
 const {isLaneKey} = modules["hyper"];
-const {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
+const {PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
 // `spot` follows the check through the song, so a refusal says where the fault is.
@@ -2341,7 +2437,7 @@ function validate(project){
    if(t.controls!==undefined&&!Array.isArray(t.controls))fail();
    for(const c of t.controls||[]){
     if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!Object.hasOwn(CONTROL_TYPES,c.type)||
-       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15)))fail();
+       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
     eventIds.add(c.id);
    }
   }
@@ -2359,6 +2455,8 @@ function validate(project){
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
+ spot='MIXER';
+ if((s.mix!==undefined&&!cleanMix(s.mix))||(s.mixes!==undefined&&(!Array.isArray(s.mixes)||s.mixes.some(m=>!object(m)||typeof m.name!=='string'||m.name.length>24||!cleanMix(m.mix)))))fail();
  spot='notes';
  if(s.notes!==undefined&&(typeof s.notes!=='string'||s.notes.length>20000))fail();
  spot='tempo changes';
@@ -3907,6 +4005,7 @@ function createDemo(){
 return {MELODY,createDemo};
 })();
 modules["audio"] = (()=>{
+const {mixEvents} = modules["mixer"];
 const {PPQ,compile,beatTicks,barTicks} = modules["model"];
 const {tempoMap} = modules["tempo"];
 
@@ -3951,6 +4050,8 @@ class AudioEngine {
     this.outside=null;       // the tempo of a clock that is followed, or null
     this.startAt=null;       // when that clock said the first note is, in ms
     this.shift=0;            // how far places fell back when a cycle was set anew
+    this.levels=new Map();   // built-in synth: 'A/0' -> its volume, expression and pan
+    this.outlets=new Map();
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
   }
   // Chrome and Windows give a silent program in the background coarse timers and
@@ -3988,7 +4089,7 @@ class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.mix=mixEvents(song);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
@@ -4077,8 +4178,10 @@ class AudioEngine {
   // Starting in the middle of a song: every volume, pan, bend and program is first
   // set to what it would have been, had the song played up to here.
   chase(){
-    if(!this.sink?.control)return;
-    const state=new Map();
+    if(this.sink&&!this.sink.control)return;
+    if(!this.sink){this.levels.clear();for(const key of this.outlets.keys())this.setOutlet(key,this.now());}
+    // The mixer first, and what the song itself has set goes over it.
+    const state=new Map((this.mix||[]).map(c=>[[c.port,c.channel,c.type,c.data1].join('/'),c]));
     for(const c of this.timeline.controls||[]){
       const key=[c.port,c.channel,c.type,c.type==='control'||c.type==='keypressure'?c.data1:''].join('/');
       if(c.tick<this.position)state.set(key,c);
@@ -4090,7 +4193,33 @@ class AudioEngine {
       }
     }
     const at=this.now()+.02;
-    for(const c of state.values())this.sink.control(c,at*1000);
+    for(const c of state.values())this.control(c,at);
+  }
+  // A controller, at seconds on the clock in use. The built-in synth knows volume,
+  // expression and pan.
+  control(c,at=this.now()){
+    if(this.sink){this.sink.control?.(c,at*1000);return;}
+    if(c.type!=='control'||![7,10,11].includes(c.data1))return;
+    const key=`${c.port}/${c.channel}`;
+    this.levels.set(key,{...this.levels.get(key),[c.data1]:c.data2});
+    if(this.context)this.setOutlet(key,at);
+  }
+  // Each channel that has a level goes out through a gain and a pan of its own.
+  setOutlet(key,at){
+    let outlet=this.outlets.get(key);
+    if(!outlet){
+      const gain=this.context.createGain(),pan=this.context.createStereoPanner?.();
+      if(pan){gain.connect(pan);pan.connect(this.master);}else gain.connect(this.master);
+      this.outlets.set(key,outlet={gain,pan});
+    }
+    const {7:volume=100,11:expression=127,10:place=64}=this.levels.get(key)||{},when=Math.max(at,this.context.currentTime);
+    outlet.gain.gain.setTargetAtTime((volume/100*expression/127)**2,when,.004);
+    outlet.pan?.pan.setTargetAtTime(Math.max(-1,(place-64)/63),when,.004);
+  }
+  outlet(note){
+    const key=`${note.port||'A'}/${note.channel}`;
+    if(this.levels.has(key)&&!this.outlets.has(key))this.setOutlet(key,this.context.currentTime);
+    return this.outlets.get(key)?.gain||this.master;
   }
   getPosition(){
     return this.playing?this.fold(Math.max(this.position,this.ticksIn(this.now()-this.baseTime))):this.position;
@@ -4201,7 +4330,7 @@ class AudioEngine {
       if(cycle>this.cycleIndex){this.cycleIndex=cycle;this.next=0;}
     }
     const send=(note,tick,at)=>{
-      if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);return;}
+      if(note.type){this.control(note,at);return;}
       const length=this.secondsAt(tick+note.length)-this.secondsAt(tick);
       if(at+length>now)this.voice(note,Math.max(at,now),Math.max(.001,length-Math.max(0,now-at)));
     };
@@ -4306,7 +4435,7 @@ class AudioEngine {
     }
     const ctx=this.context;
     if(!ctx||!Number.isFinite(at)||!Number.isFinite(duration)||duration<=0)return;
-    const gain=ctx.createGain();gain.connect(this.master);
+    const gain=ctx.createGain();gain.connect(this.outlet(note));
     const sources=[],nodes=[gain];
     const velocity=Math.max(.02,note.velocity/127);
     let end=at+duration+.3;
@@ -4378,6 +4507,7 @@ return {Ticker,AudioEngine};
 })();
 modules["midi"] = (()=>{
 const {PPQ,compile,controlBytes,channelProgram,sendsProgram,DRUM_CHANNEL} = modules["model"];
+const {mixEvents} = modules["mixer"];
 const {tempoSteps} = modules["tempo"];
 const text=new TextEncoder();
 const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
@@ -4413,6 +4543,11 @@ function exportMidi(song){
       groups.set(`${c.trackId}/controls/${c.port}/${c.channel}`,group);
     }
     group.events.push({tick:c.tick-shift,order:.5,bytes:controlBytes(c)});
+  }
+  // Where the mixer stands goes first, with the first track of its channel.
+  for(const c of mixEvents(song)){
+    const group=[...groups.values()].find(g=>(g.port||'A')===c.port&&g.channel===c.channel);
+    group?.events.push({tick:0,order:-1,bytes:controlBytes(c)});
   }
   const tracks=[conductor];
   const severalPorts=new Set([...groups.values()].map(g=>g.port||'A')).size>1;
@@ -4602,10 +4737,12 @@ class Recorder {
     this.changed = true;
   }
 
-  control(at, {type, data1, data2 = 0}) {
+  // `touch` is a fader: while it is moved, what it did there before goes. `own` is
+  // the port and channel, when they are not those of the track.
+  control(at, {type, data1, data2 = 0, touch = false, own = {}}) {
     const spot = this.place(at, false);
     if (!spot) return;
-    this.takes.push({pass: spot.pass, event: {id: uid('event'), tick: spot.tick, type, data1, data2}});
+    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, data1, data2, ...own}});
     this.changed = true;
   }
 
@@ -4651,8 +4788,16 @@ class Recorder {
       const end = erased.reduce((most, r) => event.tick < r.from ? Math.min(most, r.from) : most, Infinity);
       return event.tick + event.length > end ? {...event, length: end - event.tick} : event;
     };
-    const old = list => this.clear ? [] : list.filter(event => !gone(event));
-    const live = this.takes.filter(t =>
+    // Each stroke of a fader, from its first event to its last.
+    const fader = e => [e.type, e.data1, e.port, e.channel].join('/'), strokes = new Map();
+    for (const {touch, pass, event} of this.takes) if (touch) {
+      const key = `${pass}/${fader(event)}`, s = strokes.get(key) || {pass, fader: fader(event), from: event.tick, to: event.tick};
+      s.from = Math.min(s.from, event.tick); s.to = Math.max(s.to, event.tick); strokes.set(key, s);
+    }
+    const passed = (event, pass) => event.type && strokes.size && [...strokes.values()].some(s =>
+      pass < s.pass && s.fader === fader(event) && event.tick >= s.from && event.tick <= s.to);
+    const old = list => this.clear ? [] : list.filter(event => !gone(event) && !passed(event, -1));
+    const live = this.takes.filter(t => !passed(t.event, t.pass) &&
       !this.wipes.some(w => t.pass < w.pass && t.event.tick >= w.from && t.event.tick < w.to));
     const order = (a, b) => a.tick - b.tick;
     return {
@@ -5644,6 +5789,7 @@ const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUs
 const {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} = modules["drums"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
+const {MIX_CONTROLS,mixStrips,mixName,mixEvent,usualValue,setMix,moveTogether,movementsOf,movementAt,movesFader} = modules["mixer"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
 const {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} = modules["tempo"];
@@ -5741,8 +5887,12 @@ function change(label,fn,joined=false,gently=false){
 function history(back=true){
   if(rec)return undoTake(back);
   const from=back?past:future,to=back?future:past;if(!from.length)return;
+  const mix=JSON.stringify(state.song.mix);
   const step=from.pop();to.push({before:snapshot(),label:step.label});Object.assign(state,step.before);normalizeSelection();
-  syncPorts();engine.setSong(state.song,playbackOptions());render();message(`${back?'Undone':'Redone'}: ${step.label.replace(/\s*[^.]*\bundo\b[^.]*\./gi,'')}`);
+  syncPorts();engine.setSong(state.song,playbackOptions());
+  // The synths hear of it at once when the faders go back.
+  if(mix!==JSON.stringify(state.song.mix)){faderHeld.clear();if(!engine.playing)engine.chase();}
+  render();message(`${back?'Undone':'Redone'}: ${step.label.replace(/\s*[^.]*\bundo\b[^.]*\./gi,'')}`);
 }
 function selectEntry(id){
   const e=entryOf(state.song,id);if(!e)return;
@@ -5814,7 +5964,7 @@ function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eve
 function soundReady(){}
 function render(){
   normalizeSelection();showTempo();$('notesButton').classList.toggle('written',Boolean(state.song.notes));
-  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
+  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();renderMixer();
 }
 function renderArrange(){
   const song=state.song,p=currentPattern(),selected=currentEntry();
@@ -5937,7 +6087,7 @@ function controlRow(c,pos,track){
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
     ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
-    `<td>${type.label}</td><td data-edit="chan">${(c.channel??track.channel)+1}</td>`+
+    `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
     `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`;
 }
@@ -7087,11 +7237,11 @@ async function recordKey(clear){
   if(!midiOut.access&&!state.keys&&MidiOut.supported()){
     try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}catch{/* said below */}
   }
-  if(!state.keys&&!hearing.length&&!pianoShown()){
+  if(!state.keys&&!hearing.length&&!pianoShown()&&$('mixer').hidden){
     openStudio().then(()=>$('recInput').focus());
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
-  if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
+  if(!state.keys&&!hearing.length&&$('mixer').hidden)$('keyboard').scrollIntoView({block:'nearest'});
   // Following a clock, the recording begins when that clock does.
   if(following()&&!engine.playing){
     state.armed=state.armed?false:clear?'clear':true;renderTransport();
@@ -7538,7 +7688,7 @@ const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]]
 const doable=rows=>rows.filter(([,,why,run])=>!run||!why).filter((row,i,all)=>row[3]||all[i+1]?.[3]);
 function rightClick(area,rowsFor){
   area.addEventListener('contextmenu',e=>{
-    if(e.target.closest('input,textarea,select'))return;
+    if(e.target.closest('input:not([type=range]),textarea,select'))return;
     e.preventDefault();
     if(rec)return message('Stop recording first.');
     if(isDragging())return;
@@ -9248,11 +9398,175 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&!e.shiftKey&&['q','g'].includes(e.key.toLowerCase())){e.preventDefault();return timingKey(e.key.toLowerCase()==='q'?'quantize':'groove');}
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return $('trackAccents').onclick();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
   if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
 });
 window.addEventListener('pagehide',()=>engine.stop());
+
+// MIXER. A fader sends at once. Let go, it is where the channel begins from now on;
+// while recording, its movements go into the track instead, and nothing else changes.
+let mixControl=7,mixSpec=null,faderStroke=null;
+const mixGroup=new Set(),mixOthers=new Set();
+// Where a fader was left while the song has movements of its own for it: it stays there
+// until the next of them. 'A:0/7' -> {value, after}
+const faderHeld=new Map();
+let mixRunning=false;
+const mixMoves=number=>{
+  if(mixSpec.timeline!==engine.timeline){mixSpec.timeline=engine.timeline;mixSpec.moves=new Map();}
+  if(!mixSpec.moves.has(number))mixSpec.moves.set(number,movementsOf(engine.timeline,number));
+  return mixSpec.moves.get(number);
+};
+// undefined where neither the mixer nor the song has set anything.
+function faderValue(key,number,tick=engine.getPosition()){
+  const last=movementAt(mixMoves(number).get(key),tick),held=faderHeld.get(`${key}/${number}`);
+  if(held){if(held.after===last?.eventId)return held.value;faderHeld.delete(`${key}/${number}`);}
+  return last?.data2??state.song.mix?.[key]?.[number];
+}
+const stripTitle=strip=>`${strip.port} ${strip.channel+1} ${channelLabel(state.song,strip.port,strip.channel)}`.trim();
+function showMixer(open){
+  $('mixer').hidden=!open;$('openMixer').setAttribute('aria-pressed',String(open));
+  if(open){renderMixer();$('mixer').scrollIntoView({behavior:'auto',block:'nearest'});}
+}
+$('openMixer').onclick=()=>showMixer($('mixer').hidden);
+$('closeMixer').onclick=()=>showMixer(false);
+function renderMixer(){
+  if($('mixer').hidden)return;
+  const strips=mixStrips(state.song);
+  for(const key of mixGroup)if(!strips.some(s=>s.key===key))mixGroup.delete(key);
+  const choices=[...new Set([...MIX_CONTROLS,...mixOthers,mixControl])];
+  $('mixerControl').innerHTML=choices.map(n=>`<option value="${n}"${n===mixControl?' selected':''}>${mixName(n)}</option>`).join('')+'<option value="other">Other\u2026</option>';
+  $('mixerSnaps').innerHTML=(state.song.mixes||[]).map((m,i)=>`<button data-snap="${i}" title="Right-click to rename, replace or delete">${esc(m.name)}</button>`).join('')+
+    `<button id="addSnap" class="quiet-button" title="Keep where ${mixGroup.size?'the grouped faders stand':'all faders stand'}">+ SNAPSHOT</button>`;
+  const shape=JSON.stringify([mixControl,strips.map(stripTitle)]);
+  mixSpec={strips,shape,timeline:null,moves:null,drawn:mixSpec?.shape===shape};
+  if(!mixSpec.drawn&&!faderStroke){
+    $('mixerStrips').innerHTML=strips.map(s=>`<div class="strip" data-strip="${s.key}"><button class="strip-group" title="Click to move it together with others">${s.port} ${s.channel+1}</button><span class="strip-moves" title="The song moves this fader"></span>`+
+      `<input type="range" min="0" max="127" aria-label="${mixName(mixControl)}, ${esc(stripTitle(s))}"><input class="strip-value" inputmode="numeric" aria-label="${mixName(mixControl)} of ${esc(stripTitle(s))}, 0 to 127">`+
+      `<span class="strip-name" title="${esc(stripTitle(s))}">${esc(channelLabel(state.song,s.port,s.channel))||'&nbsp;'}</span></div>`).join('')||'<p class="mixer-none">A channel gets its fader when a track plays on it.</p>';
+    for(const el of $('mixerStrips').querySelectorAll('.strip')){
+      const key=el.dataset.strip,field=el.querySelector('.strip-value');
+      onWheel(field,steps=>{const now=faderValue(key,mixControl)??usualValue(mixControl);strokeFader(key,clamp(now+steps,0,127));endFaderStroke(true);});
+    }
+  }
+  for(const el of $('mixerStrips').querySelectorAll('.strip-group'))el.setAttribute('aria-pressed',String(mixGroup.has(el.parentNode.dataset.strip)));
+  moveFaders(engine.getPosition());
+}
+function moveFaders(tick){
+  if($('mixer').hidden||!mixSpec)return;
+  // Each start and stop puts every channel where the song has it.
+  if(engine.playing!==mixRunning){mixRunning=engine.playing;faderHeld.clear();}
+  for(const el of $('mixerStrips').querySelectorAll('.strip')){
+    const key=el.dataset.strip,[slider,field]=el.querySelectorAll('input');
+    const value=faderValue(key,mixControl,tick),shown=String(value??usualValue(mixControl));
+    el.classList.toggle('unset',value===undefined);
+    el.querySelector('.strip-moves').classList.toggle('on',mixMoves(mixControl).has(key));
+    if(faderStroke?.key!==key&&slider.value!==shown)slider.value=shown;
+    const text=value===undefined?'\u2013':shown;
+    if(document.activeElement!==field&&field.value!==text)field.value=text;
+  }
+}
+// One value out to its channel, and into the recording if there is one.
+function sendFader(key,number,value){
+  const event=mixEvent(key,number,value);
+  engine.control(event);
+  faderHeld.set(`${key}/${number}`,{value,after:movementAt(mixMoves(number).get(key),engine.getPosition())?.eventId});
+  if(!rec?.recorder.capturing)return;
+  const track=recTrack(),{type,data1,data2,port,channel}=event,same=track&&(track.port||'A')===port&&track.channel===channel;
+  rec.recorder.control(engine.tickAt(performance.now())-rec.offset,{type,data1,data2,touch:true,own:same?{}:{port,channel}});
+}
+function strokeFader(key,value,alone=false){
+  if(!faderStroke||faderStroke.key!==key){
+    const keys=mixGroup.has(key)&&!alone?[...mixGroup]:[key];
+    faderStroke={key,number:mixControl,start:new Map(keys.map(k=>[k,faderValue(k,mixControl)??usualValue(mixControl)])),now:new Map()};
+  }
+  for(const moved of moveTogether(faderStroke.start,key,value)){
+    if((faderStroke.now.get(moved.key)??faderStroke.start.get(moved.key))===moved.value&&faderStroke.now.has(moved.key))continue;
+    faderStroke.now.set(moved.key,moved.value);sendFader(moved.key,mixControl,moved.value);
+  }
+}
+function endFaderStroke(turned=false){
+  const s=faderStroke;faderStroke=null;if(!s?.now.size)return;
+  const strip=mixSpec.strips.find(x=>x.key===s.key),changes=[...s.now].map(([key,value])=>({key,number:s.number,value}));
+  const label=`${mixName(s.number)} ${s.now.get(s.key)}: ${changes.length>1?`${changes.length} channels`:strip?stripTitle(strip):s.key}.`;
+  settle(label,changes,turned&&`mix/${s.key}/${s.number}`);
+  const silent=engine.sink?[...new Set(changes.map(c=>c.key.slice(0,1)))].filter(port=>!portConnected(port)):[];
+  if(silent.length)message(`${label} ${silentText(silent)}`);
+}
+function settle(label,changes,turn=''){
+  if(rec?.recorder.capturing)return message(`${label} Recorded in track ${pad(rec.trackId)}.`);
+  // What the song does not move stands where the mixer has it, also after an UNDO.
+  for(const {key,number} of changes)if(!mixMoves(number).has(key))faderHeld.delete(`${key}/${number}`);
+  const fn=()=>setMix(state.song,changes);
+  if(turn)wheelChange(turn,label,fn,true);else change(label,fn,false,true);
+}
+$('mixerStrips').addEventListener('input',e=>{
+  if(e.target.type==='range')strokeFader(e.target.closest('.strip').dataset.strip,Number(e.target.value),faderAlone);});
+let faderAlone=false;
+$('mixerStrips').addEventListener('pointerdown',e=>{faderAlone=e.altKey;});
+$('mixerStrips').addEventListener('change',e=>{
+  const key=e.target.closest('.strip').dataset.strip;
+  if(e.target.type==='range'){endFaderStroke();e.target.blur();return;}
+  const value=readWhole(0,127)(e.target.value.trim());e.target.blur();
+  if(value===null){message('Write a number from 0 to 127.');return moveFaders(engine.getPosition());}
+  strokeFader(key,value);endFaderStroke();
+});
+$('mixerStrips').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.strip-value'))e.target.blur();});
+$('mixerStrips').addEventListener('focusin',e=>{if(e.target.matches('.strip-value'))e.target.select();});
+$('mixerStrips').addEventListener('dblclick',e=>{
+  if(e.target.type!=='range')return;
+  strokeFader(e.target.closest('.strip').dataset.strip,usualValue(mixControl),e.altKey);endFaderStroke();});
+$('mixerStrips').addEventListener('click',e=>{
+  const button=e.target.closest('.strip-group');if(!button)return;
+  const key=button.parentNode.dataset.strip;if(!mixGroup.delete(key))mixGroup.add(key);renderMixer();});
+$('mixerControl').onchange=e=>{
+  const choose=n=>{mixControl=n;mixOthers.add(n);renderMixer();};
+  if(e.target.value!=='other')return choose(Number(e.target.value));
+  renderMixer();
+  askLine({title:'Controller',text:'The number of the controller, 0 to 127.',label:'NUMBER',read:readWhole(0,127),hint:'Write a number from 0 to 127.',run:choose});
+};
+rightClick($('mixerStrips'),e=>{
+  const key=e.target.closest('.strip')?.dataset.strip,strip=mixSpec.strips.find(s=>s.key===key);if(!strip)return [];
+  const number=mixControl,value=faderValue(key,number),track=currentTrack(),moves=(track.controls||[]).filter(movesFader(track,key,number)).length;
+  const everyone=mixSpec.strips.map(s=>({key:s.key,number,value}));
+  return [[stripTitle(strip),mixName(number)],
+    ['All faders like this one',String(value??''),value===undefined?'not set':'',()=>{for(const c of everyone)sendFader(c.key,number,value);settle(`${mixName(number)} ${value} on every channel.`,everyone);}],
+    ['Do not set it','the synth decides',state.song.mix?.[key]?.[number]===undefined?'not set':'',()=>{faderHeld.delete(`${key}/${number}`);
+      change(`${stripTitle(strip)}: ${mixName(number)} is not set.`,()=>setMix(state.song,[{key,number,value:null}]),false,true);}],
+    ['Delete its movements',`${moves} in track ${pad(track.id)}`,moves?'':'none',()=>change(`${moves} movements deleted from track ${pad(track.id)}.`,()=>{
+      const t=currentTrack(),mine=movesFader(t,key,number);t.controls=t.controls.filter(c=>!mine(c));},false,true)]];
+});
+// SNAPSHOTS: every controller the mixer or the song has set, as it stands now, on the
+// grouped channels or on all.
+function mixNow(){
+  const numbers=new Set([mixControl,...Object.values(state.song.mix||{}).flatMap(x=>Object.keys(x).map(Number)),
+    ...(engine.timeline.controls||[]).filter(c=>c.type==='control'&&MIX_CONTROLS.includes(c.data1)).map(c=>c.data1)]);
+  const holder={};
+  setMix(holder,mixSpec.strips.filter(s=>!mixGroup.size||mixGroup.has(s.key)).flatMap(s=>[...numbers].map(number=>({key:s.key,number,value:faderValue(s.key,number)??null}))));
+  return holder.mix||{};
+}
+function recallMix({name,mix}){
+  const changes=Object.entries(mix).flatMap(([key,values])=>Object.entries(values).map(([n,value])=>({key,number:Number(n),value})));
+  for(const c of changes)sendFader(c.key,c.number,c.value);
+  settle(`${name}.`,changes);moveFaders(engine.getPosition());
+}
+$('mixerSnaps').addEventListener('click',e=>{
+  const at=e.target.closest('[data-snap]')?.dataset.snap;
+  if(at!==undefined)return recallMix(state.song.mixes[at]);
+  if(!e.target.closest('#addSnap'))return;
+  const mix=mixNow();if(!Object.keys(mix).length)return message('Move a fader first. There is nothing to keep yet.');
+  const used=new Set((state.song.mixes||[]).map(m=>m.name));let n=1;while(used.has(`Mix ${n}`))n++;
+  change(`Mix ${n} is kept.`,()=>{state.song.mixes=[...(state.song.mixes||[]),{name:`Mix ${n}`,mix}];},false,true);
+});
+rightClick($('mixerSnaps'),e=>{
+  const at=Number(e.target.closest('[data-snap]')?.dataset.snap??-1),snap=state.song.mixes?.[at];if(!snap)return [];
+  const put=(label,next)=>change(label,()=>{state.song.mixes=state.song.mixes.flatMap((m,i)=>i===at?next:[m]);if(!state.song.mixes.length)delete state.song.mixes;},false,true);
+  return [[snap.name,'snapshot'],
+    ['Rename\u2026','','',()=>askLine({title:'Name of the snapshot',text:'At most 24 characters.',label:'NAME',value:snap.name,read:t=>t.slice(0,24)||null,hint:'Write a name.',run:name=>put(`${name}.`,[{...snap,name}])})],
+    ['Replace','with the faders as they stand','',()=>put(`${snap.name} is replaced.`,[{...snap,mix:mixNow()}])],
+    ['Delete','','',()=>put(`${snap.name} deleted.`,[])]];
+});
 
 function frame(now){
   requestAnimationFrame(frame);scrollWhileDragging();scrollTimelineDrag();if(now-lastFrame<45)return;lastFrame=now;
@@ -9272,7 +9586,7 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
-  drawNow(tick,activeIds);
+  drawNow(tick,activeIds);moveFaders(tick);
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
   // Recording stays in its own pattern while the arrangement goes by.
   if(isDragging()){/* nothing may change under the pointer */}

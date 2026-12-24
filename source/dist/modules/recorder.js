@@ -109,10 +109,12 @@ export class Recorder {
     this.changed = true;
   }
 
-  control(at, {type, data1, data2 = 0}) {
+  // `touch` is a fader: while it is moved, what it did there before goes. `own` is
+  // the port and channel, when they are not those of the track.
+  control(at, {type, data1, data2 = 0, touch = false, own = {}}) {
     const spot = this.place(at, false);
     if (!spot) return;
-    this.takes.push({pass: spot.pass, event: {id: uid('event'), tick: spot.tick, type, data1, data2}});
+    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, data1, data2, ...own}});
     this.changed = true;
   }
 
@@ -158,8 +160,16 @@ export class Recorder {
       const end = erased.reduce((most, r) => event.tick < r.from ? Math.min(most, r.from) : most, Infinity);
       return event.tick + event.length > end ? {...event, length: end - event.tick} : event;
     };
-    const old = list => this.clear ? [] : list.filter(event => !gone(event));
-    const live = this.takes.filter(t =>
+    // Each stroke of a fader, from its first event to its last.
+    const fader = e => [e.type, e.data1, e.port, e.channel].join('/'), strokes = new Map();
+    for (const {touch, pass, event} of this.takes) if (touch) {
+      const key = `${pass}/${fader(event)}`, s = strokes.get(key) || {pass, fader: fader(event), from: event.tick, to: event.tick};
+      s.from = Math.min(s.from, event.tick); s.to = Math.max(s.to, event.tick); strokes.set(key, s);
+    }
+    const passed = (event, pass) => event.type && strokes.size && [...strokes.values()].some(s =>
+      pass < s.pass && s.fader === fader(event) && event.tick >= s.from && event.tick <= s.to);
+    const old = list => this.clear ? [] : list.filter(event => !gone(event) && !passed(event, -1));
+    const live = this.takes.filter(t => !passed(t.event, t.pass) &&
       !this.wipes.some(w => t.pass < w.pass && t.event.tick >= w.from && t.event.tick < w.to));
     const order = (a, b) => a.tick - b.tick;
     return {

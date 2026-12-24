@@ -148,3 +148,19 @@ test('Leaving waits for the last note handed over before it is ended',()=>{
   assert.ok(held[0]>150&&held[0]<=205);assert.ok(log.indexOf('hold')<log.lastIndexOf(0x80));assert.equal(log.at(-1),'hold');
   assert.equal(new MidiOut().leave(()=>assert.fail()),undefined,'without a cable nothing is held');
 });
+test('MIXER: a fader is heard at once, kept with one UNDO, and a snapshot brings it back',async()=>{
+  const access=cables('one');
+  await app(access,async({w,$,connect,openStudio})=>{
+    await openStudio();connect('A','one');const sent=access.outputs.get('one').sent;
+    w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'m',bubbles:true}));assert.equal($('mixer').hidden,false);
+    const strip=i=>w.document.querySelectorAll('.strip')[i],value=i=>strip(i).querySelector('.strip-value').value;
+    const drag=(i,...values)=>{const f=strip(i).querySelector('[type=range]');for(const v of values){f.value=v;f.dispatchEvent(new w.Event('input',{bubbles:true}));}f.dispatchEvent(new w.Event('change',{bubbles:true}));};
+    assert.equal(value(0),'\u2013','nothing is sent for a channel nobody has set');
+    sent.length=0;drag(0,90,80);assert.deepEqual(sent,[[0xb0,7,90],[0xb0,7,80]]);assert.equal(value(0),'80');
+    $('addSnap').click();drag(0,20);assert.equal(value(0),'20');
+    w.document.querySelector('[data-snap="0"]').click();assert.equal(value(0),'80');
+    sent.length=0;$('undo').click();assert.equal(value(0),'20');assert.ok(sent.some(m=>String(m)==='176,7,20'),'the synth goes back too');
+    for(const i of [0,1])strip(i).querySelector('.strip-group').click();drag(0,30);assert.deepEqual([value(0),value(1)],['30','110']);
+    $('mixerControl').value='10';$('mixerControl').onchange({target:$('mixerControl')});assert.equal(value(0),'\u2013');
+  });
+});

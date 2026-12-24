@@ -412,7 +412,10 @@ export function repatchChannel(song, fromPort, channel, toPort) {
     delete sounds[from];
   }
   // HYPER EDIT: the names of its drums. And where its drums play.
-  for (const kept of [song.lanes, song.plays]) if (kept?.[from]) {
+  // Its place in the mixer, and the movements recorded for it from there.
+  for (const track of song.patterns.flatMap(p => p.tracks)) for (const event of track.controls || [])
+    if (event.port === fromPort && event.channel === channel) event.port = toPort;
+  for (const kept of [song.lanes, song.plays, song.mix, ...(song.mixes || []).map(m => m.mix)]) if (kept?.[from]) {
     if (!kept[to]) kept[to] = kept[from];
     delete kept[from];
   }
@@ -812,7 +815,7 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
         const tick=entry.start+repeat*period+event.tick+delay;
         if(tick<start||tick<from||tick>=until)continue;
         controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
-          trackId:tr.id,trackName:tr.name,port:tr.port||'A',channel:event.channel??tr.channel});
+          trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
         if(period&&event.tick>=period)continue;

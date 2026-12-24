@@ -1,5 +1,6 @@
+import {cleanMix} from './mixer.js';
 import {isLaneKey} from './hyper.js';
-import {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
+import {PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
 // `spot` follows the check through the song, so a refusal says where the fault is.
@@ -39,7 +40,7 @@ function validate(project){
    if(t.controls!==undefined&&!Array.isArray(t.controls))fail();
    for(const c of t.controls||[]){
     if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!Object.hasOwn(CONTROL_TYPES,c.type)||
-       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15)))fail();
+       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
     eventIds.add(c.id);
    }
   }
@@ -57,6 +58,8 @@ function validate(project){
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
+ spot='MIXER';
+ if((s.mix!==undefined&&!cleanMix(s.mix))||(s.mixes!==undefined&&(!Array.isArray(s.mixes)||s.mixes.some(m=>!object(m)||typeof m.name!=='string'||m.name.length>24||!cleanMix(m.mix)))))fail();
  spot='notes';
  if(s.notes!==undefined&&(typeof s.notes!=='string'||s.notes.length>20000))fail();
  spot='tempo changes';

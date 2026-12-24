@@ -7,6 +7,7 @@ import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasU
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
+import {MIX_CONTROLS,mixStrips,mixName,mixEvent,usualValue,setMix,moveTogether,movementsOf,movementAt,movesFader} from './modules/mixer.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
 import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
@@ -104,8 +105,12 @@ function change(label,fn,joined=false,gently=false){
 function history(back=true){
   if(rec)return undoTake(back);
   const from=back?past:future,to=back?future:past;if(!from.length)return;
+  const mix=JSON.stringify(state.song.mix);
   const step=from.pop();to.push({before:snapshot(),label:step.label});Object.assign(state,step.before);normalizeSelection();
-  syncPorts();engine.setSong(state.song,playbackOptions());render();message(`${back?'Undone':'Redone'}: ${step.label.replace(/\s*[^.]*\bundo\b[^.]*\./gi,'')}`);
+  syncPorts();engine.setSong(state.song,playbackOptions());
+  // The synths hear of it at once when the faders go back.
+  if(mix!==JSON.stringify(state.song.mix)){faderHeld.clear();if(!engine.playing)engine.chase();}
+  render();message(`${back?'Undone':'Redone'}: ${step.label.replace(/\s*[^.]*\bundo\b[^.]*\./gi,'')}`);
 }
 function selectEntry(id){
   const e=entryOf(state.song,id);if(!e)return;
@@ -177,7 +182,7 @@ function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eve
 function soundReady(){}
 function render(){
   normalizeSelection();showTempo();$('notesButton').classList.toggle('written',Boolean(state.song.notes));
-  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
+  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();renderMixer();
 }
 function renderArrange(){
   const song=state.song,p=currentPattern(),selected=currentEntry();
@@ -300,7 +305,7 @@ function controlRow(c,pos,track){
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
     ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
-    `<td>${type.label}</td><td data-edit="chan">${(c.channel??track.channel)+1}</td>`+
+    `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
     `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`;
 }
@@ -1450,11 +1455,11 @@ async function recordKey(clear){
   if(!midiOut.access&&!state.keys&&MidiOut.supported()){
     try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}catch{/* said below */}
   }
-  if(!state.keys&&!hearing.length&&!pianoShown()){
+  if(!state.keys&&!hearing.length&&!pianoShown()&&$('mixer').hidden){
     openStudio().then(()=>$('recInput').focus());
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
-  if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
+  if(!state.keys&&!hearing.length&&$('mixer').hidden)$('keyboard').scrollIntoView({block:'nearest'});
   // Following a clock, the recording begins when that clock does.
   if(following()&&!engine.playing){
     state.armed=state.armed?false:clear?'clear':true;renderTransport();
@@ -1901,7 +1906,7 @@ const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]]
 const doable=rows=>rows.filter(([,,why,run])=>!run||!why).filter((row,i,all)=>row[3]||all[i+1]?.[3]);
 function rightClick(area,rowsFor){
   area.addEventListener('contextmenu',e=>{
-    if(e.target.closest('input,textarea,select'))return;
+    if(e.target.closest('input:not([type=range]),textarea,select'))return;
     e.preventDefault();
     if(rec)return message('Stop recording first.');
     if(isDragging())return;
@@ -3611,11 +3616,175 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&!e.shiftKey&&['q','g'].includes(e.key.toLowerCase())){e.preventDefault();return timingKey(e.key.toLowerCase()==='q'?'quantize':'groove');}
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return $('trackAccents').onclick();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
   if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
 });
 window.addEventListener('pagehide',()=>engine.stop());
+
+// MIXER. A fader sends at once. Let go, it is where the channel begins from now on;
+// while recording, its movements go into the track instead, and nothing else changes.
+let mixControl=7,mixSpec=null,faderStroke=null;
+const mixGroup=new Set(),mixOthers=new Set();
+// Where a fader was left while the song has movements of its own for it: it stays there
+// until the next of them. 'A:0/7' -> {value, after}
+const faderHeld=new Map();
+let mixRunning=false;
+const mixMoves=number=>{
+  if(mixSpec.timeline!==engine.timeline){mixSpec.timeline=engine.timeline;mixSpec.moves=new Map();}
+  if(!mixSpec.moves.has(number))mixSpec.moves.set(number,movementsOf(engine.timeline,number));
+  return mixSpec.moves.get(number);
+};
+// undefined where neither the mixer nor the song has set anything.
+function faderValue(key,number,tick=engine.getPosition()){
+  const last=movementAt(mixMoves(number).get(key),tick),held=faderHeld.get(`${key}/${number}`);
+  if(held){if(held.after===last?.eventId)return held.value;faderHeld.delete(`${key}/${number}`);}
+  return last?.data2??state.song.mix?.[key]?.[number];
+}
+const stripTitle=strip=>`${strip.port} ${strip.channel+1} ${channelLabel(state.song,strip.port,strip.channel)}`.trim();
+function showMixer(open){
+  $('mixer').hidden=!open;$('openMixer').setAttribute('aria-pressed',String(open));
+  if(open){renderMixer();$('mixer').scrollIntoView({behavior:'auto',block:'nearest'});}
+}
+$('openMixer').onclick=()=>showMixer($('mixer').hidden);
+$('closeMixer').onclick=()=>showMixer(false);
+function renderMixer(){
+  if($('mixer').hidden)return;
+  const strips=mixStrips(state.song);
+  for(const key of mixGroup)if(!strips.some(s=>s.key===key))mixGroup.delete(key);
+  const choices=[...new Set([...MIX_CONTROLS,...mixOthers,mixControl])];
+  $('mixerControl').innerHTML=choices.map(n=>`<option value="${n}"${n===mixControl?' selected':''}>${mixName(n)}</option>`).join('')+'<option value="other">Other\u2026</option>';
+  $('mixerSnaps').innerHTML=(state.song.mixes||[]).map((m,i)=>`<button data-snap="${i}" title="Right-click to rename, replace or delete">${esc(m.name)}</button>`).join('')+
+    `<button id="addSnap" class="quiet-button" title="Keep where ${mixGroup.size?'the grouped faders stand':'all faders stand'}">+ SNAPSHOT</button>`;
+  const shape=JSON.stringify([mixControl,strips.map(stripTitle)]);
+  mixSpec={strips,shape,timeline:null,moves:null,drawn:mixSpec?.shape===shape};
+  if(!mixSpec.drawn&&!faderStroke){
+    $('mixerStrips').innerHTML=strips.map(s=>`<div class="strip" data-strip="${s.key}"><button class="strip-group" title="Click to move it together with others">${s.port} ${s.channel+1}</button><span class="strip-moves" title="The song moves this fader"></span>`+
+      `<input type="range" min="0" max="127" aria-label="${mixName(mixControl)}, ${esc(stripTitle(s))}"><input class="strip-value" inputmode="numeric" aria-label="${mixName(mixControl)} of ${esc(stripTitle(s))}, 0 to 127">`+
+      `<span class="strip-name" title="${esc(stripTitle(s))}">${esc(channelLabel(state.song,s.port,s.channel))||'&nbsp;'}</span></div>`).join('')||'<p class="mixer-none">A channel gets its fader when a track plays on it.</p>';
+    for(const el of $('mixerStrips').querySelectorAll('.strip')){
+      const key=el.dataset.strip,field=el.querySelector('.strip-value');
+      onWheel(field,steps=>{const now=faderValue(key,mixControl)??usualValue(mixControl);strokeFader(key,clamp(now+steps,0,127));endFaderStroke(true);});
+    }
+  }
+  for(const el of $('mixerStrips').querySelectorAll('.strip-group'))el.setAttribute('aria-pressed',String(mixGroup.has(el.parentNode.dataset.strip)));
+  moveFaders(engine.getPosition());
+}
+function moveFaders(tick){
+  if($('mixer').hidden||!mixSpec)return;
+  // Each start and stop puts every channel where the song has it.
+  if(engine.playing!==mixRunning){mixRunning=engine.playing;faderHeld.clear();}
+  for(const el of $('mixerStrips').querySelectorAll('.strip')){
+    const key=el.dataset.strip,[slider,field]=el.querySelectorAll('input');
+    const value=faderValue(key,mixControl,tick),shown=String(value??usualValue(mixControl));
+    el.classList.toggle('unset',value===undefined);
+    el.querySelector('.strip-moves').classList.toggle('on',mixMoves(mixControl).has(key));
+    if(faderStroke?.key!==key&&slider.value!==shown)slider.value=shown;
+    const text=value===undefined?'\u2013':shown;
+    if(document.activeElement!==field&&field.value!==text)field.value=text;
+  }
+}
+// One value out to its channel, and into the recording if there is one.
+function sendFader(key,number,value){
+  const event=mixEvent(key,number,value);
+  engine.control(event);
+  faderHeld.set(`${key}/${number}`,{value,after:movementAt(mixMoves(number).get(key),engine.getPosition())?.eventId});
+  if(!rec?.recorder.capturing)return;
+  const track=recTrack(),{type,data1,data2,port,channel}=event,same=track&&(track.port||'A')===port&&track.channel===channel;
+  rec.recorder.control(engine.tickAt(performance.now())-rec.offset,{type,data1,data2,touch:true,own:same?{}:{port,channel}});
+}
+function strokeFader(key,value,alone=false){
+  if(!faderStroke||faderStroke.key!==key){
+    const keys=mixGroup.has(key)&&!alone?[...mixGroup]:[key];
+    faderStroke={key,number:mixControl,start:new Map(keys.map(k=>[k,faderValue(k,mixControl)??usualValue(mixControl)])),now:new Map()};
+  }
+  for(const moved of moveTogether(faderStroke.start,key,value)){
+    if((faderStroke.now.get(moved.key)??faderStroke.start.get(moved.key))===moved.value&&faderStroke.now.has(moved.key))continue;
+    faderStroke.now.set(moved.key,moved.value);sendFader(moved.key,mixControl,moved.value);
+  }
+}
+function endFaderStroke(turned=false){
+  const s=faderStroke;faderStroke=null;if(!s?.now.size)return;
+  const strip=mixSpec.strips.find(x=>x.key===s.key),changes=[...s.now].map(([key,value])=>({key,number:s.number,value}));
+  const label=`${mixName(s.number)} ${s.now.get(s.key)}: ${changes.length>1?`${changes.length} channels`:strip?stripTitle(strip):s.key}.`;
+  settle(label,changes,turned&&`mix/${s.key}/${s.number}`);
+  const silent=engine.sink?[...new Set(changes.map(c=>c.key.slice(0,1)))].filter(port=>!portConnected(port)):[];
+  if(silent.length)message(`${label} ${silentText(silent)}`);
+}
+function settle(label,changes,turn=''){
+  if(rec?.recorder.capturing)return message(`${label} Recorded in track ${pad(rec.trackId)}.`);
+  // What the song does not move stands where the mixer has it, also after an UNDO.
+  for(const {key,number} of changes)if(!mixMoves(number).has(key))faderHeld.delete(`${key}/${number}`);
+  const fn=()=>setMix(state.song,changes);
+  if(turn)wheelChange(turn,label,fn,true);else change(label,fn,false,true);
+}
+$('mixerStrips').addEventListener('input',e=>{
+  if(e.target.type==='range')strokeFader(e.target.closest('.strip').dataset.strip,Number(e.target.value),faderAlone);});
+let faderAlone=false;
+$('mixerStrips').addEventListener('pointerdown',e=>{faderAlone=e.altKey;});
+$('mixerStrips').addEventListener('change',e=>{
+  const key=e.target.closest('.strip').dataset.strip;
+  if(e.target.type==='range'){endFaderStroke();e.target.blur();return;}
+  const value=readWhole(0,127)(e.target.value.trim());e.target.blur();
+  if(value===null){message('Write a number from 0 to 127.');return moveFaders(engine.getPosition());}
+  strokeFader(key,value);endFaderStroke();
+});
+$('mixerStrips').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.strip-value'))e.target.blur();});
+$('mixerStrips').addEventListener('focusin',e=>{if(e.target.matches('.strip-value'))e.target.select();});
+$('mixerStrips').addEventListener('dblclick',e=>{
+  if(e.target.type!=='range')return;
+  strokeFader(e.target.closest('.strip').dataset.strip,usualValue(mixControl),e.altKey);endFaderStroke();});
+$('mixerStrips').addEventListener('click',e=>{
+  const button=e.target.closest('.strip-group');if(!button)return;
+  const key=button.parentNode.dataset.strip;if(!mixGroup.delete(key))mixGroup.add(key);renderMixer();});
+$('mixerControl').onchange=e=>{
+  const choose=n=>{mixControl=n;mixOthers.add(n);renderMixer();};
+  if(e.target.value!=='other')return choose(Number(e.target.value));
+  renderMixer();
+  askLine({title:'Controller',text:'The number of the controller, 0 to 127.',label:'NUMBER',read:readWhole(0,127),hint:'Write a number from 0 to 127.',run:choose});
+};
+rightClick($('mixerStrips'),e=>{
+  const key=e.target.closest('.strip')?.dataset.strip,strip=mixSpec.strips.find(s=>s.key===key);if(!strip)return [];
+  const number=mixControl,value=faderValue(key,number),track=currentTrack(),moves=(track.controls||[]).filter(movesFader(track,key,number)).length;
+  const everyone=mixSpec.strips.map(s=>({key:s.key,number,value}));
+  return [[stripTitle(strip),mixName(number)],
+    ['All faders like this one',String(value??''),value===undefined?'not set':'',()=>{for(const c of everyone)sendFader(c.key,number,value);settle(`${mixName(number)} ${value} on every channel.`,everyone);}],
+    ['Do not set it','the synth decides',state.song.mix?.[key]?.[number]===undefined?'not set':'',()=>{faderHeld.delete(`${key}/${number}`);
+      change(`${stripTitle(strip)}: ${mixName(number)} is not set.`,()=>setMix(state.song,[{key,number,value:null}]),false,true);}],
+    ['Delete its movements',`${moves} in track ${pad(track.id)}`,moves?'':'none',()=>change(`${moves} movements deleted from track ${pad(track.id)}.`,()=>{
+      const t=currentTrack(),mine=movesFader(t,key,number);t.controls=t.controls.filter(c=>!mine(c));},false,true)]];
+});
+// SNAPSHOTS: every controller the mixer or the song has set, as it stands now, on the
+// grouped channels or on all.
+function mixNow(){
+  const numbers=new Set([mixControl,...Object.values(state.song.mix||{}).flatMap(x=>Object.keys(x).map(Number)),
+    ...(engine.timeline.controls||[]).filter(c=>c.type==='control'&&MIX_CONTROLS.includes(c.data1)).map(c=>c.data1)]);
+  const holder={};
+  setMix(holder,mixSpec.strips.filter(s=>!mixGroup.size||mixGroup.has(s.key)).flatMap(s=>[...numbers].map(number=>({key:s.key,number,value:faderValue(s.key,number)??null}))));
+  return holder.mix||{};
+}
+function recallMix({name,mix}){
+  const changes=Object.entries(mix).flatMap(([key,values])=>Object.entries(values).map(([n,value])=>({key,number:Number(n),value})));
+  for(const c of changes)sendFader(c.key,c.number,c.value);
+  settle(`${name}.`,changes);moveFaders(engine.getPosition());
+}
+$('mixerSnaps').addEventListener('click',e=>{
+  const at=e.target.closest('[data-snap]')?.dataset.snap;
+  if(at!==undefined)return recallMix(state.song.mixes[at]);
+  if(!e.target.closest('#addSnap'))return;
+  const mix=mixNow();if(!Object.keys(mix).length)return message('Move a fader first. There is nothing to keep yet.');
+  const used=new Set((state.song.mixes||[]).map(m=>m.name));let n=1;while(used.has(`Mix ${n}`))n++;
+  change(`Mix ${n} is kept.`,()=>{state.song.mixes=[...(state.song.mixes||[]),{name:`Mix ${n}`,mix}];},false,true);
+});
+rightClick($('mixerSnaps'),e=>{
+  const at=Number(e.target.closest('[data-snap]')?.dataset.snap??-1),snap=state.song.mixes?.[at];if(!snap)return [];
+  const put=(label,next)=>change(label,()=>{state.song.mixes=state.song.mixes.flatMap((m,i)=>i===at?next:[m]);if(!state.song.mixes.length)delete state.song.mixes;},false,true);
+  return [[snap.name,'snapshot'],
+    ['Rename\u2026','','',()=>askLine({title:'Name of the snapshot',text:'At most 24 characters.',label:'NAME',value:snap.name,read:t=>t.slice(0,24)||null,hint:'Write a name.',run:name=>put(`${name}.`,[{...snap,name}])})],
+    ['Replace','with the faders as they stand','',()=>put(`${snap.name} is replaced.`,[{...snap,mix:mixNow()}])],
+    ['Delete','','',()=>put(`${snap.name} deleted.`,[])]];
+});
 
 function frame(now){
   requestAnimationFrame(frame);scrollWhileDragging();scrollTimelineDrag();if(now-lastFrame<45)return;lastFrame=now;
@@ -3635,7 +3804,7 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
-  drawNow(tick,activeIds);
+  drawNow(tick,activeIds);moveFaders(tick);
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
   // Recording stays in its own pattern while the arrangement goes by.
   if(isDragging()){/* nothing may change under the pointer */}

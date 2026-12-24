@@ -1,3 +1,4 @@
+import {mixEvents} from './mixer.js';
 import {PPQ,compile,beatTicks,barTicks} from './model.js';
 import {tempoMap} from './tempo.js';
 
@@ -42,6 +43,8 @@ export class AudioEngine {
     this.outside=null;       // the tempo of a clock that is followed, or null
     this.startAt=null;       // when that clock said the first note is, in ms
     this.shift=0;            // how far places fell back when a cycle was set anew
+    this.levels=new Map();   // built-in synth: 'A/0' -> its volume, expression and pan
+    this.outlets=new Map();
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
   }
   // Chrome and Windows give a silent program in the background coarse timers and
@@ -79,7 +82,7 @@ export class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.mix=mixEvents(song);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
@@ -168,8 +171,10 @@ export class AudioEngine {
   // Starting in the middle of a song: every volume, pan, bend and program is first
   // set to what it would have been, had the song played up to here.
   chase(){
-    if(!this.sink?.control)return;
-    const state=new Map();
+    if(this.sink&&!this.sink.control)return;
+    if(!this.sink){this.levels.clear();for(const key of this.outlets.keys())this.setOutlet(key,this.now());}
+    // The mixer first, and what the song itself has set goes over it.
+    const state=new Map((this.mix||[]).map(c=>[[c.port,c.channel,c.type,c.data1].join('/'),c]));
     for(const c of this.timeline.controls||[]){
       const key=[c.port,c.channel,c.type,c.type==='control'||c.type==='keypressure'?c.data1:''].join('/');
       if(c.tick<this.position)state.set(key,c);
@@ -181,7 +186,33 @@ export class AudioEngine {
       }
     }
     const at=this.now()+.02;
-    for(const c of state.values())this.sink.control(c,at*1000);
+    for(const c of state.values())this.control(c,at);
+  }
+  // A controller, at seconds on the clock in use. The built-in synth knows volume,
+  // expression and pan.
+  control(c,at=this.now()){
+    if(this.sink){this.sink.control?.(c,at*1000);return;}
+    if(c.type!=='control'||![7,10,11].includes(c.data1))return;
+    const key=`${c.port}/${c.channel}`;
+    this.levels.set(key,{...this.levels.get(key),[c.data1]:c.data2});
+    if(this.context)this.setOutlet(key,at);
+  }
+  // Each channel that has a level goes out through a gain and a pan of its own.
+  setOutlet(key,at){
+    let outlet=this.outlets.get(key);
+    if(!outlet){
+      const gain=this.context.createGain(),pan=this.context.createStereoPanner?.();
+      if(pan){gain.connect(pan);pan.connect(this.master);}else gain.connect(this.master);
+      this.outlets.set(key,outlet={gain,pan});
+    }
+    const {7:volume=100,11:expression=127,10:place=64}=this.levels.get(key)||{},when=Math.max(at,this.context.currentTime);
+    outlet.gain.gain.setTargetAtTime((volume/100*expression/127)**2,when,.004);
+    outlet.pan?.pan.setTargetAtTime(Math.max(-1,(place-64)/63),when,.004);
+  }
+  outlet(note){
+    const key=`${note.port||'A'}/${note.channel}`;
+    if(this.levels.has(key)&&!this.outlets.has(key))this.setOutlet(key,this.context.currentTime);
+    return this.outlets.get(key)?.gain||this.master;
   }
   getPosition(){
     return this.playing?this.fold(Math.max(this.position,this.ticksIn(this.now()-this.baseTime))):this.position;
@@ -292,7 +323,7 @@ export class AudioEngine {
       if(cycle>this.cycleIndex){this.cycleIndex=cycle;this.next=0;}
     }
     const send=(note,tick,at)=>{
-      if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);return;}
+      if(note.type){this.control(note,at);return;}
       const length=this.secondsAt(tick+note.length)-this.secondsAt(tick);
       if(at+length>now)this.voice(note,Math.max(at,now),Math.max(.001,length-Math.max(0,now-at)));
     };
@@ -397,7 +428,7 @@ export class AudioEngine {
     }
     const ctx=this.context;
     if(!ctx||!Number.isFinite(at)||!Number.isFinite(duration)||duration<=0)return;
-    const gain=ctx.createGain();gain.connect(this.master);
+    const gain=ctx.createGain();gain.connect(this.outlet(note));
     const sources=[],nodes=[gain];
     const velocity=Math.max(.02,note.velocity/127);
     let end=at+duration+.3;

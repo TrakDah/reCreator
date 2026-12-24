@@ -1,4 +1,5 @@
 import {PPQ,compile,controlBytes,channelProgram,sendsProgram,DRUM_CHANNEL} from './model.js';
+import {mixEvents} from './mixer.js';
 import {tempoSteps} from './tempo.js';
 const text=new TextEncoder();
 const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
@@ -34,6 +35,11 @@ export function exportMidi(song){
       groups.set(`${c.trackId}/controls/${c.port}/${c.channel}`,group);
     }
     group.events.push({tick:c.tick-shift,order:.5,bytes:controlBytes(c)});
+  }
+  // Where the mixer stands goes first, with the first track of its channel.
+  for(const c of mixEvents(song)){
+    const group=[...groups.values()].find(g=>(g.port||'A')===c.port&&g.channel===c.channel);
+    group?.events.push({tick:0,order:-1,bytes:controlBytes(c)});
   }
   const tracks=[conductor];
   const severalPorts=new Set([...groups.values()].map(g=>g.port||'A')).size>1;
