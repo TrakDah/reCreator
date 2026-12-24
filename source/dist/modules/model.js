@@ -321,6 +321,11 @@ export function repatchChannel(song, fromPort, channel, toPort) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];
     delete sounds[from];
   }
+  const lanes = song.lanes;   // HYPER EDIT: the names of its drums
+  if (lanes?.[from]) {
+    if (!lanes[to]) lanes[to] = lanes[from];
+    delete lanes[from];
+  }
   return moved;
 }
 

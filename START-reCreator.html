@@ -604,13 +604,40 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .tempo-line{display:block;margin:12px 0 0}#tempoFit{width:100px}
 .mute-cell i{font-style:normal;color:#8c968d}.mute-cell i.has{color:var(--ink);font-weight:700;font-size:20px;line-height:0;vertical-align:-3px}
 .tl-tempo{position:absolute;left:0;width:100%;border-top:2px solid var(--amber,#b8860b);padding:11px 0 0 2px;font-size:9px;line-height:10px;pointer-events:none;font-variant-numeric:tabular-nums}
+
+/* v64: HYPER EDIT */
+.hyper{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:172px max-content;grid-template-rows:22px max-content;align-content:start;background:#f5f6ef}
+.hyper[hidden],.matrix-scroll[hidden],.hyper-tools[hidden]{display:none}
+.hyper svg{display:block}
+.hyper-corner{position:sticky;top:0;left:0;z-index:3;background:var(--soft);border-right:2px solid var(--ink);border-bottom:1px solid var(--ink)}
+#hyperRuler{position:sticky;top:0;z-index:1;background:var(--soft);border-bottom:1px solid var(--ink);font:12px var(--mono);height:22px}
+#hyperNames{position:sticky;left:0;z-index:2;background:var(--paper);border-right:2px solid var(--ink)}
+#hyperLanes{touch-action:none;cursor:crosshair}
+.lane-head{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-content:center;gap:2px 6px;padding:2px 6px 2px 12px;border-bottom:1px solid var(--line)}
+.lane-name{grid-column:1/3;min-height:0;height:18px;line-height:1.1;border:0;background:none;box-shadow:none;padding:1px 2px;text-align:left;font-size:13px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}
+.lane-note{font-size:11px;color:var(--dim);padding-left:2px}
+.lane-grid{height:18px;min-height:0;font-size:11px;padding:0 2px}
+.lane-head.tied::before,.lane-head.tied-up::before{content:"";position:absolute;left:4px;width:4px;top:0;bottom:0;border:solid var(--amber);border-width:0 0 0 3px}
+.lane-head.tied:not(.tied-up)::before{top:30%}
+.lane-head.tied-up:not(.tied)::before{bottom:30%}
+.lane-head.drop-on{box-shadow:inset 0 0 0 2px var(--amber)}
+.lane-head.drop-above{box-shadow:inset 0 3px var(--amber)}
+.lane-head.drop-below{box-shadow:inset 0 -3px var(--amber)}
+.lane-none{padding:14px 10px;font-size:12px;color:var(--dim)}
+.lane-ground{fill:#f5f6ef}.lane-ground.odd{fill:#ebeee4}
+.lane-fine{stroke:#cfd6c7;stroke-width:1}.lane-beat{stroke:#9dac96;stroke-width:1}.lane-bar{stroke:#4a5647;stroke-width:2}.lane-edge{stroke:#5a605e;stroke-width:1}
+.beam{fill:var(--accent)}.beam.selected{fill:#b48736}.beam-hold{fill:var(--accent);opacity:.22;pointer-events:none}
+.hyper-tools{display:inline-flex;gap:6px}
+.hyper-tools button{font-size:11px;min-height:20px;padding:1px 7px}
+.hyper-tools button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+#lineValue{font-size:14px;color:var(--ink)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v63</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v64</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -660,13 +687,13 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
         <button id="showOther" class="modal-button" aria-pressed="true" title="Show controllers, pitch bend, program changes and pressure in the list">OTHER</button>
         <button id="snap" class="modal-button" aria-pressed="true">SNAP</button><button id="midiOut" class="modal-button" aria-pressed="true">MIDI OUT</button>
-        <div class="modal-group" role="group" aria-label="Lower view"><button id="viewMatrix" class="modal-button" aria-pressed="true">MATRIX</button><button id="viewVelocity" class="modal-button" aria-pressed="false">VELOCITY</button></div>
+        <div class="modal-group" role="group" aria-label="Lower view"><button id="viewMatrix" class="modal-button" aria-pressed="true">MATRIX</button><button id="viewVelocity" class="modal-button" aria-pressed="false">VELOCITY</button><button id="viewHyper" class="modal-button" aria-pressed="false" title="A lane for every drum or controller (J)">HYPER EDIT</button></div>
         <label>LOWEST C<select id="lowestC"><option value="0">C−2</option><option value="12">C−1</option><option value="24">C0</option><option value="36">C1</option><option value="48" selected>C2</option><option value="60">C3</option><option value="72">C4</option><option value="84">C5</option></select></label>
       </aside>
       <div class="event-main">
         <div class="event-list-scroll" id="eventListScroll"><table class="event-list"><colgroup><col class="event-time-col"><col class="c-bar"><col class="c-beat"><col class="c-div"><col class="c-tick"><col class="c-status"><col class="c-chan"><col class="c-d1"><col class="c-d2"><col class="c-len"></colgroup><thead><tr><th class="time-th"><div id="eventTimeRuler" class="event-time-ruler" aria-label="One bar"></div><span class="col-splitter" id="colSplitter" role="separator" aria-label="Drag to resize column"></span></th><th>BAR</th><th id="legendBeats">4</th><th id="legendDivs">16</th><th id="legendTicks">768</th><th>STATUS</th><th>CHANNEL</th><th>-1-</th><th>-2-</th><th>LENGTH/INFO</th></tr></thead><tbody id="eventRows"></tbody></table></div>
         <div id="editorSplit" class="editor-split" role="separator" aria-orientation="horizontal" aria-label="Height of the event list" title="Drag to share the height between list and matrix. Double-click resets it." tabindex="0"></div>
-        <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="matrixRange">C2–B6</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
+        <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="hyperTools" class="hyper-tools" hidden><button id="addLane" aria-haspopup="true">+ LANE ▼</button><button id="eachNote" aria-pressed="false" title="A lane for each note, or one for all">EACH NOTE</button></span><span id="matrixRange">C2–B6</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="hyper" class="hyper" hidden><div class="hyper-corner"></div><svg id="hyperRuler" height="22" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg><div id="hyperNames" role="group" aria-label="Lanes"></div><svg id="hyperLanes" role="img" aria-label="Lanes: time to the right, value as height" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
       </div>
     </div>
     
@@ -745,6 +772,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <label class="tempo-line">Between the locators, <span id="tempoFitText"></span>, it lasts <input id="tempoFit" aria-label="Time between the locators" title="Write another time, and the tempo there is changed to fit"></label>
 <p id="tempoNote" class="small-note" role="status"></p>
 <div class="confirm-actions"><button id="tempoDone" class="confirm-go">DONE</button></div></dialog>
+<dialog id="lineDialog" aria-labelledby="lineTitle"><div class="dialog-header"><h2 id="lineTitle"></h2><button id="lineClose" aria-label="Close">×</button></div>
+<div class="confirm-body"><p id="lineText"></p><div class="timing-row"><label><span id="lineLabel"></span><input id="lineValue" size="18" maxlength="24"></label></div>
+<p id="lineError" class="small-note" role="alert"></p>
+<div class="confirm-actions"><button id="lineCancel">CANCEL</button><button id="lineGo" class="confirm-go">OK</button></div></div></dialog>
 <dialog id="noteDialog" aria-labelledby="noteTitle"><div class="dialog-header"><h2 id="noteTitle"></h2><button id="noteClose" aria-label="Close">×</button></div>
 <div class="confirm-body"><p id="noteText"></p>
 <div class="note-values" id="noteValues" role="group" aria-label="Note values"></div>
@@ -775,7 +806,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -1102,6 +1133,11 @@ function repatchChannel(song, fromPort, channel, toPort) {
   if (sounds && sounds[from] !== undefined) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];
     delete sounds[from];
+  }
+  const lanes = song.lanes;   // HYPER EDIT: the names of its drums
+  if (lanes?.[from]) {
+    if (!lanes[to]) lanes[to] = lanes[from];
+    delete lanes[from];
   }
   return moved;
 }
@@ -1627,6 +1663,211 @@ function swapTracks(song, pattern, a, b) {
 
 return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,entryLoops,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
+modules["hyper"] = (()=>{
+const {PPQ,DRUM_CHANNEL,CONTROL_TYPES,CONTROLLER_NAMES,channelKey,channelSound,noteName,uid} = modules["model"];
+
+// HYPER EDIT, chapter 15 of the manual. A lane shows one kind of event in a track:
+// one note, all notes, or one controller. Its key says which:
+//   'note:36', 'note' for all of them, 'control:7', 'keypressure:60', 'bend',
+//   'program', 'pressure'
+// What the user gives a lane belongs to the sound it plays, so it is kept once for
+// each port and channel, and follows that sound through all patterns:
+//   song.lanes = {'A:9': {split, list: [{key, name?, grid?, length?, tied?}]}}
+// `tied` joins a lane to the one below it: the two never sound at the same time.
+
+const DRUM_NAMES = {35: 'Kick 2', 36: 'Kick', 37: 'Side stick', 38: 'Snare', 39: 'Clap', 40: 'Snare 2',
+  41: 'Low tom 2', 42: 'Closed hi-hat', 43: 'Low tom', 44: 'Pedal hi-hat', 45: 'Mid tom 2', 46: 'Open hi-hat',
+  47: 'Mid tom', 48: 'High tom 2', 49: 'Crash', 50: 'High tom', 51: 'Ride', 52: 'China', 53: 'Ride bell',
+  54: 'Tambourine', 55: 'Splash', 56: 'Cowbell', 57: 'Crash 2', 58: 'Vibraslap', 59: 'Ride 2',
+  69: 'Cabasa', 70: 'Maracas', 75: 'Claves'};
+const DRUM_KIT = [49, 51, 46, 42, 50, 47, 43, 39, 38, 36];
+const SAME = PPQ / 16;   // nearer than this is the same place in the bar
+const limit = (n, low, high) => Math.max(low, Math.min(high, Math.round(n)));
+const isNote = event => event.pitch !== undefined;
+const parts = key => { const [type, number] = key.split(':'); return {type, number: number === undefined ? null : Number(number)}; };
+const isNoteLane = key => parts(key).type === 'note';
+const lanePitch = key => isNoteLane(key) ? parts(key).number : null;
+
+function isLaneKey(key) {
+  const {type, number} = parts(String(key));
+  if (String(key).split(':').length > 2) return false;
+  const numbered = Number.isInteger(number) && number >= 0 && number <= 127;
+  if (type === 'note') return number === null || numbered;
+  if (type === 'control' || type === 'keypressure') return numbered;
+  return Object.hasOwn(CONTROL_TYPES, type) && number === null;
+}
+const laneHas = (key, event) => {
+  const {type, number} = parts(key);
+  if (type === 'note') return isNote(event) && (number === null || event.pitch === number);
+  return event.type === type && (number === null || event.data1 === number);
+};
+const keyOf = (event, split) => isNote(event) ? (split ? `note:${event.pitch}` : 'note')
+  : event.type === 'control' || event.type === 'keypressure' ? `${event.type}:${event.data1}` : event.type;
+
+function laneTitle(key, drums = false) {
+  const {type, number} = parts(key);
+  if (type === 'note') return number === null ? 'All notes' : drums && DRUM_NAMES[number] || noteName(number);
+  if (type === 'control') return CONTROLLER_NAMES[number] || `Controller ${number}`;
+  if (type === 'keypressure') return `Pressure ${noteName(number)}`;
+  return {bend: 'Pitch bend', program: 'Program', pressure: 'Channel pressure'}[type];
+}
+function laneNote(key) {
+  const {type, number} = parts(key);
+  return type === 'note' && number !== null ? noteName(number) : type === 'control' ? `CC ${number}` : '';
+}
+
+// ---- values ------------------------------------------------------------------
+const oneByte = event => event.type === 'program' || event.type === 'pressure';
+const valueOf = event => isNote(event) ? event.velocity : oneByte(event) ? event.data1 : event.data2;
+const least = event => isNote(event) ? 1 : 0;
+function withValue(event, value) {
+  const n = limit(value, least(event), 127);
+  if (isNote(event)) return {...event, velocity: n};
+  if (oneByte(event)) return {...event, data1: n};
+  // The fine half of a bend belongs to the old value.
+  return event.type === 'bend' ? {...event, data1: 0, data2: n} : {...event, data2: n};
+}
+function make(key, tick, value, length) {
+  const {type, number} = parts(key);
+  if (type === 'note') return {id: uid('note'), pitch: number, tick, length, velocity: limit(value, 1, 127)};
+  const n = limit(value, 0, 127), one = type === 'program' || type === 'pressure';
+  return {id: uid('control'), tick, type, data1: one ? n : number ?? 0, data2: one ? 0 : n};
+}
+
+// ---- which lanes there are -----------------------------------------------------
+const stored = (song, track) => song.lanes?.[channelKey(track.port, track.channel)];
+const isDrums = (song, track) => track.channel === DRUM_CHANNEL || ['kick', 'snare', 'hihat', 'percussion'].includes(channelSound(song, track));
+const splitsNotes = (song, track) => stored(song, track)?.split ?? isDrums(song, track);
+const RANK = ['note', 'control', 'bend', 'pressure', 'keypressure', 'program'];
+const natural = (a, b) => {
+  const x = parts(a), y = parts(b);
+  return RANK.indexOf(x.type) - RANK.indexOf(y.type) || (x.type === 'note' ? y.number - x.number : x.number - y.number);
+};
+const fitsSplit = (key, split) => !isNoteLane(key) || (lanePitch(key) !== null) === split;
+// The lanes the user has set up come first, in their order. Whatever else the track
+// holds gets a lane by itself, so that nothing in it is out of sight.
+function lanesOf(song, track) {
+  const split = splitsNotes(song, track), list = (stored(song, track)?.list || []).filter(lane => fitsSplit(lane.key, split));
+  const known = new Set(list.map(lane => lane.key));
+  const found = new Set([...track.events, ...(track.controls || [])].map(event => keyOf(event, split)));
+  return [...list.map(lane => ({...lane})), ...[...found].filter(key => !known.has(key)).sort(natural).map(key => ({key}))];
+}
+// Only what has been set is kept.
+const tidy = lane => Object.fromEntries(Object.entries(lane).filter(([, x]) => x !== undefined && x !== '' && x !== false));
+function saveLanes(song, track, lanes) {
+  const split = splitsNotes(song, track), old = stored(song, track);
+  const hidden = (old?.list || []).filter(lane => !fitsSplit(lane.key, split) && !lanes.some(x => x.key === lane.key));
+  (song.lanes ||= {})[channelKey(track.port, track.channel)] = {split, list: [...lanes, ...hidden].map(tidy)};
+}
+function setSplit(song, track, split) {
+  const key = channelKey(track.port, track.channel);
+  (song.lanes ||= {})[key] = {split, list: song.lanes[key]?.list || []};
+}
+function setLane(song, track, key, patch) {
+  const lanes = lanesOf(song, track), lane = lanes.find(x => x.key === key);
+  if (!lane) throw Error('That lane is gone.');
+  Object.assign(lane, patch);
+  saveLanes(song, track, lanes);
+}
+function addLanes(song, track, wanted) {
+  const lanes = lanesOf(song, track), known = new Set(lanes.map(x => x.key));
+  const fresh = wanted.filter(x => !known.has(x.key));
+  if (!fresh.length) throw Error('There is a lane for that already.');
+  saveLanes(song, track, [...lanes, ...fresh]);
+  return fresh.length;
+}
+// The common drums, with the hi-hats kept from sounding together.
+const drumKit = () => DRUM_KIT.map(n => n === 46 ? {key: `note:${n}`, tied: true} : {key: `note:${n}`});
+function removeLane(song, track, key) { saveLanes(song, track, lanesOf(song, track).filter(x => x.key !== key)); }
+function placeLane(song, track, key, index) {
+  const lanes = lanesOf(song, track), from = lanes.findIndex(x => x.key === key);
+  const [lane] = lanes.splice(from, 1);
+  lanes.splice(index > from ? index - 1 : index, 0, lane);
+  saveLanes(song, track, lanes);
+}
+// The other lanes that must be silent when this one sounds.
+function groupOf(lanes, key) {
+  const at = lanes.findIndex(x => x.key === key);
+  if (at < 0) return [];
+  let first = at, last = at;
+  while (first > 0 && lanes[first - 1].tied) first -= 1;
+  while (last < lanes.length - 1 && lanes[last].tied) last += 1;
+  return lanes.slice(first, last + 1).map(x => x.key).filter(x => x !== key && lanePitch(x) !== null);
+}
+
+// ---- editing -------------------------------------------------------------------
+// These take and give back {events, controls}, and never touch what they were given,
+// so that a stroke can be shown while it is drawn and left again with Escape.
+const contents = track => ({events: track.events, controls: track.controls || []});
+const side = key => isNoteLane(key) ? 'events' : 'controls';
+const inLane = (held, key) => held[side(key)].filter(event => laneHas(key, event));
+const mapLane = (held, key, fn) => ({...held, [side(key)]: held[side(key)].map(event => laneHas(key, event) ? fn(event) : event)});
+const dropLane = (held, key, test) => ({...held, [side(key)]: held[side(key)].filter(event => !(laneHas(key, event) && test(event)))});
+const sorted = list => list.slice().sort((a, b) => a.tick - b.tick);
+
+// A piece of a stroke, from one point {tick, value} to the next. With `draw`, every
+// place of the grid on the way gets an event, unless there is one there to change.
+// Otherwise only events that exist change; `reach` is how far a beam sticks out.
+function paint(held, key, from, to, {draw = false, grid = PPQ / 4, phase = 0, reach = 0, length = 24, end = Infinity, silence = []} = {}) {
+  const [a, b] = from.tick <= to.tick ? [from, to] : [to, from];
+  // Standing still, the newest value counts.
+  const at = tick => b.tick - a.tick < 1 ? to.value : a.value + (b.value - a.value) * limit01((tick - a.tick) / (b.tick - a.tick));
+  if (!draw) return mapLane(held, key, event => event.tick >= a.tick - reach && event.tick <= b.tick ? withValue(event, at(event.tick)) : event);
+  const cell = tick => Math.floor((tick - phase) / grid), first = cell(a.tick), last = cell(b.tick), full = new Set();
+  let out = mapLane(held, key, event => {
+    const c = cell(event.tick);
+    if (c < first || c > last) return event;
+    full.add(c);return withValue(event, at(event.tick));
+  });
+  if (key === 'note') return out;   // which note would it be?
+  const fresh = [];
+  for (let c = first; c <= last; c += 1) {
+    const tick = c * grid + phase;
+    if (!full.has(c) && tick >= 0 && tick < end) fresh.push(make(key, tick, at(tick), Math.min(length, end - tick)));
+  }
+  if (!fresh.length) return out;
+  for (const other of silence) out = dropLane(out, other, event => fresh.some(x => Math.abs(x.tick - event.tick) < SAME));
+  return {...out, [side(key)]: sorted([...out[side(key)], ...fresh])};
+}
+const limit01 = n => Math.max(0, Math.min(1, n));
+// Wiping takes away. `only` keeps what lies between the places of that grid.
+function wipe(held, key, from, to, {reach = 0, only = 0} = {}) {
+  const low = Math.min(from, to) - reach, high = Math.max(from, to);
+  return dropLane(held, key, event => event.tick >= low && event.tick <= high && !(only && event.tick % only));
+}
+const raise = (held, key, by) => mapLane(held, key, event => withValue(event, valueOf(event) + by));
+// Never before the start of the pattern, and never past its end.
+const shift = (held, key, by, end = Infinity) => {
+  const out = mapLane(held, key, event => ({...event, tick: limit(event.tick + by, 0, end - 1)}));
+  return {...out, [side(key)]: sorted(out[side(key)])};
+};
+// Another lane's sound for the same rhythm. Values go along: a velocity can become a
+// volume and back.
+function recast(event, key, length) {
+  if (isNote(event) && isNoteLane(key)) return {...event, pitch: lanePitch(key)};
+  const made = make(key, event.tick, valueOf(event), length);
+  return event.channel === undefined || isNoteLane(key) ? made : {...made, channel: event.channel};
+}
+function copyLane(held, from, to, length = 24) {
+  if (to === 'note') throw Error('All notes has no pitch of its own. Copy to one note.');
+  const copies = inLane(held, from).map(event => ({...recast(event, to, length), id: uid(isNoteLane(to) ? 'note' : 'control')}));
+  const out = dropLane(held, to, event => copies.some(x => Math.abs(x.tick - event.tick) < SAME));
+  return {...out, [side(to)]: sorted([...out[side(to)], ...copies])};
+}
+function convertLane(held, from, to, length = 24) {
+  if (to === 'note') throw Error('All notes has no pitch of its own.');
+  const turned = inLane(held, from).map(event => recast(event, to, length)), out = dropLane(held, from, () => true);
+  return {...out, [side(to)]: sorted([...out[side(to)], ...turned])};
+}
+// This lane wins over the others of its group.
+function clearClashes(held, key, group) {
+  const mine = inLane(held, key);
+  return group.reduce((out, other) => dropLane(out, other, event => mine.some(x => Math.abs(x.tick - event.tick) < SAME)), held);
+}
+const howMany = held => held.events.length + held.controls.length;
+
+return {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,isLaneKey,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,saveLanes,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany};
+})();
 modules["tempo"] = (()=>{
 const {PPQ,songTicks} = modules["model"];
 
@@ -1780,6 +2021,7 @@ function readTime(text) {
 return {MIN_BPM,cleanBpm,bpmText,tempoMap,bpmAt,tempoRuling,setTempo,removeTempo,moveTempo,tempoSteps,insertTempoTime,cutTempoTime,repeatTempoTime,fitTime,timeText,readTime};
 })();
 modules["rson"] = (()=>{
+const {isLaneKey} = modules["hyper"];
 const {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
@@ -1841,6 +2083,11 @@ function validate(project){
  spot='tempo changes';
  if(s.tempos!==undefined&&(!Array.isArray(s.tempos)||s.tempos.some((t,i)=>!object(t)||!Number.isSafeInteger(t.tick)||(i>0&&t.tick<=s.tempos[i-1].tick)||
     !Number.isFinite(t.bpm)||t.bpm<1||t.bpm>1000||(t.glide!==undefined&&typeof t.glide!=='boolean'))))fail();
+ spot='HYPER EDIT lanes';
+ if(s.lanes!==undefined&&(!object(s.lanes)||Object.entries(s.lanes).some(([key,x])=>!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||!object(x)||typeof x.split!=='boolean'||
+    !Array.isArray(x.list)||new Set(x.list.map(l=>l?.key)).size!==x.list.length||x.list.some(l=>!object(l)||typeof l.key!=='string'||!isLaneKey(l.key)||
+      (l.name!==undefined&&(typeof l.name!=='string'||l.name.length>24))||(l.grid!==undefined&&!integer(l.grid,1,768))||
+      (l.length!==undefined&&!integer(l.length,1,1e6))||(l.tied!==undefined&&l.tied!==true)))))fail();
  spot='MIDI STUDIO';
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
  if(s.channelSounds!==undefined&&(!object(s.channelSounds)||Object.entries(s.channelSounds).some(([key,value])=>!/^([A-F]):([0-9]|1[0-5])$/.test(key)||!(Number.isInteger(value)&&value>=0&&value<=127)&&!['piano','bass','percussion'].includes(value))))fail();
@@ -4959,7 +5206,8 @@ const {saveRson,openRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
-const {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} = modules["hyper"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
@@ -5084,6 +5332,7 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
 }
 // Bring a note into the matrix: other octaves if need be, then its place in time.
 function revealInMatrix(id){
+  if(state.lowerView==='hyper')return revealInHyper(id);
   const n=currentTrack().events.find(x=>x.id===id);if(!n||!matrixSpec)return;
   if(state.lowerView==='matrix'&&(n.pitch<state.lowestC||n.pitch>state.lowestC+59)){
     const options=[...$('lowestC').options].map(o=>Number(o.value));
@@ -5102,7 +5351,7 @@ function markSelection(){
     if(el.dataset.picked!==undefined)el.dataset.picked=on?'1':'0';}
   $('deleteNote').disabled=!selection.size;
 }
-function resetEditorScroll(){$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
+function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
 function render(){
   normalizeSelection();showTempo();
@@ -5277,6 +5526,12 @@ function noteBoxes(n){
     grip:{x,y:long?y+height-5:y+height,width,height:long?5:4}};
 }
 function renderMatrix(){
+  const hyper=state.lowerView==='hyper';
+  for(const [id,shown] of [['matrixScroll',!hyper],['hyper',hyper],['hyperTools',hyper]])$(id).hidden=!shown;
+  if(hyper){
+    $('lowerHeading').textContent='HYPER EDIT';$('lowestC').disabled=true;$('keyboard').style.display='none';
+    return renderHyper();
+  }
   const p=currentPattern(),track=currentTrack(),tickEnd=editorTicks(state.song,p);
   const min=state.lowestC,max=Math.min(127,min+59);
   const width=640,label=28,height=editorBars(state.song,p)*state.song.beatsPerBar*44*state.zoom,count=max-min+1,cell=(width-label)/count,scale=height/tickEnd;
@@ -6688,6 +6943,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('deleteNote').click();}
     else if(e.key==='o'||e.key==='O'){e.preventDefault();$('soloTrack').click();}
     else if(e.key==='h'||e.key==='H'){e.preventDefault();toggleHide();}
+    else if(e.key==='j'||e.key==='J'){e.preventDefault();setLowerView(state.lowerView==='hyper'?'matrix':'hyper');}
     return;
   }
   if((e.key==='Delete'||e.key==='Insert')&&inArrange(e.target)){
@@ -7024,7 +7280,9 @@ function splitLine(which){
 }
 function newSong(){
   engine.stop();
+  const own=startSong();
   change('New song. UNDO brings the old one back.',()=>{
+    if(own)return useStart(own);
     const song=createDemo();   // for the shape of a song; its music goes
     const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
     if(state.song.studio){blank.studio=clone(state.song.studio);}
@@ -7798,8 +8056,10 @@ $('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.targ
 $('lowestC').onchange=e=>{state.lowestC=Number(e.target.value);renderMatrix();};
 function setLowerView(view){state.lowerView=view;
   $('viewMatrix').setAttribute('aria-pressed',String(view==='matrix'));
-  $('viewVelocity').setAttribute('aria-pressed',String(view==='velocity'));renderMatrix();}
+  $('viewVelocity').setAttribute('aria-pressed',String(view==='velocity'));
+  $('viewHyper').setAttribute('aria-pressed',String(view==='hyper'));renderMatrix();if(state.noteId)revealInMatrix(state.noteId);}
 $('viewMatrix').onclick=()=>setLowerView('matrix');
+$('viewHyper').onclick=()=>setLowerView('hyper');
 $('viewVelocity').onclick=()=>setLowerView('velocity');
 $('appendPattern').onclick=()=>{
   const selected=currentEntry();
@@ -8021,7 +8281,7 @@ function heldEvents(id){
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
 }
-const isDragging=()=>Boolean(beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
+const isDragging=()=>Boolean(stroke||laneDrag?.moved||beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
 // lies off the grid leaves its time alone.
 const snapMove=(tick,delta,step)=>Math.abs(delta)<step/2?0:Math.round((tick+delta)/step)*step-tick;
@@ -8402,9 +8662,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&beamDrag){e.preventDefault();finishBeamDrag(true);return;}
   if(e.key==='Escape'&&arrangeDrag){e.preventDefault();finishArrangeDrag(true);return;}
   if(arrangeDrag?.moved)return;
-  if(e.key==='Escape'&&cancelMatrixDrag()){e.preventDefault();return;}
+  if(e.key==='Escape'&&(endStroke(true)||endLaneDrag(true)||cancelMatrixDrag())){e.preventDefault();return;}
   if(e.key==='Escape'&&timeDrag){e.preventDefault();finishTimeDrag(true);return;}
-  if(timeDrag)return;
+  if(timeDrag||stroke)return;
   if($('help').open)return;
   const input=e.target.closest('input,select,textarea,[contenteditable]');
   // In a field where something has been typed, Ctrl Z belongs to the typing.
@@ -8473,7 +8733,8 @@ function frame(now){
   const activePattern=activeEntries.find(e=>e.patternId===state.patternId);
   const local=state.scope==='pattern'?tick:activePattern?tick-activePattern.start:null;
   const line=$('matrixPlayhead');
-  if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}}
+  if(state.lowerView==='hyper'){moveHyperPlayhead(local);}
+  else   if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}}
   if(state.follow&&engine.playing&&!isDragging()){
     const target=activeNotes[0];
     if(target){
@@ -8481,7 +8742,7 @@ function frame(now){
       if(row){const r=row.getBoundingClientRect(),a=area.getBoundingClientRect();
         if(r.top<a.top+34)area.scrollTop+=r.top-a.top-35;else if(r.bottom>a.bottom)area.scrollTop+=r.bottom-a.bottom+18;}
     }
-    if(local!==null&&matrixSpec){const y=local*matrixSpec.scale,area=$('matrixScroll');
+    if(local!==null&&matrixSpec&&state.lowerView!=='hyper'){const y=local*matrixSpec.scale,area=$('matrixScroll');
       if(y<area.scrollTop||y>area.scrollTop+area.clientHeight-25)area.scrollTop=Math.max(0,y-35);}
   }
 }
@@ -8554,6 +8815,334 @@ $('matrix').addEventListener('pointerleave',leaveMatrix);
 const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);
 placeBelowBar();
 if(typeof ResizeObserver==='function')new ResizeObserver(placeBelowBar).observe($('topbar'));
+
+// HYPER EDIT, chapter 15 of the manual: a lane for every drum or controller, with time
+// to the right and the value as height. Drawing on empty ground puts in new events on
+// the lane's grid; a stroke that begins on an event only changes those that are there.
+// The right button wipes them out, and Ctrl moves the whole lane up or down.
+const HYPER_GRIDS=[24,32,48,64,96,128,192];
+let hyperSpec=null,stroke=null,laneDrag=null;
+const laneGrid=lane=>lane?.grid||state.grid;
+const laneLength=lane=>lane?.length||24;
+const laneName=lane=>lane.name||laneTitle(lane.key,isDrums(state.song,currentTrack()));
+const continuous=key=>!isNoteLane(key);
+function laneBeams(held,lane,index){
+  const {scale,laneHeight:h,tickEnd}=hyperSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick);
+  const top=index*h,room=h-8,out=[],wide=clamp(laneGrid(lane)*scale*.8,3,14);
+  events.forEach((n,i)=>{
+    const x=n.tick*scale,next=events.slice(i+1,i+9).find(m=>m.tick>n.tick)?.tick??Infinity,gap=(Math.min(next,tickEnd)-n.tick)*scale;
+    const tall=Math.max(2,valueOf(n)/127*room),y=top+h-3-tall;
+    // A controller stays where it is until the next one, so its level is drawn on.
+    if(continuous(lane.key))out.push(`<rect class="beam-hold" x="${x}" y="${y}" width="${Math.max(1,gap)}" height="${tall}"/>`);
+    out.push(`<rect class="beam${selection.has(n.id)?' selected':''}" data-beam="${n.id}" x="${x}" y="${y}" width="${Math.max(2,Math.min(wide,gap-1))}" height="${tall}"/>`);
+  });
+  return out.join('');
+}
+function renderHyper(){
+  const p=currentPattern(),track=currentTrack(),song=state.song,tickEnd=editorTicks(song,p),lanes=lanesOf(song,track),split=splitsNotes(song,track);
+  const area=$('hyper'),scale=.3*state.zoom,width=Math.ceil(tickEnd*scale),free=area.clientHeight-22;
+  const laneHeight=clamp(Math.floor(free/Math.max(1,lanes.length))||0,46,110),height=lanes.length*laneHeight;
+  hyperSpec={lanes,scale,width,laneHeight,height,tickEnd};
+  $('eachNote').setAttribute('aria-pressed',String(split));
+  $('hyperNames').innerHTML=lanes.map((lane,i)=>{
+    const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
+    return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
+      `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
+      `<span class="lane-note">${name===note?'':esc(note)}</span>`+
+      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select></div>`;
+  }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
+  const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
+  for(let tick=0;tick<tickEnd;tick+=beat){
+    const x=tick*scale,onBar=tick%bar===0;
+    ruler.push(`<path d="M${x} ${onBar?0:13}V22" stroke="#4a5647" stroke-width="${onBar?2:1}"/>`);
+    if(onBar)ruler.push(`<text x="${x+5}" y="15">${Math.floor(tick/bar)+1}</text>`);
+  }
+  lanes.forEach((lane,i)=>{
+    const lines={fine:[],beat:[],bar:[]},y=i*laneHeight,step=laneGrid(lane);
+    // Closer than this the lines would only be a grey haze.
+    if(step*scale>=5)for(let tick=0;tick<=tickEnd;tick+=step)if(tick%beat)lines.fine.push(`M${tick*scale} ${y}v${laneHeight}`);
+    for(let tick=0;tick<=tickEnd;tick+=beat)lines[tick%bar?'beat':'bar'].push(`M${tick*scale} ${y}v${laneHeight}`);
+    ground.push(`<rect class="lane-ground${i%2?' odd':''}" y="${y}" width="${width}" height="${laneHeight}"/><path class="lane-fine" d="${lines.fine.join('')}"/><path class="lane-beat" d="${lines.beat.join('')}"/><path class="lane-bar" d="${lines.bar.join('')}"/>`+
+      `<g data-beams="${i}">${laneBeams(contents(track),lane,i)}</g><path class="lane-edge" d="M0 ${y+laneHeight-.5}H${width}"/>`);
+  });
+  $('hyperRuler').innerHTML=ruler.join('');$('hyperRuler').setAttribute('width',width);
+  const svg=$('hyperLanes');svg.setAttribute('width',width);svg.setAttribute('height',height);
+  svg.innerHTML=ground.join('')+`<line id="hyperPlayhead" class="matrix-playhead" y1="0" y2="${height}" visibility="hidden"/>`;
+  if(!stroke)hyperRest();
+}
+const quantizeText=ticks=>QUANTIZE_STEPS.find(s=>s.ticks===ticks)?.label||String(ticks);
+function moveHyperPlayhead(local){
+  const line=$('hyperPlayhead');if(!line||!hyperSpec)return;
+  const shown=engine.playing&&local!==null&&local<hyperSpec.tickEnd;line.setAttribute('visibility',shown?'visible':'hidden');if(!shown)return;
+  const x=local*hyperSpec.scale,area=$('hyper');line.setAttribute('x1',x);line.setAttribute('x2',x);
+  if(!state.follow||isDragging())return;
+  const room=area.clientWidth-$('hyperNames').offsetWidth;
+  if(x<area.scrollLeft||x>area.scrollLeft+room-20)area.scrollLeft=Math.max(0,x-20);
+}
+function hyperRest(){$('matrixRange').textContent=hyperSpec?.lanes.length?`${hyperSpec.lanes.length} lane${hyperSpec.lanes.length===1?'':'s'}`:'';}
+function revealInHyper(id){
+  const track=currentTrack(),n=track.events.find(x=>x.id===id)||currentControl(id);if(!n||!hyperSpec)return;
+  const area=$('hyper'),x=n.tick*hyperSpec.scale,names=$('hyperNames').offsetWidth,room=area.clientWidth-names;
+  if(x<area.scrollLeft||x>area.scrollLeft+room-20)area.scrollLeft=Math.max(0,x-room/3);
+  const i=hyperSpec.lanes.findIndex(lane=>laneHas(lane.key,n)),y=i*hyperSpec.laneHeight;
+  if(i>=0&&(y<area.scrollTop||y+hyperSpec.laneHeight>area.scrollTop+area.clientHeight-22))area.scrollTop=Math.max(0,y-hyperSpec.laneHeight);
+}
+function hyperPoint(e,index=null){
+  const box=$('hyperLanes').getBoundingClientRect(),{scale,laneHeight:h,tickEnd,lanes}=hyperSpec,y=e.clientY-box.top;
+  const i=index??Math.floor(y/h);
+  return {i,lane:lanes[i],y,tick:clamp((e.clientX-box.left)/scale,0,tickEnd-1),value:clamp(Math.round(((i+1)*h-3-y)/(h-8)*127),0,127)};
+}
+function beamAt(point){
+  const {scale}=hyperSpec,wide=clamp(laneGrid(point.lane)*scale*.8,3,14)/scale,near=3/scale;
+  return inLane(contents(currentTrack()),point.lane.key).filter(n=>point.tick>=n.tick-near&&point.tick<=n.tick+wide).sort((a,b)=>b.tick-a.tick)[0];
+}
+const changedIn=(a,b)=>a.events!==b.events||a.controls!==b.controls;
+$('hyperLanes').addEventListener('contextmenu',e=>e.preventDefault());
+$('hyperLanes').addEventListener('pointerdown',e=>{
+  if(stroke||!hyperSpec||e.button!==0&&e.button!==2)return;
+  const point=hyperPoint(e),lane=point.lane;if(!lane)return;
+  e.preventDefault();$('hyperLanes').setPointerCapture?.(e.pointerId);
+  const hit=beamAt(point),raising=e.button===0&&(e.ctrlKey||e.metaKey),grid=laneGrid(lane);
+  const start=contents(currentTrack());
+  stroke={pointer:e.pointerId,i:point.i,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
+    mode:e.button===2?'wipe':raising?'raise':'paint',draw:!hit||continuous(lane.key),
+    phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*hyperSpec.scale*.8,3,14)/hyperSpec.scale,
+    silence:groupOf(hyperSpec.lanes,lane.key),still:Boolean(hit)};
+  // A click on an event only selects it. Its value changes once the pointer moves.
+  if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
+});
+function strokeTo(point,level=false){
+  const s=stroke,{lane}=s;
+  if(s.mode==='wipe')s.held=wipe(s.held,lane.key,s.last.tick,point.tick,{reach:s.reach,only:s.only});
+  else if(s.mode==='raise'){s.by=Math.round((s.first.y-point.y)/(hyperSpec.laneHeight-8)*127);s.held=raise(s.start,lane.key,s.by);}
+  else{
+    const at={...point,value:level?s.level??=s.last.value:point.value};if(!level)s.level=null;
+    s.held=paint(s.held,lane.key,s.last,at,{draw:s.draw,grid:s.grid,phase:s.phase,reach:s.reach,length:laneLength(lane),end:hyperSpec.tickEnd,silence:s.silence});
+    point=at;
+  }
+  s.last=point;
+  hyperSpec.lanes.forEach((other,i)=>{if(i===s.i||s.silence.includes(other.key))$('hyperLanes').querySelector(`[data-beams="${i}"]`).innerHTML=laneBeams(s.held,other,i);});
+  hyperReadout(point,s);
+}
+function hyperReadout(point,s=null){
+  const place=formatPosition(state.song,Math.floor(point.tick/laneGrid(point.lane))*laneGrid(point.lane),state.grid);
+  $('matrixRange').textContent=s?.mode==='raise'?`${laneName(point.lane)}: all ${signed(s.by)}`:`${laneName(point.lane)} at ${place}: ${s?.mode==='wipe'?'delete':point.value}`;
+}
+$('hyperLanes').addEventListener('pointermove',e=>{
+  if(!hyperSpec)return;
+  if(!stroke){const at=hyperPoint(e);if(at.lane)hyperReadout(at);return;}
+  if(stroke.pointer!==e.pointerId)return;
+  const point=hyperPoint(e,stroke.i);
+  if(stroke.still){
+    if(Math.abs(point.y-stroke.first.y)<3&&Math.abs(point.tick-stroke.first.tick)*hyperSpec.scale<3)return;
+    stroke.still=false;
+  }
+  strokeTo(point,e.shiftKey);
+});
+$('hyperLanes').addEventListener('pointerleave',()=>{if(!stroke)hyperRest();});
+function endStroke(cancel=false){
+  if(!stroke)return false;
+  const s=stroke;stroke=null;
+  if(cancel){renderHyper();return true;}
+  const track=currentTrack(),name=laneName(s.lane);
+  if(s.still&&s.mode==='paint'){selectNote(s.hit.id,!s.hit.type,false,true);return true;}
+  // Something else may have changed the track meanwhile, such as an UNDO by key.
+  if(!changedIn(s.start,s.held)||s.start.events!==track.events)renderHyper();
+  else{
+    const before=howMany(s.start),after=howMany(s.held),old=new Set([...s.start.events,...s.start.controls].map(n=>n.id));
+    const fresh=[...s.held.events,...s.held.controls].filter(n=>!old.has(n.id));
+    if(s.mode==='wipe'&&before===after){renderHyper();return true;}
+    change(s.mode==='wipe'?`${name}: ${before-after} deleted.`:s.mode==='raise'?`${name}: all ${signed(s.by)}.`:fresh.length?`${name}: ${fresh.length} added.`:`${name} changed.`,
+      ()=>{writeLanes(s.held);if(fresh.length===1){selection=new Set([fresh[0].id]);state.noteId=fresh[0].id;}});
+    if(fresh.length===1&&!fresh[0].type&&!engine.playing)sound(fresh[0].pitch+track.transpose,fresh[0].velocity+track.velocityOffset,fresh[0].length,track.instrument);
+  }
+  return true;
+}
+function writeLanes(held){const track=currentTrack();track.events=held.events;if(held.controls.length||track.controls)track.controls=held.controls;}
+window.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId)endStroke();});
+window.addEventListener('pointercancel',e=>{if(stroke?.pointer===e.pointerId)endStroke(true);if(laneDrag?.pointer===e.pointerId)endLaneDrag(true);});
+window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
+$('hyper').addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();if(stroke)return;
+  // The place under the pointer stays there.
+  const area=$('hyper'),x=e.clientX-$('hyperLanes').getBoundingClientRect().left,old=hyperSpec.scale;
+  setZoom(state.zoom*(e.deltaY<0?1.2:1/1.2));
+  area.scrollLeft+=x*(hyperSpec.scale/old-1);
+},{passive:false});
+
+// The names. Dropped on a lane, the events are copied there; between two lanes, the
+// lane itself moves.
+const laneOfHead=el=>hyperSpec?.lanes.find(x=>x.key===el?.closest?.('[data-lane]')?.dataset.lane);
+$('hyperNames').addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.target.closest('.lane-name'))return;
+  laneDrag={pointer:e.pointerId,lane:laneOfHead(e.target),y:e.clientY,moved:false,to:null};
+});
+window.addEventListener('pointermove',e=>{
+  if(laneDrag?.pointer!==e.pointerId)return;
+  if(!laneDrag.moved&&Math.abs(e.clientY-laneDrag.y)<5)return;
+  e.preventDefault();laneDrag.moved=true;
+  const box=$('hyperLanes').getBoundingClientRect(),at=(e.clientY-box.top)/hyperSpec.laneHeight,i=clamp(Math.floor(at),0,hyperSpec.lanes.length-1),part=at-i;
+  const edge=part<.25||part>.75,own=hyperSpec.lanes[i].key===laneDrag.lane.key;
+  laneDrag.to=edge?{index:part<.5?i:i+1}:own?null:{key:hyperSpec.lanes[i].key};
+  [...$('hyperNames').children].forEach((el,n)=>{
+    el.classList.toggle('drop-on',laneDrag.to?.key===el.dataset.lane);
+    el.classList.toggle('drop-above',laneDrag.to?.index===n);
+    el.classList.toggle('drop-below',laneDrag.to?.index===n+1&&n===hyperSpec.lanes.length-1);});
+});
+window.addEventListener('pointerup',e=>{if(laneDrag?.pointer===e.pointerId)endLaneDrag();});
+let laneClick=null;
+function endLaneDrag(cancel=false){
+  if(!laneDrag)return false;
+  const {lane,moved,to}=laneDrag;laneDrag=null;
+  if(cancel){if(moved)renderHyper();return true;}
+  if(!moved){
+    // The second click of a pair renames.
+    const now=performance.now(),again=laneClick?.key===lane.key&&now-laneClick.at<450;
+    laneClick=again?null:{key:lane.key,at:now};
+    if(again)renameLane(lane);else selectLane(lane);
+    return true;
+  }
+  const from=hyperSpec.lanes.findIndex(x=>x.key===lane.key);
+  if(to?.key){
+    const target=hyperSpec.lanes.find(x=>x.key===to.key),count=inLane(contents(currentTrack()),lane.key).length;
+    if(!count){renderHyper();message(`${laneName(lane)} has no events to copy.`);return true;}
+    change(`${count} copied from ${laneName(lane)} to ${laneName(target)}.`,()=>writeLanes(copyLane(contents(currentTrack()),lane.key,to.key,laneLength(target))));
+  }else if(to&&to.index!==from&&to.index!==from+1)change(`${laneName(lane)} moved.`,()=>placeLane(state.song,currentTrack(),lane.key,to.index));
+  else renderHyper();
+  return true;
+}
+function selectLane(lane){
+  const mine=inLane(contents(currentTrack()),lane.key);
+  selection=new Set(mine.map(n=>n.id));state.noteId=mine[0]?.id||null;
+  renderEvents();revealSelectedRow();
+  message(mine.length?`${laneName(lane)}: ${mine.length} selected.`:`${laneName(lane)} is empty here.`);
+}
+$('hyperNames').addEventListener('keydown',e=>{
+  if(!e.target.closest('.lane-name'))return;
+  if(e.key==='Enter'){e.preventDefault();selectLane(laneOfHead(e.target));}
+  else if(e.key==='F2'){e.preventDefault();renameLane(laneOfHead(e.target));}
+});
+$('hyperNames').addEventListener('change',e=>{
+  const lane=laneOfHead(e.target),grid=Number(e.target.value);if(!lane||!grid)return;
+  change(`${laneName(lane)}: new events on ${quantizeText(grid)}.`,()=>setLane(state.song,currentTrack(),lane.key,{grid}));
+});
+
+// One line asked for in a small window.
+let lineAsk=null;
+function askLine(ask){
+  lineAsk=ask;$('lineTitle').textContent=ask.title.toUpperCase();$('lineText').textContent=ask.text;$('lineLabel').textContent=ask.label;
+  $('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
+}
+function answerLine(){
+  const value=lineAsk.read($('lineValue').value.trim());
+  if(value===null){$('lineError').textContent=lineAsk.hint;return;}
+  $('lineDialog').close();lineAsk.run(value);
+}
+$('lineGo').onclick=answerLine;
+$('lineValue').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();answerLine();}};
+$('lineClose').onclick=$('lineCancel').onclick=()=>$('lineDialog').close();
+const readWhole=(low,high)=>text=>{const n=Number(text.replace('\u2212','-'));return text&&Number.isInteger(n)&&n>=low&&n<=high?n:null;};
+const readPitch=text=>/^\d+$/.test(text)?readWhole(0,127)(text):noteNumber(text);
+
+function renameLane(lane){
+  askLine({title:'Name of the lane',text:`${laneNote(lane.key)||laneTitle(lane.key)} on ${currentTrack().port||'A'} ${currentTrack().channel+1}, in every pattern. Leave it empty for the usual name.`.trim(),
+    label:'NAME',value:lane.name||'',read:text=>text.slice(0,24),hint:'',
+    run:name=>change(name?`Lane named ${name}.`:'The lane has its usual name.',()=>setLane(state.song,currentTrack(),lane.key,{name}))});
+}
+// Every kind of lane there can be, as menus: `use` gets the key that was chosen.
+function laneChoices(use,notes=true){
+  const drum=()=>Object.entries(DRUM_NAMES).map(([n,name])=>[name,noteName(Number(n)),'',()=>use(`note:${n}`,name)]);
+  const controller=()=>[...Object.entries(CONTROLLER_NAMES).map(([n,name])=>[name,`CC ${n}`,'',()=>use(`control:${n}`)]),
+    ['Other\u2026','','',()=>askLine({title:'Controller',text:'The number of the controller, 0 to 127.',label:'NUMBER',read:readWhole(0,127),hint:'Write a number from 0 to 127.',run:n=>use(`control:${n}`)})]];
+  return [
+    ...(notes?[more('Drum sound','by its usual place',drum),
+      ['Note\u2026','such as C1','',()=>askLine({title:'Note',text:'A note such as C1, or its number.',label:'NOTE',read:readPitch,hint:'Write a note such as C1, or a number up to 127.',run:n=>use(`note:${n}`)})]]:[]),
+    more('Controller','volume, pan, modulation',controller),
+    ['Pitch bend','','',()=>use('bend')],
+    ['Channel pressure','','',()=>use('pressure')],
+    ['Program change','','',()=>use('program')],
+  ];
+}
+// Off the drum channel a lane goes by its note, so a drum put there brings its name.
+const drumLaneName=key=>isDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
+function addLane(keys,label){
+  const wantsSplit=keys.some(k=>lanePitch(k.key)!==null);
+  change(label,()=>{const track=currentTrack();if(wantsSplit&&!splitsNotes(state.song,track))setSplit(state.song,track,true);addLanes(state.song,track,keys);});
+  $('hyper').scrollTop=$('hyper').scrollHeight;
+}
+dropDown($('addLane'),()=>{
+  const track=currentTrack(),missing=drumKit().some(x=>!lanesOf(state.song,track).some(y=>y.key===x.key));
+  return [
+    ['NEW LANE',`for channel ${track.port||'A'} ${track.channel+1}`],
+    ['Whole drum kit',`${DRUM_KIT.length} lanes, usual places`,missing?'':'all there',()=>addLane(drumKit().map(x=>({...x,name:drumLaneName(x.key)})),'Drum kit laid out.')],
+    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,isDrums(state.song,track))} has a lane.`)),
+  ];
+});
+$('eachNote').onclick=()=>{
+  const track=currentTrack(),split=!splitsNotes(state.song,track);
+  change(split?'Each note has its own lane.':'All notes share one lane.',()=>setSplit(state.song,currentTrack(),split));
+};
+rightClick($('hyperNames'),e=>{
+  const lane=laneOfHead(e.target);if(!lane)return [];
+  const {lanes}=hyperSpec,below=lanes[lanes.indexOf(lane)+1],held=contents(currentTrack()),count=inLane(held,lane.key).length;
+  const single=lanePitch(lane.key)!==null,group=groupOf(lanes,lane.key),clashes=howMany(held)-howMany(clearClashes(held,lane.key,group));
+  const none=count?'':'empty',end=hyperSpec.tickEnd;
+  return [
+    [laneName(lane).toUpperCase(),`${count} event${count===1?'':'s'}`],
+    ['Length of new notes\u2026',formatLength(laneLength(lane)),single?'':'no notes',()=>askLine({title:'Length of new notes',text:LENGTH_HELP,label:'LENGTH',value:formatLength(laneLength(lane)),
+      read:parseLength,hint:LENGTH_HELP,run:length=>change('New notes get this length.',()=>setLane(state.song,currentTrack(),lane.key,{length}))})],
+    [lane.tied?`May sound with ${below?laneName(below):''}`:`Never sounds with ${below?laneName(below):''}`,'the lane below',single&&below&&lanePitch(below.key)!==null?'':'not notes',
+      ()=>change(lane.tied?'They may sound together.':'Drawing one now takes away the other.',()=>setLane(state.song,currentTrack(),lane.key,{tied:!lane.tied}))],
+    ['Clear clashes',`${clashes} in other lanes`,clashes?'':'none',()=>change(`${clashes} deleted where ${laneName(lane)} sounds.`,()=>writeLanes(clearClashes(contents(currentTrack()),lane.key,group)))],
+    ['Earlier or later\u2026','in ticks',none,()=>askLine({title:'Earlier or later',text:'Moves every event in this lane. A sixteenth is 48 ticks. Minus is earlier.',label:'TICKS',value:'0',
+      read:readWhole(-768,768),hint:'Write a number from -768 to 768.',run:n=>{if(n)change(`${laneName(lane)} moved ${signed(n)} ticks.`,()=>writeLanes(shift(contents(currentTrack()),lane.key,n,end)));}})],
+    more('Turn into','the events, not the lane',()=>laneChoices(key=>{
+      if(key===lane.key)return;
+      change(`${count} turned into ${laneTitle(key,isDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
+    ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>removeLane(state.song,currentTrack(),lane.key))],
+  ];
+});
+
+// THE SONG EVERYTHING STARTS FROM. On the Atari that was AUTOLOAD.SON on the program
+// disk (manual, chapter 28). A page may not read a file by itself, so the browser
+// keeps it. New begins from it too.
+const START_STORE='recreator.start';
+function startSong(){
+  try{const text=localStorage.getItem(START_STORE);return text?openRson(text):null;}
+  catch(error){message(`Your start song could not be read: ${error.message}`);return null;}
+}
+// The setup is all but the music: an empty pattern with the tracks of this one.
+function setupOnly(song,pattern){
+  const {title,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
+  const first=ensurePattern(bare,1);
+  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,events:[],loop:0}));
+  addEntry(bare,first.id,'A',0);
+  return bare;
+}
+function keepStart(whole){
+  try{
+    const song=whole?state.song:setupOnly(state.song,currentPattern());
+    localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:state.leftLocator,rightLocator:state.rightLocator}:{}));
+    message(whole?'reCreator and New start with this whole song from now on.':'reCreator and New start with this setup from now on.');
+  }catch(error){message(`Not kept: ${error.name==='QuotaExceededError'?'the browser has no room for it.':error.message}`);}
+}
+function useStart(found){
+  Object.assign(state,{file:{},song:found.song,leftLocator:found.session.leftLocator,rightLocator:found.session.rightLocator,trackId:1,noteId:null,scope:'arrange'});
+  state.entryId=state.song.arrangement[0]?.id||null;state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
+  reserveSongIds(state.song);
+}
+const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
+rightClick($('newSong'),()=>[
+  ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
+  ['This whole song','notes and all','',()=>keepStart(true)],
+  ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
+]);
+{
+  const found=startSong();
+  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');}
+}
 
 render();requestAnimationFrame(frame);
 

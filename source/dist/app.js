@@ -2,7 +2,8 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
@@ -127,6 +128,7 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
 }
 // Bring a note into the matrix: other octaves if need be, then its place in time.
 function revealInMatrix(id){
+  if(state.lowerView==='hyper')return revealInHyper(id);
   const n=currentTrack().events.find(x=>x.id===id);if(!n||!matrixSpec)return;
   if(state.lowerView==='matrix'&&(n.pitch<state.lowestC||n.pitch>state.lowestC+59)){
     const options=[...$('lowestC').options].map(o=>Number(o.value));
@@ -145,7 +147,7 @@ function markSelection(){
     if(el.dataset.picked!==undefined)el.dataset.picked=on?'1':'0';}
   $('deleteNote').disabled=!selection.size;
 }
-function resetEditorScroll(){$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
+function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
 function render(){
   normalizeSelection();showTempo();
@@ -320,6 +322,12 @@ function noteBoxes(n){
     grip:{x,y:long?y+height-5:y+height,width,height:long?5:4}};
 }
 function renderMatrix(){
+  const hyper=state.lowerView==='hyper';
+  for(const [id,shown] of [['matrixScroll',!hyper],['hyper',hyper],['hyperTools',hyper]])$(id).hidden=!shown;
+  if(hyper){
+    $('lowerHeading').textContent='HYPER EDIT';$('lowestC').disabled=true;$('keyboard').style.display='none';
+    return renderHyper();
+  }
   const p=currentPattern(),track=currentTrack(),tickEnd=editorTicks(state.song,p);
   const min=state.lowestC,max=Math.min(127,min+59);
   const width=640,label=28,height=editorBars(state.song,p)*state.song.beatsPerBar*44*state.zoom,count=max-min+1,cell=(width-label)/count,scale=height/tickEnd;
@@ -1731,6 +1739,7 @@ document.addEventListener('keydown',e=>{
     if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('deleteNote').click();}
     else if(e.key==='o'||e.key==='O'){e.preventDefault();$('soloTrack').click();}
     else if(e.key==='h'||e.key==='H'){e.preventDefault();toggleHide();}
+    else if(e.key==='j'||e.key==='J'){e.preventDefault();setLowerView(state.lowerView==='hyper'?'matrix':'hyper');}
     return;
   }
   if((e.key==='Delete'||e.key==='Insert')&&inArrange(e.target)){
@@ -2067,7 +2076,9 @@ function splitLine(which){
 }
 function newSong(){
   engine.stop();
+  const own=startSong();
   change('New song. UNDO brings the old one back.',()=>{
+    if(own)return useStart(own);
     const song=createDemo();   // for the shape of a song; its music goes
     const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
     if(state.song.studio){blank.studio=clone(state.song.studio);}
@@ -2841,8 +2852,10 @@ $('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.targ
 $('lowestC').onchange=e=>{state.lowestC=Number(e.target.value);renderMatrix();};
 function setLowerView(view){state.lowerView=view;
   $('viewMatrix').setAttribute('aria-pressed',String(view==='matrix'));
-  $('viewVelocity').setAttribute('aria-pressed',String(view==='velocity'));renderMatrix();}
+  $('viewVelocity').setAttribute('aria-pressed',String(view==='velocity'));
+  $('viewHyper').setAttribute('aria-pressed',String(view==='hyper'));renderMatrix();if(state.noteId)revealInMatrix(state.noteId);}
 $('viewMatrix').onclick=()=>setLowerView('matrix');
+$('viewHyper').onclick=()=>setLowerView('hyper');
 $('viewVelocity').onclick=()=>setLowerView('velocity');
 $('appendPattern').onclick=()=>{
   const selected=currentEntry();
@@ -3064,7 +3077,7 @@ function heldEvents(id){
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
 }
-const isDragging=()=>Boolean(beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
+const isDragging=()=>Boolean(stroke||laneDrag?.moved||beamDrag||timeDrag||dragNote||lenDrag||velDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
 // lies off the grid leaves its time alone.
 const snapMove=(tick,delta,step)=>Math.abs(delta)<step/2?0:Math.round((tick+delta)/step)*step-tick;
@@ -3445,9 +3458,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&beamDrag){e.preventDefault();finishBeamDrag(true);return;}
   if(e.key==='Escape'&&arrangeDrag){e.preventDefault();finishArrangeDrag(true);return;}
   if(arrangeDrag?.moved)return;
-  if(e.key==='Escape'&&cancelMatrixDrag()){e.preventDefault();return;}
+  if(e.key==='Escape'&&(endStroke(true)||endLaneDrag(true)||cancelMatrixDrag())){e.preventDefault();return;}
   if(e.key==='Escape'&&timeDrag){e.preventDefault();finishTimeDrag(true);return;}
-  if(timeDrag)return;
+  if(timeDrag||stroke)return;
   if($('help').open)return;
   const input=e.target.closest('input,select,textarea,[contenteditable]');
   // In a field where something has been typed, Ctrl Z belongs to the typing.
@@ -3516,7 +3529,8 @@ function frame(now){
   const activePattern=activeEntries.find(e=>e.patternId===state.patternId);
   const local=state.scope==='pattern'?tick:activePattern?tick-activePattern.start:null;
   const line=$('matrixPlayhead');
-  if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}}
+  if(state.lowerView==='hyper'){moveHyperPlayhead(local);}
+  else   if(line&&matrixSpec){const visible=engine.playing&&local!==null&&local<matrixSpec.tickEnd;line.setAttribute('visibility',visible?'visible':'hidden');if(visible){line.setAttribute('y1',String(local*matrixSpec.scale));line.setAttribute('y2',String(local*matrixSpec.scale));}}
   if(state.follow&&engine.playing&&!isDragging()){
     const target=activeNotes[0];
     if(target){
@@ -3524,7 +3538,7 @@ function frame(now){
       if(row){const r=row.getBoundingClientRect(),a=area.getBoundingClientRect();
         if(r.top<a.top+34)area.scrollTop+=r.top-a.top-35;else if(r.bottom>a.bottom)area.scrollTop+=r.bottom-a.bottom+18;}
     }
-    if(local!==null&&matrixSpec){const y=local*matrixSpec.scale,area=$('matrixScroll');
+    if(local!==null&&matrixSpec&&state.lowerView!=='hyper'){const y=local*matrixSpec.scale,area=$('matrixScroll');
       if(y<area.scrollTop||y>area.scrollTop+area.clientHeight-25)area.scrollTop=Math.max(0,y-35);}
   }
 }
@@ -3597,5 +3611,333 @@ $('matrix').addEventListener('pointerleave',leaveMatrix);
 const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);
 placeBelowBar();
 if(typeof ResizeObserver==='function')new ResizeObserver(placeBelowBar).observe($('topbar'));
+
+// HYPER EDIT, chapter 15 of the manual: a lane for every drum or controller, with time
+// to the right and the value as height. Drawing on empty ground puts in new events on
+// the lane's grid; a stroke that begins on an event only changes those that are there.
+// The right button wipes them out, and Ctrl moves the whole lane up or down.
+const HYPER_GRIDS=[24,32,48,64,96,128,192];
+let hyperSpec=null,stroke=null,laneDrag=null;
+const laneGrid=lane=>lane?.grid||state.grid;
+const laneLength=lane=>lane?.length||24;
+const laneName=lane=>lane.name||laneTitle(lane.key,isDrums(state.song,currentTrack()));
+const continuous=key=>!isNoteLane(key);
+function laneBeams(held,lane,index){
+  const {scale,laneHeight:h,tickEnd}=hyperSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick);
+  const top=index*h,room=h-8,out=[],wide=clamp(laneGrid(lane)*scale*.8,3,14);
+  events.forEach((n,i)=>{
+    const x=n.tick*scale,next=events.slice(i+1,i+9).find(m=>m.tick>n.tick)?.tick??Infinity,gap=(Math.min(next,tickEnd)-n.tick)*scale;
+    const tall=Math.max(2,valueOf(n)/127*room),y=top+h-3-tall;
+    // A controller stays where it is until the next one, so its level is drawn on.
+    if(continuous(lane.key))out.push(`<rect class="beam-hold" x="${x}" y="${y}" width="${Math.max(1,gap)}" height="${tall}"/>`);
+    out.push(`<rect class="beam${selection.has(n.id)?' selected':''}" data-beam="${n.id}" x="${x}" y="${y}" width="${Math.max(2,Math.min(wide,gap-1))}" height="${tall}"/>`);
+  });
+  return out.join('');
+}
+function renderHyper(){
+  const p=currentPattern(),track=currentTrack(),song=state.song,tickEnd=editorTicks(song,p),lanes=lanesOf(song,track),split=splitsNotes(song,track);
+  const area=$('hyper'),scale=.3*state.zoom,width=Math.ceil(tickEnd*scale),free=area.clientHeight-22;
+  const laneHeight=clamp(Math.floor(free/Math.max(1,lanes.length))||0,46,110),height=lanes.length*laneHeight;
+  hyperSpec={lanes,scale,width,laneHeight,height,tickEnd};
+  $('eachNote').setAttribute('aria-pressed',String(split));
+  $('hyperNames').innerHTML=lanes.map((lane,i)=>{
+    const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
+    return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
+      `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
+      `<span class="lane-note">${name===note?'':esc(note)}</span>`+
+      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select></div>`;
+  }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
+  const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
+  for(let tick=0;tick<tickEnd;tick+=beat){
+    const x=tick*scale,onBar=tick%bar===0;
+    ruler.push(`<path d="M${x} ${onBar?0:13}V22" stroke="#4a5647" stroke-width="${onBar?2:1}"/>`);
+    if(onBar)ruler.push(`<text x="${x+5}" y="15">${Math.floor(tick/bar)+1}</text>`);
+  }
+  lanes.forEach((lane,i)=>{
+    const lines={fine:[],beat:[],bar:[]},y=i*laneHeight,step=laneGrid(lane);
+    // Closer than this the lines would only be a grey haze.
+    if(step*scale>=5)for(let tick=0;tick<=tickEnd;tick+=step)if(tick%beat)lines.fine.push(`M${tick*scale} ${y}v${laneHeight}`);
+    for(let tick=0;tick<=tickEnd;tick+=beat)lines[tick%bar?'beat':'bar'].push(`M${tick*scale} ${y}v${laneHeight}`);
+    ground.push(`<rect class="lane-ground${i%2?' odd':''}" y="${y}" width="${width}" height="${laneHeight}"/><path class="lane-fine" d="${lines.fine.join('')}"/><path class="lane-beat" d="${lines.beat.join('')}"/><path class="lane-bar" d="${lines.bar.join('')}"/>`+
+      `<g data-beams="${i}">${laneBeams(contents(track),lane,i)}</g><path class="lane-edge" d="M0 ${y+laneHeight-.5}H${width}"/>`);
+  });
+  $('hyperRuler').innerHTML=ruler.join('');$('hyperRuler').setAttribute('width',width);
+  const svg=$('hyperLanes');svg.setAttribute('width',width);svg.setAttribute('height',height);
+  svg.innerHTML=ground.join('')+`<line id="hyperPlayhead" class="matrix-playhead" y1="0" y2="${height}" visibility="hidden"/>`;
+  if(!stroke)hyperRest();
+}
+const quantizeText=ticks=>QUANTIZE_STEPS.find(s=>s.ticks===ticks)?.label||String(ticks);
+function moveHyperPlayhead(local){
+  const line=$('hyperPlayhead');if(!line||!hyperSpec)return;
+  const shown=engine.playing&&local!==null&&local<hyperSpec.tickEnd;line.setAttribute('visibility',shown?'visible':'hidden');if(!shown)return;
+  const x=local*hyperSpec.scale,area=$('hyper');line.setAttribute('x1',x);line.setAttribute('x2',x);
+  if(!state.follow||isDragging())return;
+  const room=area.clientWidth-$('hyperNames').offsetWidth;
+  if(x<area.scrollLeft||x>area.scrollLeft+room-20)area.scrollLeft=Math.max(0,x-20);
+}
+function hyperRest(){$('matrixRange').textContent=hyperSpec?.lanes.length?`${hyperSpec.lanes.length} lane${hyperSpec.lanes.length===1?'':'s'}`:'';}
+function revealInHyper(id){
+  const track=currentTrack(),n=track.events.find(x=>x.id===id)||currentControl(id);if(!n||!hyperSpec)return;
+  const area=$('hyper'),x=n.tick*hyperSpec.scale,names=$('hyperNames').offsetWidth,room=area.clientWidth-names;
+  if(x<area.scrollLeft||x>area.scrollLeft+room-20)area.scrollLeft=Math.max(0,x-room/3);
+  const i=hyperSpec.lanes.findIndex(lane=>laneHas(lane.key,n)),y=i*hyperSpec.laneHeight;
+  if(i>=0&&(y<area.scrollTop||y+hyperSpec.laneHeight>area.scrollTop+area.clientHeight-22))area.scrollTop=Math.max(0,y-hyperSpec.laneHeight);
+}
+function hyperPoint(e,index=null){
+  const box=$('hyperLanes').getBoundingClientRect(),{scale,laneHeight:h,tickEnd,lanes}=hyperSpec,y=e.clientY-box.top;
+  const i=index??Math.floor(y/h);
+  return {i,lane:lanes[i],y,tick:clamp((e.clientX-box.left)/scale,0,tickEnd-1),value:clamp(Math.round(((i+1)*h-3-y)/(h-8)*127),0,127)};
+}
+function beamAt(point){
+  const {scale}=hyperSpec,wide=clamp(laneGrid(point.lane)*scale*.8,3,14)/scale,near=3/scale;
+  return inLane(contents(currentTrack()),point.lane.key).filter(n=>point.tick>=n.tick-near&&point.tick<=n.tick+wide).sort((a,b)=>b.tick-a.tick)[0];
+}
+const changedIn=(a,b)=>a.events!==b.events||a.controls!==b.controls;
+$('hyperLanes').addEventListener('contextmenu',e=>e.preventDefault());
+$('hyperLanes').addEventListener('pointerdown',e=>{
+  if(stroke||!hyperSpec||e.button!==0&&e.button!==2)return;
+  const point=hyperPoint(e),lane=point.lane;if(!lane)return;
+  e.preventDefault();$('hyperLanes').setPointerCapture?.(e.pointerId);
+  const hit=beamAt(point),raising=e.button===0&&(e.ctrlKey||e.metaKey),grid=laneGrid(lane);
+  const start=contents(currentTrack());
+  stroke={pointer:e.pointerId,i:point.i,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
+    mode:e.button===2?'wipe':raising?'raise':'paint',draw:!hit||continuous(lane.key),
+    phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*hyperSpec.scale*.8,3,14)/hyperSpec.scale,
+    silence:groupOf(hyperSpec.lanes,lane.key),still:Boolean(hit)};
+  // A click on an event only selects it. Its value changes once the pointer moves.
+  if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
+});
+function strokeTo(point,level=false){
+  const s=stroke,{lane}=s;
+  if(s.mode==='wipe')s.held=wipe(s.held,lane.key,s.last.tick,point.tick,{reach:s.reach,only:s.only});
+  else if(s.mode==='raise'){s.by=Math.round((s.first.y-point.y)/(hyperSpec.laneHeight-8)*127);s.held=raise(s.start,lane.key,s.by);}
+  else{
+    const at={...point,value:level?s.level??=s.last.value:point.value};if(!level)s.level=null;
+    s.held=paint(s.held,lane.key,s.last,at,{draw:s.draw,grid:s.grid,phase:s.phase,reach:s.reach,length:laneLength(lane),end:hyperSpec.tickEnd,silence:s.silence});
+    point=at;
+  }
+  s.last=point;
+  hyperSpec.lanes.forEach((other,i)=>{if(i===s.i||s.silence.includes(other.key))$('hyperLanes').querySelector(`[data-beams="${i}"]`).innerHTML=laneBeams(s.held,other,i);});
+  hyperReadout(point,s);
+}
+function hyperReadout(point,s=null){
+  const place=formatPosition(state.song,Math.floor(point.tick/laneGrid(point.lane))*laneGrid(point.lane),state.grid);
+  $('matrixRange').textContent=s?.mode==='raise'?`${laneName(point.lane)}: all ${signed(s.by)}`:`${laneName(point.lane)} at ${place}: ${s?.mode==='wipe'?'delete':point.value}`;
+}
+$('hyperLanes').addEventListener('pointermove',e=>{
+  if(!hyperSpec)return;
+  if(!stroke){const at=hyperPoint(e);if(at.lane)hyperReadout(at);return;}
+  if(stroke.pointer!==e.pointerId)return;
+  const point=hyperPoint(e,stroke.i);
+  if(stroke.still){
+    if(Math.abs(point.y-stroke.first.y)<3&&Math.abs(point.tick-stroke.first.tick)*hyperSpec.scale<3)return;
+    stroke.still=false;
+  }
+  strokeTo(point,e.shiftKey);
+});
+$('hyperLanes').addEventListener('pointerleave',()=>{if(!stroke)hyperRest();});
+function endStroke(cancel=false){
+  if(!stroke)return false;
+  const s=stroke;stroke=null;
+  if(cancel){renderHyper();return true;}
+  const track=currentTrack(),name=laneName(s.lane);
+  if(s.still&&s.mode==='paint'){selectNote(s.hit.id,!s.hit.type,false,true);return true;}
+  // Something else may have changed the track meanwhile, such as an UNDO by key.
+  if(!changedIn(s.start,s.held)||s.start.events!==track.events)renderHyper();
+  else{
+    const before=howMany(s.start),after=howMany(s.held),old=new Set([...s.start.events,...s.start.controls].map(n=>n.id));
+    const fresh=[...s.held.events,...s.held.controls].filter(n=>!old.has(n.id));
+    if(s.mode==='wipe'&&before===after){renderHyper();return true;}
+    change(s.mode==='wipe'?`${name}: ${before-after} deleted.`:s.mode==='raise'?`${name}: all ${signed(s.by)}.`:fresh.length?`${name}: ${fresh.length} added.`:`${name} changed.`,
+      ()=>{writeLanes(s.held);if(fresh.length===1){selection=new Set([fresh[0].id]);state.noteId=fresh[0].id;}});
+    if(fresh.length===1&&!fresh[0].type&&!engine.playing)sound(fresh[0].pitch+track.transpose,fresh[0].velocity+track.velocityOffset,fresh[0].length,track.instrument);
+  }
+  return true;
+}
+function writeLanes(held){const track=currentTrack();track.events=held.events;if(held.controls.length||track.controls)track.controls=held.controls;}
+window.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId)endStroke();});
+window.addEventListener('pointercancel',e=>{if(stroke?.pointer===e.pointerId)endStroke(true);if(laneDrag?.pointer===e.pointerId)endLaneDrag(true);});
+window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
+$('hyper').addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();if(stroke)return;
+  // The place under the pointer stays there.
+  const area=$('hyper'),x=e.clientX-$('hyperLanes').getBoundingClientRect().left,old=hyperSpec.scale;
+  setZoom(state.zoom*(e.deltaY<0?1.2:1/1.2));
+  area.scrollLeft+=x*(hyperSpec.scale/old-1);
+},{passive:false});
+
+// The names. Dropped on a lane, the events are copied there; between two lanes, the
+// lane itself moves.
+const laneOfHead=el=>hyperSpec?.lanes.find(x=>x.key===el?.closest?.('[data-lane]')?.dataset.lane);
+$('hyperNames').addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.target.closest('.lane-name'))return;
+  laneDrag={pointer:e.pointerId,lane:laneOfHead(e.target),y:e.clientY,moved:false,to:null};
+});
+window.addEventListener('pointermove',e=>{
+  if(laneDrag?.pointer!==e.pointerId)return;
+  if(!laneDrag.moved&&Math.abs(e.clientY-laneDrag.y)<5)return;
+  e.preventDefault();laneDrag.moved=true;
+  const box=$('hyperLanes').getBoundingClientRect(),at=(e.clientY-box.top)/hyperSpec.laneHeight,i=clamp(Math.floor(at),0,hyperSpec.lanes.length-1),part=at-i;
+  const edge=part<.25||part>.75,own=hyperSpec.lanes[i].key===laneDrag.lane.key;
+  laneDrag.to=edge?{index:part<.5?i:i+1}:own?null:{key:hyperSpec.lanes[i].key};
+  [...$('hyperNames').children].forEach((el,n)=>{
+    el.classList.toggle('drop-on',laneDrag.to?.key===el.dataset.lane);
+    el.classList.toggle('drop-above',laneDrag.to?.index===n);
+    el.classList.toggle('drop-below',laneDrag.to?.index===n+1&&n===hyperSpec.lanes.length-1);});
+});
+window.addEventListener('pointerup',e=>{if(laneDrag?.pointer===e.pointerId)endLaneDrag();});
+let laneClick=null;
+function endLaneDrag(cancel=false){
+  if(!laneDrag)return false;
+  const {lane,moved,to}=laneDrag;laneDrag=null;
+  if(cancel){if(moved)renderHyper();return true;}
+  if(!moved){
+    // The second click of a pair renames.
+    const now=performance.now(),again=laneClick?.key===lane.key&&now-laneClick.at<450;
+    laneClick=again?null:{key:lane.key,at:now};
+    if(again)renameLane(lane);else selectLane(lane);
+    return true;
+  }
+  const from=hyperSpec.lanes.findIndex(x=>x.key===lane.key);
+  if(to?.key){
+    const target=hyperSpec.lanes.find(x=>x.key===to.key),count=inLane(contents(currentTrack()),lane.key).length;
+    if(!count){renderHyper();message(`${laneName(lane)} has no events to copy.`);return true;}
+    change(`${count} copied from ${laneName(lane)} to ${laneName(target)}.`,()=>writeLanes(copyLane(contents(currentTrack()),lane.key,to.key,laneLength(target))));
+  }else if(to&&to.index!==from&&to.index!==from+1)change(`${laneName(lane)} moved.`,()=>placeLane(state.song,currentTrack(),lane.key,to.index));
+  else renderHyper();
+  return true;
+}
+function selectLane(lane){
+  const mine=inLane(contents(currentTrack()),lane.key);
+  selection=new Set(mine.map(n=>n.id));state.noteId=mine[0]?.id||null;
+  renderEvents();revealSelectedRow();
+  message(mine.length?`${laneName(lane)}: ${mine.length} selected.`:`${laneName(lane)} is empty here.`);
+}
+$('hyperNames').addEventListener('keydown',e=>{
+  if(!e.target.closest('.lane-name'))return;
+  if(e.key==='Enter'){e.preventDefault();selectLane(laneOfHead(e.target));}
+  else if(e.key==='F2'){e.preventDefault();renameLane(laneOfHead(e.target));}
+});
+$('hyperNames').addEventListener('change',e=>{
+  const lane=laneOfHead(e.target),grid=Number(e.target.value);if(!lane||!grid)return;
+  change(`${laneName(lane)}: new events on ${quantizeText(grid)}.`,()=>setLane(state.song,currentTrack(),lane.key,{grid}));
+});
+
+// One line asked for in a small window.
+let lineAsk=null;
+function askLine(ask){
+  lineAsk=ask;$('lineTitle').textContent=ask.title.toUpperCase();$('lineText').textContent=ask.text;$('lineLabel').textContent=ask.label;
+  $('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
+}
+function answerLine(){
+  const value=lineAsk.read($('lineValue').value.trim());
+  if(value===null){$('lineError').textContent=lineAsk.hint;return;}
+  $('lineDialog').close();lineAsk.run(value);
+}
+$('lineGo').onclick=answerLine;
+$('lineValue').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();answerLine();}};
+$('lineClose').onclick=$('lineCancel').onclick=()=>$('lineDialog').close();
+const readWhole=(low,high)=>text=>{const n=Number(text.replace('\u2212','-'));return text&&Number.isInteger(n)&&n>=low&&n<=high?n:null;};
+const readPitch=text=>/^\d+$/.test(text)?readWhole(0,127)(text):noteNumber(text);
+
+function renameLane(lane){
+  askLine({title:'Name of the lane',text:`${laneNote(lane.key)||laneTitle(lane.key)} on ${currentTrack().port||'A'} ${currentTrack().channel+1}, in every pattern. Leave it empty for the usual name.`.trim(),
+    label:'NAME',value:lane.name||'',read:text=>text.slice(0,24),hint:'',
+    run:name=>change(name?`Lane named ${name}.`:'The lane has its usual name.',()=>setLane(state.song,currentTrack(),lane.key,{name}))});
+}
+// Every kind of lane there can be, as menus: `use` gets the key that was chosen.
+function laneChoices(use,notes=true){
+  const drum=()=>Object.entries(DRUM_NAMES).map(([n,name])=>[name,noteName(Number(n)),'',()=>use(`note:${n}`,name)]);
+  const controller=()=>[...Object.entries(CONTROLLER_NAMES).map(([n,name])=>[name,`CC ${n}`,'',()=>use(`control:${n}`)]),
+    ['Other\u2026','','',()=>askLine({title:'Controller',text:'The number of the controller, 0 to 127.',label:'NUMBER',read:readWhole(0,127),hint:'Write a number from 0 to 127.',run:n=>use(`control:${n}`)})]];
+  return [
+    ...(notes?[more('Drum sound','by its usual place',drum),
+      ['Note\u2026','such as C1','',()=>askLine({title:'Note',text:'A note such as C1, or its number.',label:'NOTE',read:readPitch,hint:'Write a note such as C1, or a number up to 127.',run:n=>use(`note:${n}`)})]]:[]),
+    more('Controller','volume, pan, modulation',controller),
+    ['Pitch bend','','',()=>use('bend')],
+    ['Channel pressure','','',()=>use('pressure')],
+    ['Program change','','',()=>use('program')],
+  ];
+}
+// Off the drum channel a lane goes by its note, so a drum put there brings its name.
+const drumLaneName=key=>isDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
+function addLane(keys,label){
+  const wantsSplit=keys.some(k=>lanePitch(k.key)!==null);
+  change(label,()=>{const track=currentTrack();if(wantsSplit&&!splitsNotes(state.song,track))setSplit(state.song,track,true);addLanes(state.song,track,keys);});
+  $('hyper').scrollTop=$('hyper').scrollHeight;
+}
+dropDown($('addLane'),()=>{
+  const track=currentTrack(),missing=drumKit().some(x=>!lanesOf(state.song,track).some(y=>y.key===x.key));
+  return [
+    ['NEW LANE',`for channel ${track.port||'A'} ${track.channel+1}`],
+    ['Whole drum kit',`${DRUM_KIT.length} lanes, usual places`,missing?'':'all there',()=>addLane(drumKit().map(x=>({...x,name:drumLaneName(x.key)})),'Drum kit laid out.')],
+    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,isDrums(state.song,track))} has a lane.`)),
+  ];
+});
+$('eachNote').onclick=()=>{
+  const track=currentTrack(),split=!splitsNotes(state.song,track);
+  change(split?'Each note has its own lane.':'All notes share one lane.',()=>setSplit(state.song,currentTrack(),split));
+};
+rightClick($('hyperNames'),e=>{
+  const lane=laneOfHead(e.target);if(!lane)return [];
+  const {lanes}=hyperSpec,below=lanes[lanes.indexOf(lane)+1],held=contents(currentTrack()),count=inLane(held,lane.key).length;
+  const single=lanePitch(lane.key)!==null,group=groupOf(lanes,lane.key),clashes=howMany(held)-howMany(clearClashes(held,lane.key,group));
+  const none=count?'':'empty',end=hyperSpec.tickEnd;
+  return [
+    [laneName(lane).toUpperCase(),`${count} event${count===1?'':'s'}`],
+    ['Length of new notes\u2026',formatLength(laneLength(lane)),single?'':'no notes',()=>askLine({title:'Length of new notes',text:LENGTH_HELP,label:'LENGTH',value:formatLength(laneLength(lane)),
+      read:parseLength,hint:LENGTH_HELP,run:length=>change('New notes get this length.',()=>setLane(state.song,currentTrack(),lane.key,{length}))})],
+    [lane.tied?`May sound with ${below?laneName(below):''}`:`Never sounds with ${below?laneName(below):''}`,'the lane below',single&&below&&lanePitch(below.key)!==null?'':'not notes',
+      ()=>change(lane.tied?'They may sound together.':'Drawing one now takes away the other.',()=>setLane(state.song,currentTrack(),lane.key,{tied:!lane.tied}))],
+    ['Clear clashes',`${clashes} in other lanes`,clashes?'':'none',()=>change(`${clashes} deleted where ${laneName(lane)} sounds.`,()=>writeLanes(clearClashes(contents(currentTrack()),lane.key,group)))],
+    ['Earlier or later\u2026','in ticks',none,()=>askLine({title:'Earlier or later',text:'Moves every event in this lane. A sixteenth is 48 ticks. Minus is earlier.',label:'TICKS',value:'0',
+      read:readWhole(-768,768),hint:'Write a number from -768 to 768.',run:n=>{if(n)change(`${laneName(lane)} moved ${signed(n)} ticks.`,()=>writeLanes(shift(contents(currentTrack()),lane.key,n,end)));}})],
+    more('Turn into','the events, not the lane',()=>laneChoices(key=>{
+      if(key===lane.key)return;
+      change(`${count} turned into ${laneTitle(key,isDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
+    ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>removeLane(state.song,currentTrack(),lane.key))],
+  ];
+});
+
+// THE SONG EVERYTHING STARTS FROM. On the Atari that was AUTOLOAD.SON on the program
+// disk (manual, chapter 28). A page may not read a file by itself, so the browser
+// keeps it. New begins from it too.
+const START_STORE='recreator.start';
+function startSong(){
+  try{const text=localStorage.getItem(START_STORE);return text?openRson(text):null;}
+  catch(error){message(`Your start song could not be read: ${error.message}`);return null;}
+}
+// The setup is all but the music: an empty pattern with the tracks of this one.
+function setupOnly(song,pattern){
+  const {title,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
+  const first=ensurePattern(bare,1);
+  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,events:[],loop:0}));
+  addEntry(bare,first.id,'A',0);
+  return bare;
+}
+function keepStart(whole){
+  try{
+    const song=whole?state.song:setupOnly(state.song,currentPattern());
+    localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:state.leftLocator,rightLocator:state.rightLocator}:{}));
+    message(whole?'reCreator and New start with this whole song from now on.':'reCreator and New start with this setup from now on.');
+  }catch(error){message(`Not kept: ${error.name==='QuotaExceededError'?'the browser has no room for it.':error.message}`);}
+}
+function useStart(found){
+  Object.assign(state,{file:{},song:found.song,leftLocator:found.session.leftLocator,rightLocator:found.session.rightLocator,trackId:1,noteId:null,scope:'arrange'});
+  state.entryId=state.song.arrangement[0]?.id||null;state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
+  reserveSongIds(state.song);
+}
+const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
+rightClick($('newSong'),()=>[
+  ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
+  ['This whole song','notes and all','',()=>keepStart(true)],
+  ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
+]);
+{
+  const found=startSong();
+  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');}
+}
 
 render();requestAnimationFrame(frame);

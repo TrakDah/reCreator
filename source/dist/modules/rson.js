@@ -1,3 +1,4 @@
+import {isLaneKey} from './hyper.js';
 import {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
@@ -59,6 +60,11 @@ function validate(project){
  spot='tempo changes';
  if(s.tempos!==undefined&&(!Array.isArray(s.tempos)||s.tempos.some((t,i)=>!object(t)||!Number.isSafeInteger(t.tick)||(i>0&&t.tick<=s.tempos[i-1].tick)||
     !Number.isFinite(t.bpm)||t.bpm<1||t.bpm>1000||(t.glide!==undefined&&typeof t.glide!=='boolean'))))fail();
+ spot='HYPER EDIT lanes';
+ if(s.lanes!==undefined&&(!object(s.lanes)||Object.entries(s.lanes).some(([key,x])=>!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||!object(x)||typeof x.split!=='boolean'||
+    !Array.isArray(x.list)||new Set(x.list.map(l=>l?.key)).size!==x.list.length||x.list.some(l=>!object(l)||typeof l.key!=='string'||!isLaneKey(l.key)||
+      (l.name!==undefined&&(typeof l.name!=='string'||l.name.length>24))||(l.grid!==undefined&&!integer(l.grid,1,768))||
+      (l.length!==undefined&&!integer(l.length,1,1e6))||(l.tied!==undefined&&l.tied!==true)))))fail();
  spot='MIDI STUDIO';
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
  if(s.channelSounds!==undefined&&(!object(s.channelSounds)||Object.entries(s.channelSounds).some(([key,value])=>!/^([A-F]):([0-9]|1[0-5])$/.test(key)||!(Number.isInteger(value)&&value>=0&&value<=127)&&!['piano','bass','percussion'].includes(value))))fail();
