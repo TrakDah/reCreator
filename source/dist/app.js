@@ -3937,10 +3937,12 @@ function openDrums(first=null){
 function drawDrums(){
   const drums=drumsOf(state.song),open=currentTrack();
   const here=new Set(open.events.map(n=>drumKey({port:open.port||'A',channel:open.channel,pitch:clamp(n.pitch+(open.transpose||0),0,127)})));
-  $('drumsList').innerHTML=drums.length?'<div class="drum-row drum-legend"><span></span><span>DRUM</span><span>WAS</span><span></span><span>MIDI</span><span>NOTE</span></div>'+drums.map(d=>{
+  $('drumsList').innerHTML=drums.length?'<div class="drum-row drum-legend"><span></span><span>DRUM</span><span class="drum-in">NOTE IN</span><span></span><span class="drum-out">NOTE OUT</span></div>'+drums.map(d=>{
+    // One track may play two drums, such as HH+OH: the hits tell its rows apart.
+    const twin=drums.some(x=>x!==d&&x.name===d.name&&x.port===d.port&&x.channel===d.channel);
     const id=drumKey(d),name=esc(d.name);
     return `<div class="drum-row${here.has(id)?' here':''}" data-drum="${id}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button>`+
-      `<b title="${name}">${name}</b><small title="${esc(d.label)}">${placeName(d)}</small><small>${noteName(d.pitch)}</small>`+
+      `<b title="${name}">${name}${twin?` <small>${d.count} hit${d.count===1?'':'s'}</small>`:''}</b><small title="${esc(d.label)}">${placeName(d)}</small><strong>${noteName(d.pitch)}</strong><i aria-hidden="true">\u2192</i>`+
       `<input data-to="place" size="4" aria-label="New MIDI channel of ${name}" title="Port and channel, such as C1. Type it or turn the wheel"><input data-to="pitch" size="4" aria-label="New note of ${name}" title="A note such as G3, or its number. Type it or turn the wheel"></div>`;
   }).join(''):'<p class="small-note">No drums found. + CHANNEL shows the drums of a channel.</p>';
   for(const d of drums)showDrum(d);
