@@ -134,7 +134,17 @@ export function saveRson(song,session={}){
  const project={format:'RSON',version:1,ppq:PPQ,song,session:kept};validate(project);
  return JSON.stringify(project,null,2)+'\n';
 }
+// A page may not read a file by itself, but it may run a script that lies beside it. So
+// AUTOLOAD.rson is a song inside one call. `room` is what belongs to the studio and not
+// to the song: settings of this browser, by name.
+const CALL='reCreatorAutoload(';
+export const isAutoload=name=>/^autoload\.rson$/i.test(name||'');
+export const wrapAutoload=(text,room,saved)=>`${CALL}${JSON.stringify({...JSON.parse(text),autoload:{saved,room}},null,2)});\n`;
+export function plainRson(text){
+ const plain=String(text).replace(/^\uFEFF/,'').trim();
+ return plain.startsWith(CALL)?plain.slice(CALL.length).replace(/\);?$/,''):plain;
+}
 export function openRson(text){
- let project;try{project=JSON.parse(String(text).replace(/^\uFEFF/,''));}catch{throw Error('The RSON file is not valid JSON.');}
+ let project;try{project=JSON.parse(plainRson(text));}catch{throw Error('The RSON file is not valid JSON.');}
  return validate(project);
 }

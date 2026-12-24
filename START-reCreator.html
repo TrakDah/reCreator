@@ -778,7 +778,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v109</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v110</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -966,6 +966,8 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
 <dialog id="help"><p>Tracks: Ctrl/Cmd-click picks several, Shift-click all in between. Drag them to another place, with Ctrl/Cmd for copies. Delete, H and Ctrl C, X, V work on all of them. Right-click them to write GROOVE, QUANTIZE and the other settings into the notes.</p><p>CONTROLLER chooses what the strip beside the matrix shows: velocity, pitch bend or any controller. Draw in it with the mouse, and wipe a controller out with the right button. From one of several selected events, all of those follow. The notes of a chord share a bar with a paler shade for each louder note; select a note to see and change only that. FILTER chooses which kinds of event the list shows; what is hidden still plays.</p><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. With several events selected, what is changed on one changes on all. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1, and puts pitch bend, modulation and sustain back to rest. <b>Q</b> and <b>G</b> put the last QUANTIZE or GROOVE on the track, and take it off again. <b>V</b> takes the velocities of a followed track too. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, together with every ghost of it in the pattern: ghosts make layers, splits and echoes as you play. MIDI STUDIO can also leave out or transform what you play. <b>KEYS</b> turns the computer keyboard into a piano. <b>STEP</b> (Shift K) puts in what you play one step of the grid at a time: a chord is one step, Tab is a rest or makes held notes longer, Backspace takes back, and a click in the matrix chooses the place. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>MIXER</b> (M) has a fader for each channel: volume, pan or another controller. Where the faders stand is sent when the song starts. While you record, their movements go into the selected track, and they move along when it plays. Click a channel number to group faders; Alt moves one alone. <b>+ SNAPSHOT</b> keeps where they all stand. Right-click a fader or a snapshot for more.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open to continue later. Open also reads .SON files from the Atari. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<script>window.reCreatorAutoload=song=>{window.reCreatorStart=song;};</script>
+<script src="AUTOLOAD.rson" charset="utf-8" onload="window.reCreatorStartBroken=!window.reCreatorStart"></script>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -2826,12 +2828,22 @@ function saveRson(song,session={}){
  const project={format:'RSON',version:1,ppq:PPQ,song,session:kept};validate(project);
  return JSON.stringify(project,null,2)+'\n';
 }
+// A page may not read a file by itself, but it may run a script that lies beside it. So
+// AUTOLOAD.rson is a song inside one call. `room` is what belongs to the studio and not
+// to the song: settings of this browser, by name.
+const CALL='reCreatorAutoload(';
+const isAutoload=name=>/^autoload\.rson$/i.test(name||'');
+const wrapAutoload=(text,room,saved)=>`${CALL}${JSON.stringify({...JSON.parse(text),autoload:{saved,room}},null,2)});\n`;
+function plainRson(text){
+ const plain=String(text).replace(/^\uFEFF/,'').trim();
+ return plain.startsWith(CALL)?plain.slice(CALL.length).replace(/\);?$/,''):plain;
+}
 function openRson(text){
- let project;try{project=JSON.parse(String(text).replace(/^\uFEFF/,''));}catch{throw Error('The RSON file is not valid JSON.');}
+ let project;try{project=JSON.parse(plainRson(text));}catch{throw Error('The RSON file is not valid JSON.');}
  return validate(project);
 }
 
-return {saveRson,openRson};
+return {saveRson,isAutoload,wrapAutoload,plainRson,openRson};
 })();
 modules["midiout"] = (()=>{
 const {controlBytes} = modules["model"];
@@ -6463,7 +6475,7 @@ function editEvent(original, deltaTicks, mode, ticksPerBar, patternEnd, grid) {
 
 return {eventBar,justShort,resizeHeld,editEvent};
 })();
-const {saveRson,openRson} = modules["rson"];
+const {saveRson,openRson,isAutoload,wrapAutoload,plainRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
@@ -6501,6 +6513,17 @@ function setSessionName(name){
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
 midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
+// AUTOLOAD.rson, if it lies beside this page, has run already and left its song here.
+// Its room settings are taken once, so that what is changed here afterwards stays.
+const ROOM_STORES=['recreator.recording','recreator.transforms','recreator.laneHeight','recreator.levels'],SEEN_STORE='recreator.autoload';
+let autoload=window.reCreatorStart?.format==='RSON'?window.reCreatorStart:null;
+try{
+  const {saved,room}=autoload?.autoload||{};
+  if(saved&&room&&localStorage.getItem(SEEN_STORE)!==String(saved)){
+    for(const key of ROOM_STORES)if(typeof room[key]==='string')localStorage.setItem(key,room[key]);
+    localStorage.setItem(SEEN_STORE,String(saved));
+  }
+}catch{/* no storage: the song is there all the same */}
 const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,levels:'note',hidden:new Set(),arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
@@ -10288,14 +10311,39 @@ async function saveSong(elsewhere=false){
   const file=state.file,name=`${songName()}.rson`,saved=workText();
   const handle=!elsewhere&&file.handle||await askWhere(name,RSON_TYPE);
   if(handle===null)return message('Not saved.');
+  const starts=isAutoload(handle?.name||name);
   try{
+    if(starts)text=autoloadText(text);
     if(handle){await keepWhatWas(handle,text);await writeFile(handle,text);file.handle=handle;}
     else download(text,name,'application/json');
   }catch(error){return message(`Save failed: ${error.message} Save As lets you choose another place.`);}
   file.saved=saved;keepWork();
   setSessionName(handle?.name||name);
   // The time shows that a save without a dialog did happen.
+  if(starts)return message(autoloadSaved(handle));
   message(handle?`Saved in ${handle.name} at ${new Date().toTimeString().slice(0,8)}.`:`Saved as ${name} among your downloads.`);
+}
+// A song saved as AUTOLOAD.rson is what reCreator starts with, when it lies in the same
+// folder. The settings of the browser go with it, to another computer for example.
+const autoloadSaved=handle=>`AUTOLOAD.rson is saved${handle?'':' among your downloads'}. Keep it in the same folder as START-reCreator.html, and every start begins with it.${handle?'':' If the browser put a number in the name, delete the old one and take the number away.'}`;
+function autoloadText(text){
+  const room={},saved=Date.now();
+  try{for(const key of ROOM_STORES){const value=localStorage.getItem(key);if(value!==null)room[key]=value;}localStorage.setItem(SEEN_STORE,String(saved));}catch{/* no storage */}
+  const whole=wrapAutoload(text,room,saved);
+  autoload=JSON.parse(plainRson(whole));
+  return whole;
+}
+async function saveAutoload(){
+  const name='AUTOLOAD.rson';
+  try{
+    const plain=saveRson(setupOnly(state.song,currentPattern()));
+    const handle=await askWhere(name,RSON_TYPE);
+    if(handle===null)return message('Not saved.');
+    if(handle&&!isAutoload(handle.name))return message('Not saved. It has to be named AUTOLOAD.rson to be found.');
+    const text=autoloadText(plain);
+    if(handle){await keepWhatWas(handle,text);await writeFile(handle,text);}else download(text,name,'application/json');
+    message(autoloadSaved(handle));
+  }catch(error){message(`Save failed: ${error.message}`);}
 }
 // UNSAVED WORK. A tab can be closed by mistake, and a computer can stop. So the browser
 // keeps what is not in a file yet, and it is back when reCreator opens again.
@@ -10327,7 +10375,7 @@ window.addEventListener('beforeunload',e=>{keepWork();if(!workKept)e.preventDefa
 async function keepWhatWas(handle,text){
   try{
     const file=await handle.getFile(),was=await file.text();
-    if(store&&was&&was!==text){openRson(was);keepBefore(store,{name:handle.name.replace(/\.rson$/i,''),at:file.lastModified,text:JSON.stringify(JSON.parse(was))});}
+    if(store&&was&&was!==text){openRson(was);keepBefore(store,{name:handle.name.replace(/\.rson$/i,''),at:file.lastModified,text:JSON.stringify(JSON.parse(plainRson(was)))});}
   }catch{/* a new file, or not a song */}
 }
 // Each tab has a place of its own and holds a lock on it, so another tab can tell what
@@ -11489,18 +11537,26 @@ dropDown($('drumsAdd'),()=>studioRows(state.song).filter(r=>r.notes&&!isDrumChan
   change(`${placeName(r)} is a drum channel.`,()=>setChannelFixed(state.song,r.port,r.channel,true));drawDrums();}]));
 
 // THE SONG EVERYTHING STARTS FROM. On the Atari that was AUTOLOAD.SON on the program
-// disk (manual, chapter 28). A page may not read a file by itself, so the browser
-// keeps it. New begins from it too.
+// disk (manual, chapter 28). Here it is AUTOLOAD.rson beside the page, or a song that the
+// browser keeps, whichever was chosen last. New begins from it too.
 const START_STORE='recreator.start';
+const keptAt=()=>{try{return Number(localStorage.getItem(`${START_STORE}.at`))||0;}catch{return 0;}};
+const fromFile=()=>Boolean(autoload)&&(autoload.autoload?.saved||0)>=keptAt();
 function startSong(){
-  try{const text=localStorage.getItem(START_STORE);return text?openRson(text):null;}
+  try{
+    const text=fromFile()?JSON.stringify(autoload):localStorage.getItem(START_STORE),found=text?openRson(text):null;
+    // It is a new song, so it does not have the name of the one it was made from.
+    if(found)found.song.title='';
+    return found;
+  }
   catch(error){message(`Your start song could not be read: ${error.message}`);return null;}
 }
 // The setup is all but the music: an empty pattern with the tracks of this one.
 function setupOnly(song,pattern){
   const {title,notes,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
   const first=ensurePattern(bare,1);
-  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,events:[],loop:0}));
+  // A track without notes that sets up sounds, volumes and the like is setup as well.
+  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,...(controls?.length&&!track.events.length?{controls}:{}),events:[],loop:0}));
   addEntry(bare,first.id,'A',0);
   return bare;
 }
@@ -11508,6 +11564,7 @@ function keepStart(whole){
   try{
     const song=whole?state.song:setupOnly(state.song,currentPattern());
     localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:songLocators().left,rightLocator:songLocators().right}:{}));
+    localStorage.setItem(`${START_STORE}.at`,String(Date.now()));
     message(whole?'reCreator and New start with this whole song from now on.':'reCreator and New start with this setup from now on.');
   }catch(error){message(`Not kept: ${error.name==='QuotaExceededError'?'the browser has no room for it.':error.message}`);}
 }
@@ -11516,14 +11573,15 @@ function useStart(found){
   state.entryId=state.song.arrangement[0]?.id||null;state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
   reserveSongIds(state.song);
 }
-const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
+const hasStart=()=>{if(fromFile())return true;try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
 rightClick($('newSong'),()=>[
-  ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['WHAT TO START WITH',fromFile()?'AUTOLOAD.rson':hasStart()?'your own':'the demo'],
   ['Open the demo','F\u00fcr Elise','',openDemo],
   ['FROM NOW ON'],
-  ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
+  ['This setup, no music','','',()=>keepStart(false)],
   ['This whole song','notes and all','',()=>keepStart(true)],
-  ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
+  ['This setup as a file\u2026','AUTOLOAD.rson','',saveAutoload],
+  ['The demo again','',fromFile()?'AUTOLOAD.rson is in the folder':hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);localStorage.removeItem(`${START_STORE}.at`);autoload=null;message('reCreator starts with the demo again, and New with an empty song.');}],
 ]);
 {
   const found=startSong();
@@ -11531,6 +11589,7 @@ rightClick($('newSong'),()=>[
 }
 
 useLiveRules();render();requestAnimationFrame(frame);findWork();
+if(window.reCreatorStartBroken&&!autoload)message('AUTOLOAD.rson is not in the right form. Open it here and save it again under the same name.');
 
 })();</script>
 </body></html>

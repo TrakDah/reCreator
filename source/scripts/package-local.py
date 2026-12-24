@@ -37,7 +37,8 @@ assert not re.search(r'^(import|export) ', bundle, re.M)
 html = (src / 'index.html').read_text()
 html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>' + (src / 'styles.css').read_text() + '</style>')
 html = html.replace('<script type="module" src="app.js"></script>', '<script>' + bundle.replace('</script', '<\\/script') + '</script>')
-assert not re.search(r'<script[^>]+src=|<link[^>]+stylesheet', html)
+# The one file it looks for beside itself. The page works without it.
+assert not re.search(r'<script[^>]+src=(?!"AUTOLOAD\.rson")|<link[^>]+stylesheet', html)
 (out / 'START-reCreator.html').write_text(html)
 readme = """reCreator v35 — channel-based sounds (based on v34)
 

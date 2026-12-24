@@ -1,4 +1,4 @@
-import {saveRson,openRson} from './modules/rson.js';
+import {saveRson,openRson,isAutoload,wrapAutoload,plainRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
@@ -36,6 +36,17 @@ function setSessionName(name){
 const engine=new AudioEngine();
 const midiOut=new MidiOut();
 midiOut.onports=list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();else studySummary();};
+// AUTOLOAD.rson, if it lies beside this page, has run already and left its song here.
+// Its room settings are taken once, so that what is changed here afterwards stays.
+const ROOM_STORES=['recreator.recording','recreator.transforms','recreator.laneHeight','recreator.levels'],SEEN_STORE='recreator.autoload';
+let autoload=window.reCreatorStart?.format==='RSON'?window.reCreatorStart:null;
+try{
+  const {saved,room}=autoload?.autoload||{};
+  if(saved&&room&&localStorage.getItem(SEEN_STORE)!==String(saved)){
+    for(const key of ROOM_STORES)if(typeof room[key]==='string')localStorage.setItem(key,room[key]);
+    localStorage.setItem(SEEN_STORE,String(saved));
+  }
+}catch{/* no storage: the song is there all the same */}
 const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,levels:'note',hidden:new Set(),arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
@@ -3823,14 +3834,39 @@ async function saveSong(elsewhere=false){
   const file=state.file,name=`${songName()}.rson`,saved=workText();
   const handle=!elsewhere&&file.handle||await askWhere(name,RSON_TYPE);
   if(handle===null)return message('Not saved.');
+  const starts=isAutoload(handle?.name||name);
   try{
+    if(starts)text=autoloadText(text);
     if(handle){await keepWhatWas(handle,text);await writeFile(handle,text);file.handle=handle;}
     else download(text,name,'application/json');
   }catch(error){return message(`Save failed: ${error.message} Save As lets you choose another place.`);}
   file.saved=saved;keepWork();
   setSessionName(handle?.name||name);
   // The time shows that a save without a dialog did happen.
+  if(starts)return message(autoloadSaved(handle));
   message(handle?`Saved in ${handle.name} at ${new Date().toTimeString().slice(0,8)}.`:`Saved as ${name} among your downloads.`);
+}
+// A song saved as AUTOLOAD.rson is what reCreator starts with, when it lies in the same
+// folder. The settings of the browser go with it, to another computer for example.
+const autoloadSaved=handle=>`AUTOLOAD.rson is saved${handle?'':' among your downloads'}. Keep it in the same folder as START-reCreator.html, and every start begins with it.${handle?'':' If the browser put a number in the name, delete the old one and take the number away.'}`;
+function autoloadText(text){
+  const room={},saved=Date.now();
+  try{for(const key of ROOM_STORES){const value=localStorage.getItem(key);if(value!==null)room[key]=value;}localStorage.setItem(SEEN_STORE,String(saved));}catch{/* no storage */}
+  const whole=wrapAutoload(text,room,saved);
+  autoload=JSON.parse(plainRson(whole));
+  return whole;
+}
+async function saveAutoload(){
+  const name='AUTOLOAD.rson';
+  try{
+    const plain=saveRson(setupOnly(state.song,currentPattern()));
+    const handle=await askWhere(name,RSON_TYPE);
+    if(handle===null)return message('Not saved.');
+    if(handle&&!isAutoload(handle.name))return message('Not saved. It has to be named AUTOLOAD.rson to be found.');
+    const text=autoloadText(plain);
+    if(handle){await keepWhatWas(handle,text);await writeFile(handle,text);}else download(text,name,'application/json');
+    message(autoloadSaved(handle));
+  }catch(error){message(`Save failed: ${error.message}`);}
 }
 // UNSAVED WORK. A tab can be closed by mistake, and a computer can stop. So the browser
 // keeps what is not in a file yet, and it is back when reCreator opens again.
@@ -3862,7 +3898,7 @@ window.addEventListener('beforeunload',e=>{keepWork();if(!workKept)e.preventDefa
 async function keepWhatWas(handle,text){
   try{
     const file=await handle.getFile(),was=await file.text();
-    if(store&&was&&was!==text){openRson(was);keepBefore(store,{name:handle.name.replace(/\.rson$/i,''),at:file.lastModified,text:JSON.stringify(JSON.parse(was))});}
+    if(store&&was&&was!==text){openRson(was);keepBefore(store,{name:handle.name.replace(/\.rson$/i,''),at:file.lastModified,text:JSON.stringify(JSON.parse(plainRson(was)))});}
   }catch{/* a new file, or not a song */}
 }
 // Each tab has a place of its own and holds a lock on it, so another tab can tell what
@@ -5024,18 +5060,26 @@ dropDown($('drumsAdd'),()=>studioRows(state.song).filter(r=>r.notes&&!isDrumChan
   change(`${placeName(r)} is a drum channel.`,()=>setChannelFixed(state.song,r.port,r.channel,true));drawDrums();}]));
 
 // THE SONG EVERYTHING STARTS FROM. On the Atari that was AUTOLOAD.SON on the program
-// disk (manual, chapter 28). A page may not read a file by itself, so the browser
-// keeps it. New begins from it too.
+// disk (manual, chapter 28). Here it is AUTOLOAD.rson beside the page, or a song that the
+// browser keeps, whichever was chosen last. New begins from it too.
 const START_STORE='recreator.start';
+const keptAt=()=>{try{return Number(localStorage.getItem(`${START_STORE}.at`))||0;}catch{return 0;}};
+const fromFile=()=>Boolean(autoload)&&(autoload.autoload?.saved||0)>=keptAt();
 function startSong(){
-  try{const text=localStorage.getItem(START_STORE);return text?openRson(text):null;}
+  try{
+    const text=fromFile()?JSON.stringify(autoload):localStorage.getItem(START_STORE),found=text?openRson(text):null;
+    // It is a new song, so it does not have the name of the one it was made from.
+    if(found)found.song.title='';
+    return found;
+  }
   catch(error){message(`Your start song could not be read: ${error.message}`);return null;}
 }
 // The setup is all but the music: an empty pattern with the tracks of this one.
 function setupOnly(song,pattern){
   const {title,notes,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
   const first=ensurePattern(bare,1);
-  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,events:[],loop:0}));
+  // A track without notes that sets up sounds, volumes and the like is setup as well.
+  first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,...(controls?.length&&!track.events.length?{controls}:{}),events:[],loop:0}));
   addEntry(bare,first.id,'A',0);
   return bare;
 }
@@ -5043,6 +5087,7 @@ function keepStart(whole){
   try{
     const song=whole?state.song:setupOnly(state.song,currentPattern());
     localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:songLocators().left,rightLocator:songLocators().right}:{}));
+    localStorage.setItem(`${START_STORE}.at`,String(Date.now()));
     message(whole?'reCreator and New start with this whole song from now on.':'reCreator and New start with this setup from now on.');
   }catch(error){message(`Not kept: ${error.name==='QuotaExceededError'?'the browser has no room for it.':error.message}`);}
 }
@@ -5051,14 +5096,15 @@ function useStart(found){
   state.entryId=state.song.arrangement[0]?.id||null;state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
   reserveSongIds(state.song);
 }
-const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
+const hasStart=()=>{if(fromFile())return true;try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
 rightClick($('newSong'),()=>[
-  ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['WHAT TO START WITH',fromFile()?'AUTOLOAD.rson':hasStart()?'your own':'the demo'],
   ['Open the demo','F\u00fcr Elise','',openDemo],
   ['FROM NOW ON'],
-  ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
+  ['This setup, no music','','',()=>keepStart(false)],
   ['This whole song','notes and all','',()=>keepStart(true)],
-  ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
+  ['This setup as a file\u2026','AUTOLOAD.rson','',saveAutoload],
+  ['The demo again','',fromFile()?'AUTOLOAD.rson is in the folder':hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);localStorage.removeItem(`${START_STORE}.at`);autoload=null;message('reCreator starts with the demo again, and New with an empty song.');}],
 ]);
 {
   const found=startSong();
@@ -5066,3 +5112,4 @@ rightClick($('newSong'),()=>[
 }
 
 useLiveRules();render();requestAnimationFrame(frame);findWork();
+if(window.reCreatorStartBroken&&!autoload)message('AUTOLOAD.rson is not in the right form. Open it here and save it again under the same name.');
