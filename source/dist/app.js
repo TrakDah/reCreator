@@ -2,11 +2,12 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {inZone,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
+import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
 import {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
 import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
@@ -40,7 +41,7 @@ const currentControl=(id=state.noteId)=>currentTrack()?.controls?.find(c=>c.id==
 const currentNote=()=>currentTrack()?.events.find(n=>n.id===state.noteId);
 let rec=null;   // the recording that is going on, see RECORD below
 const activeMutes=()=>currentEntry()?currentEntry().muted:[];
-const playbackOptions=()=>({scope:state.scope,patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
+const playbackOptions=()=>({scope:state.scope,...(state.scope==='pattern'?{bpm:patternTempo()}:{}),patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
 function normalizeSelection(){
   if(!currentPattern())state.patternId=state.song.patterns[0].id;
   if(!currentTrack())state.trackId=1;
@@ -146,7 +147,7 @@ function markSelection(){
 function resetEditorScroll(){$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
 function render(){
-  normalizeSelection();$('tempo').value=state.song.bpm;
+  normalizeSelection();showTempo();
   renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
 }
 function renderArrange(){
@@ -199,7 +200,7 @@ function renderMuteStrip(){
     const track=trackOf(pattern,id),has=trackHasEvents(track),on=set.includes(id);
     cells.push(`<button class="mute-cell" data-mute="${id}" aria-pressed="${on}" `+
       `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entryFrom(entry)/barTicks(state.song)+1)}">`+
-      `${on?'\u00d7':(has?'':'\u00b7')}</button>`);
+      `${on?'\u00d7':`<i class="${has?'has':''}">\u00b7</i>`}</button>`);
   }
   $('muteStrip').innerHTML=cells.join('');
   $('muteStrip').classList.toggle('local',local);
@@ -1800,6 +1801,7 @@ rightClick($('arrangeGrid').parentElement,e=>{
   else if(showsTimeline()){
     const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
     return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
+      [`Tempo change at bar ${bar/barTicks(state.song)+1}\u2026`,'','',()=>openTempo(bar)],
       ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
         state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts(),...chainParts()];
   }
@@ -2346,7 +2348,7 @@ function entryFunctionList(){
   ];
 }
 function arrangeListRows(){
-  return [['ARRANGE LIST'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],...arrangeParts(),...chainParts()];
+  return [['ARRANGE LIST'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],['Tempo changes\u2026','','',()=>openTempo()],...arrangeParts(),...chainParts()];
 }
 function muteFunctionList(only=state.trackId){
   const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
@@ -2648,7 +2650,96 @@ $('trackLoop').onchange=e=>{
   change(beats?`Track loops every ${beats} beat${beats===1?'':'s'}.`:'Track loop off.',
     ()=>{currentTrack().loop=beats;});
 };
-$('tempo').onchange=e=>{const bpm=Number(e.target.value);if(Number.isFinite(bpm))change('Tempo changed.',()=>{state.song.bpm=clamp(Math.round(bpm),40,220);});};
+// TEMPO, chapter 25 of the manual. The field shows the tempo where the song is, and
+// changes the one that rules there. The window has all of them.
+const patternTempo=()=>{const e=currentEntry();return e&&e.patternId===state.patternId?bpmAt(state.song,entryFrom(e)):state.song.bpm;};
+const playedTempo=()=>state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
+// The change behind the tempo on show, or null for the one the song starts with.
+function rulingTempo(){
+  if(state.scope==='arrange')return tempoRuling(state.song,engine.getPosition());
+  const e=currentEntry();return e&&e.patternId===state.patternId?tempoRuling(state.song,entryFrom(e)):null;
+}
+const barName=tick=>`bar ${Number((tick/barTicks(state.song)+1).toFixed(3))}`;
+function showTempo(){
+  if(document.activeElement!==$('tempo')){const text=bpmText(playedTempo());if($('tempo').value!==text)$('tempo').value=text;}
+  const count=state.song.tempos?.length||0,label=count?`TEMPO \u00b7 ${count+1}`:'TEMPO';
+  if($('tempoOpen').textContent!==label){$('tempoOpen').textContent=label;$('tempoOpen').title=count?`The song has ${count+1} tempos. Click to see them`:'Tempo changes in the song';}
+}
+function writeTempo(bpm,wheel=false){
+  const t=rulingTempo(),run=()=>{if(t)setTempo(state.song,t.tick,bpm);else state.song.bpm=bpm;};
+  const label=`Tempo ${bpmText(bpm)}${state.song.tempos?` from ${t?barName(t.tick):'the start'}`:''}.`;
+  if(wheel)wheelChange('tempo',label,run);else change(label,run);
+}
+$('tempo').onchange=e=>{
+  const bpm=cleanBpm(e.target.value);
+  if(bpm!==null&&bpmText(bpm)!==bpmText(playedTempo()))writeTempo(bpm);
+  else e.target.value=bpmText(playedTempo());
+};
+onWheel($('tempo'),(steps,e)=>{
+  const t=rulingTempo(),bpm=cleanBpm((t?t.bpm:state.song.bpm)+steps*(e.altKey?.1:1));
+  writeTempo(bpm,true);$('tempo').value=bpmText(playedTempo());
+});
+const tempoRange=()=>[state.leftLocator??0,state.rightLocator??songTicks(state.song)];
+function drawTempos(note=''){
+  const song=state.song,focus=document.activeElement?.dataset?.tempo;
+  const row=(t,i)=>`<div class="tempo-row"><input data-tempo="${i}.at" value="${esc(formatPosition(song,t.tick,state.grid))}" aria-label="Position of change ${i+1}">`+
+    `<input data-tempo="${i}.bpm" value="${t.bpm}" aria-label="Tempo of change ${i+1}">`+
+    `<select data-tempo="${i}.how" aria-label="How change ${i+1} comes"><option value="">at once</option><option value="glide"${t.glide?' selected':''}>gradually</option></select>`+
+    `<button data-tempo-off="${i}" class="tf-off" aria-label="Remove change ${i+1}" title="Remove">\u00d7</button></div>`;
+  $('tempoRows').innerHTML=`<div class="tempo-row"><span>Start</span><input data-tempo="start.bpm" value="${song.bpm}" aria-label="Tempo at the start"></div>`+(song.tempos||[]).map(row).join('');
+  const map=tempoMap(song),[left,right]=tempoRange(),ends=right>left;
+  $('tempoWhole').textContent=timeText(map.seconds(songTicks(song))-map.seconds(songStart(song)));
+  $('tempoFitText').textContent=ends?`${placeText(left)} to ${placeText(right)}`:'';
+  $('tempoFit').disabled=!ends;$('tempoFit').value=ends?timeText(map.seconds(right)-map.seconds(left)):'';
+  $('tempoNote').textContent=note;
+  if(focus)$('tempoRows').querySelector(`[data-tempo="${focus}"]`)?.focus();
+  for(const input of $('tempoRows').querySelectorAll('[data-tempo$=".bpm"]'))onWheel(input,(steps,e)=>{
+    const bpm=cleanBpm((cleanBpm(input.value)??state.song.bpm)+steps*(e.altKey?.1:1)),i=input.dataset.tempo.split('.')[0];
+    wheelChange(`tempo${i}`,'Tempo changed.',()=>{if(i==='start')state.song.bpm=bpm;else state.song.tempos[i].bpm=bpm;});
+    drawTempos();
+  });
+}
+function openTempo(at=null){
+  if(rec)return message('Stop recording first.');
+  drawTempos();if(!$('tempoDialog').open)$('tempoDialog').showModal();
+  if(at!==null)addTempo(at);
+}
+function addTempo(at){
+  const taken=tick=>(state.song.tempos||[]).some(t=>t.tick===tick),bar=barTicks(state.song);
+  let tick=at;while(taken(tick))tick+=bar;
+  change(`Tempo change at ${barName(tick)}.`,()=>setTempo(state.song,tick,bpmAt(state.song,tick)));
+  drawTempos();
+  const field=$('tempoRows').querySelector(`[data-tempo="${state.song.tempos.findIndex(t=>t.tick===tick)}.bpm"]`);
+  field.focus();field.select();
+}
+$('tempoOpen').onclick=e=>{e.preventDefault();openTempo();};
+// At the playhead, or from bar 2 on: bar 1 has the tempo of the start.
+$('tempoAdd').onclick=()=>{const bar=barTicks(state.song);addTempo(Math.max(bar,Math.floor((state.scope==='arrange'?engine.getPosition():0)/bar)*bar));};
+$('tempoRows').addEventListener('change',e=>{
+  const [i,key]=(e.target.dataset.tempo||'').split('.'),t=state.song.tempos?.[i];
+  if(!key)return;
+  if(key==='bpm'){
+    const bpm=cleanBpm(e.target.value);if(bpm===null)return drawTempos('Write a tempo such as 120 or 98.5.');
+    change('Tempo changed.',()=>{if(i==='start')state.song.bpm=bpm;else state.song.tempos[i].bpm=bpm;});
+  }else if(key==='at'){
+    const tick=parsePosition(state.song,e.target.value,state.grid);
+    if(tick===null)return drawTempos('Write a position such as 9 1.');
+    if(tick===t.tick)return drawTempos();
+    if(state.song.tempos.some(x=>x.tick===tick))return drawTempos('There is already a tempo change there.');
+    change(`Tempo change moved to ${barName(tick)}.`,()=>moveTempo(state.song,state.song.tempos[i].tick,tick));
+  }else change('Tempo changed.',()=>{if(e.target.value)state.song.tempos[i].glide=true;else delete state.song.tempos[i].glide;});
+  drawTempos();
+});
+$('tempoRows').addEventListener('click',e=>{
+  const i=e.target.closest('[data-tempo-off]')?.dataset.tempoOff;if(i===undefined)return;
+  change('Tempo change removed.',()=>removeTempo(state.song,state.song.tempos[i].tick));drawTempos();
+});
+$('tempoFit').onchange=e=>{
+  const [left,right]=tempoRange(),seconds=readTime(e.target.value);
+  try{fitTime(clone(state.song),left,right,seconds);}catch(error){return drawTempos(error.message);}
+  change(`${placeText(left)} to ${placeText(right)} now lasts ${timeText(seconds)}.`,()=>fitTime(state.song,left,right,seconds));drawTempos();
+};
+$('tempoClose').onclick=$('tempoDone').onclick=()=>$('tempoDialog').close();
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
 $('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
@@ -3317,7 +3408,8 @@ function frame(now){
   const parts=positionParts(state.song,tick,state.grid);
   $('position').value=steadyPosition(tick,barText(parts.bar));
   $('positionLegend').textContent=positionLegend(state.song,state.grid);
-  const seconds=tick/PPQ*60/state.song.bpm;
+  showTempo();
+  const seconds=tempoMap(state.song,state.scope==='pattern'?patternTempo():null).seconds(tick);
   const ms=Math.floor(Math.abs(seconds)*1000);
   $('smpte').value=`${seconds<0?'-':'\u00a0'}${pad(Math.floor(ms/60000))}\u00a0${pad(Math.floor(ms/1000)%60)}.${String(ms%1000).padStart(3,'0')}\u00a0`;
   if(document.activeElement!==$('sigBeats'))$('sigBeats').value=state.song.beatsPerBar;

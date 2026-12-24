@@ -1,4 +1,5 @@
 import {uid,clone,CHAINS,barTicks,patternOf,trackOf,entryPoint,entryFrom,entryOffset,orderedChain,nextInChain,effectiveEnd,songStop,ensurePattern,trackHasEvents,compile} from './model.js';
+import {insertTempoTime,cutTempoTime,repeatTempoTime} from './tempo.js';
 import {MOST_EVENTS} from './copy.js';
 
 // Chapter 20 of the manual: working on the arrangement as a whole.
@@ -121,6 +122,7 @@ export function insertTime(song, left, right) {
     if (entry) added.push(resumed(entry, left, span), silence(song, chain, left));
   }
   pushFrom(song, left, span);
+  insertTempoTime(song, left, right);
   song.arrangement.push(...added);
 }
 export function cutTime(song, left, right) {
@@ -136,6 +138,7 @@ export function cutTime(song, left, right) {
   const ends = song.arrangement.filter(e => isStop(song, e) && inside(e));
   song.arrangement = song.arrangement.filter(e => !inside(e));
   pushFrom(song, right, -span);
+  cutTempoTime(song, left, right);
   song.arrangement.push(...added.filter(e => !song.arrangement.some(x => x.chain === e.chain && entryFrom(x) === left)));
   // The song still ends, only sooner.
   if (ends.length) song.arrangement.push({...ends[0], start: left});
@@ -156,6 +159,7 @@ export function repeatTime(song, left, right) {
     if (after) added.push(resumed(after, right, span));
   }
   pushFrom(song, right, span);
+  repeatTempoTime(song, left, right);
   song.arrangement.push(...added);
   return added.length;
 }

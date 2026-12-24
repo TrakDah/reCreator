@@ -595,17 +595,26 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #tfAction button{font-size:12px}#tfWork{margin-top:10px}
 #tfNote{margin-top:14px;font-weight:600}
 #tfSamples{list-style:none;margin:6px 0 0;padding:0;font-size:12px;min-height:76px}#tfSamples li{margin:0;padding:0;line-height:19px;white-space:pre-wrap}
+
+/* v60: TEMPO */
+button.eyebrow{border:0;padding:0;margin:0;min-height:0;background:none;box-shadow:none;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;white-space:nowrap}
+#tempoDialog{max-width:560px;font-size:13px}#tempoDialog input,#tempoDialog select{height:30px;font-size:13px;color:var(--ink)}
+#tempoRows{max-height:46vh;overflow-y:auto;padding:3px}
+.tempo-row{display:grid;grid-template-columns:120px 90px 1fr auto;gap:7px;align-items:center;margin:5px 0}.tempo-row input{width:100%}
+.tempo-line{display:block;margin:12px 0 0}#tempoFit{width:100px}
+.mute-cell i{font-style:normal;color:#8c968d}.mute-cell i.has{color:var(--ink);font-weight:700;font-size:20px;line-height:0;vertical-align:-3px}
+.tl-tempo{position:absolute;left:0;width:100%;border-top:2px solid var(--amber,#b8860b);padding:11px 0 0 2px;font-size:9px;line-height:10px;pointer-events:none;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v59</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v60</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
-      <label class="status-cell tempo-cell"><span class="eyebrow">TEMPO</span><div><input id="tempo" type="number" min="40" max="220" step="1" value="104" aria-label="Tempo in BPM"><span class="unit">BPM</span></div></label>
+      <div class="status-cell tempo-cell"><button id="tempoOpen" class="eyebrow" title="Tempo changes in the song">TEMPO</button><div><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><span class="unit">BPM</span></div></div>
       <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
       <div class="status-cell clock-cell"><span class="eyebrow">MIN SEC MS</span><output id="smpte">00 00.000</output></div>
@@ -725,6 +734,12 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <div class="rec-ticks"><label><input type="checkbox" id="segmentReplace"> Replace what is already there. Unticked, the copy is added to it.</label></div>
 <p id="segmentNote" class="small-note" role="status"></p>
 <div class="confirm-actions"><button id="segmentCancel">CANCEL</button><button id="segmentGo" class="confirm-go">COPY</button></div></div></dialog>
+<dialog id="tempoDialog" aria-labelledby="tempoTitle"><div class="dialog-header"><h2 id="tempoTitle">TEMPO</h2><button id="tempoClose" aria-label="Close">×</button></div>
+<div id="tempoRows"></div><button id="tempoAdd" class="tf-add">+ TEMPO CHANGE</button>
+<p class="tempo-line">The song lasts <b id="tempoWhole"></b></p>
+<label class="tempo-line">Between the locators, <span id="tempoFitText"></span>, it lasts <input id="tempoFit" aria-label="Time between the locators" title="Write another time, and the tempo there is changed to fit"></label>
+<p id="tempoNote" class="small-note" role="status"></p>
+<div class="confirm-actions"><button id="tempoDone" class="confirm-go">DONE</button></div></dialog>
 <dialog id="noteDialog" aria-labelledby="noteTitle"><div class="dialog-header"><h2 id="noteTitle"></h2><button id="noteClose" aria-label="Close">×</button></div>
 <div class="confirm-body"><p id="noteText"></p>
 <div class="note-values" id="noteValues" role="group" aria-label="Note values"></div>
@@ -755,7 +770,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>TEMPO</b> shows the tempo where the song is. Click the word TEMPO for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -1607,6 +1622,158 @@ function swapTracks(song, pattern, a, b) {
 
 return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,entryLoops,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
+modules["tempo"] = (()=>{
+const {PPQ,songTicks} = modules["model"];
+
+// TEMPO, chapter 25 of the manual. `song.bpm` is the tempo the song starts with, and
+// `song.tempos` the changes on the way: {tick, bpm} from there on, or with `glide`
+// reached evenly from the point before. They belong to the song, not to a pattern.
+const MIN_BPM = 20, MAX_BPM = 400;
+const byTick = (a, b) => a.tick - b.tick;
+const tidy = bpm => Math.round(bpm * 1e4) / 1e4;
+function cleanBpm(value) {
+  const n = typeof value === 'number' ? value : Number(String(value).trim().replace(',', '.') || NaN);
+  return Number.isFinite(n) ? tidy(Math.max(MIN_BPM, Math.min(MAX_BPM, n))) : null;
+}
+const bpmText = bpm => String(Math.round(bpm * 100) / 100);
+
+// Seconds from position 1 1 1 1, and back. With no changes this is a plain
+// multiplication, exactly as it was before there were any.
+function tempoMap(song, fixed = null) {
+  const base = fixed ?? song.bpm, per = 60 / PPQ, changes = fixed === null ? [...(song.tempos || [])].sort(byTick) : [];
+  if (!changes.length) return {
+    fixed: true, seconds: tick => tick * per / base, tick: seconds => seconds * base / per, bpm: () => base,
+  };
+  const points = [{tick: Math.min(0, changes[0].tick), bpm: base}, ...changes].map(p => ({...p, to: null, at: 0}));
+  points.forEach((p, i) => {
+    const next = points[i + 1];
+    if (!next) return;
+    p.span = next.tick - p.tick;
+    if (next.glide && p.span > 0 && next.bpm !== p.bpm) p.to = next.bpm;
+    next.at = p.at + within(p, p.span);
+  });
+  function within(p, ticks) {
+    if (p.to === null) return ticks * per / p.bpm;
+    const slope = (p.to - p.bpm) / p.span;
+    return per / slope * Math.log((p.bpm + slope * ticks) / p.bpm);
+  }
+  const last = (key, value) => {
+    let found = points[0];
+    for (const p of points) if (p[key] <= value) found = p; else break;
+    return found;
+  };
+  const raw = tick => { const p = last('tick', tick); return p.at + within(p, tick - p.tick); };
+  const zero = raw(0);
+  return {
+    fixed: false,
+    seconds: tick => raw(tick) - zero,
+    tick: seconds => {
+      const p = last('at', seconds + zero), left = seconds + zero - p.at;
+      if (p.to === null) return p.tick + left * p.bpm / per;
+      const slope = (p.to - p.bpm) / p.span;
+      return p.tick + p.bpm * (Math.exp(left * slope / per) - 1) / slope;
+    },
+    bpm: tick => { const p = last('tick', tick); return p.to === null ? p.bpm : p.bpm + (p.to - p.bpm) * (tick - p.tick) / p.span; },
+  };
+}
+const bpmAt = (song, tick) => tempoMap(song).bpm(tick);
+const bpmBefore = (song, tick) => bpmAt(song, tick - 1e-6);
+
+// The change that decides the tempo at a position, or null: the tempo of the start.
+const tempoRuling = (song, tick) => [...(song.tempos || [])].sort(byTick).filter(t => t.tick <= tick).at(-1) || null;
+function keep(song, tempos) {
+  if (tempos.length) song.tempos = tempos.sort(byTick); else delete song.tempos;
+}
+function setTempo(song, tick, bpm, glide = undefined) {
+  const found = (song.tempos || []).find(t => t.tick === tick), made = {tick, bpm: cleanBpm(bpm)};
+  if (glide ?? found?.glide) made.glide = true;
+  keep(song, [...(song.tempos || []).filter(t => t !== found), made]);
+  return made;
+}
+function removeTempo(song, tick) { keep(song, (song.tempos || []).filter(t => t.tick !== tick)); }
+function moveTempo(song, from, to) {
+  if (from === to) return;
+  if (song.tempos.some(t => t.tick === to)) throw Error('There is already a tempo change there.');
+  keep(song, song.tempos.map(t => t.tick === from ? {...t, tick: to} : t));
+}
+// For a MIDI file, which knows no glides: steps of a sixteenth, each with the tempo
+// that makes it last exactly as long.
+function tempoSteps(song, from = 0) {
+  const map = tempoMap(song), out = [{tick: from, bpm: map.bpm(from)}], changes = [...(song.tempos || [])].sort(byTick);
+  let before = Math.min(0, from);
+  for (const t of changes) {
+    if (t.glide) for (let tick = Math.max(before, from); tick < t.tick; tick += PPQ / 4) {
+      const end = Math.min(t.tick, tick + PPQ / 4);
+      out.push({tick, bpm: (end - tick) * 60 / PPQ / (map.seconds(end) - map.seconds(tick))});
+    }
+    if (t.tick >= from) out.push({tick: t.tick, bpm: t.bpm});
+    before = t.tick;
+  }
+  // The last word on a position counts.
+  return out.filter((t, i) => !out.slice(i + 1).some(x => x.tick === t.tick)).sort(byTick);
+}
+
+// ---- when the arrangement is cut and stretched --------------------------------
+// The tempo follows the music that is moved.
+const glideOver = (song, tick) => {
+  const changes = [...(song.tempos || [])].sort(byTick), i = changes.findIndex(t => t.tick > tick);
+  return i >= 0 && Boolean(changes[i].glide) && (i ? changes[i - 1].tick : Math.min(0, changes[0].tick)) < tick;
+};
+function insertTempoTime(song, left, right) {
+  if (song.tempos) keep(song, song.tempos.map(t => t.tick >= left ? {...t, tick: t.tick + right - left} : t));
+}
+function cutTempoTime(song, left, right) {
+  if (!song.tempos) return;
+  const before = bpmBefore(song, left), after = bpmAt(song, right), glide = glideOver(song, left);
+  const rest = song.tempos.filter(t => t.tick < left || t.tick >= right).map(t => t.tick >= right ? {...t, tick: t.tick - (right - left)} : t);
+  if (!rest.some(t => t.tick === left) && Math.abs(before - after) > 1e-3) rest.push({tick: left, bpm: tidy(after), ...(glide ? {glide: true} : {})});
+  keep(song, rest);
+}
+function repeatTempoTime(song, left, right) {
+  if (!song.tempos) return;
+  const span = right - left, start = bpmAt(song, left), end = bpmBefore(song, right), inside = song.tempos.filter(t => t.tick >= left && t.tick < right);
+  const again = inside.map(t => ({...t, tick: t.tick + span}));
+  if (!inside.some(t => t.tick === left) && Math.abs(start - end) > 1e-3) again.push({tick: right, bpm: tidy(start)});
+  keep(song, [...song.tempos.map(t => t.tick >= right ? {...t, tick: t.tick + span} : t), ...again]);
+}
+
+// ---- Fittime ------------------------------------------------------------------
+// Makes a part last a given time, by one factor on every tempo in it.
+function fitTime(song, left, right, seconds) {
+  if (!(right > left)) throw Error('The right locator must be after the left one.');
+  if (!(seconds > 0)) throw Error('Write a time such as 0:32 or 32.5.');
+  const changes = [...(song.tempos || [])].sort(byTick);
+  changes.forEach((t, i) => {
+    const from = i ? changes[i - 1].tick : Math.min(0, t.tick);
+    if (t.glide && from < t.tick && (from < left && left <= t.tick || from < right && right <= t.tick))
+      throw Error('A gradual tempo change crosses a locator. Move the locator, or make the change at once.');
+  });
+  const map = tempoMap(song), factor = (map.seconds(right) - map.seconds(left)) / seconds;
+  const scaled = bpm => {
+    const n = tidy(bpm * factor);
+    if (n < MIN_BPM || n > MAX_BPM) throw Error(`That needs a tempo of ${bpmText(bpm * factor)}. It can be ${MIN_BPM} to ${MAX_BPM}.`);
+    return n;
+  };
+  const start = map.bpm(left), after = map.bpm(right);
+  const list = changes.map(t => t.tick >= left && t.tick < right ? {...t, bpm: scaled(t.bpm)} : t);
+  const first = left <= 0 && !changes.some(t => t.tick <= left);
+  const base = first ? scaled(song.bpm) : song.bpm;
+  if (!first && !changes.some(t => t.tick === left)) list.push({tick: left, bpm: scaled(start)});
+  if (right < songTicks(song) && !changes.some(t => t.tick === right)) list.push({tick: right, bpm: tidy(after)});
+  song.bpm = base;
+  keep(song, list);
+}
+function timeText(seconds) {
+  const ms = Math.round(Math.abs(seconds) * 1000);
+  return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+function readTime(text) {
+  const m = /^\s*(?:(\d+)\s*:\s*)?(\d+(?:[.,]\d+)?)\s*s?\s*$/.exec(String(text));
+  return m ? Number(m[1] || 0) * 60 + Number(m[2].replace(',', '.')) : null;
+}
+
+return {MIN_BPM,cleanBpm,bpmText,tempoMap,bpmAt,tempoRuling,setTempo,removeTempo,moveTempo,tempoSteps,insertTempoTime,cutTempoTime,repeatTempoTime,fitTime,timeText,readTime};
+})();
 modules["rson"] = (()=>{
 const {PPQ,CHAINS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
 
@@ -1666,6 +1833,9 @@ function validate(project){
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
+ spot='tempo changes';
+ if(s.tempos!==undefined&&(!Array.isArray(s.tempos)||s.tempos.some((t,i)=>!object(t)||!Number.isSafeInteger(t.tick)||(i>0&&t.tick<=s.tempos[i-1].tick)||
+    !Number.isFinite(t.bpm)||t.bpm<1||t.bpm>1000||(t.glide!==undefined&&typeof t.glide!=='boolean'))))fail();
  spot='MIDI STUDIO';
  if(s.chainMute!==undefined&&(!object(s.chainMute)||Object.entries(s.chainMute).some(([k,v])=>!CHAINS.includes(k)||typeof v!=='boolean')))fail();
  if(s.channelSounds!==undefined&&(!object(s.channelSounds)||Object.entries(s.channelSounds).some(([key,value])=>!/^([A-F]):([0-9]|1[0-5])$/.test(key)||!(Number.isInteger(value)&&value>=0&&value<=127)&&!['piano','bass','percussion'].includes(value))))fail();
@@ -2939,6 +3109,7 @@ return {MELODY,createDemo};
 })();
 modules["audio"] = (()=>{
 const {PPQ,compile,beatTicks,barTicks} = modules["model"];
+const {tempoMap} = modules["tempo"];
 
 // Browsers slow a page's own timers to about one tick a second when its window is
 // covered, which is where reCreator sits while a VST host is in front. A worker's
@@ -2974,7 +3145,7 @@ class Ticker {
 }
 
 class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.map=tempoMap({bpm:104});this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
     this.preroll=null;       // a count-in may start this far ahead of the song
     this.metronome=null;     // (accent, seconds on the clock in use) or null
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
@@ -3014,7 +3185,7 @@ class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=song.bpm;this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.bpm=options.bpm??song.bpm;this.map=tempoMap(song,options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
@@ -3079,13 +3250,13 @@ class AudioEngine {
     this.secondsPerTick=60/this.bpm/PPQ;
     // The first click of a count-in needs a little longer to be on time.
     const wait=this.preroll===null?.04:.2;
-    this.baseTime=this.now()+wait-this.position*this.secondsPerTick;
+    this.baseTime=this.now()+wait-this.secondsAt(this.position);
     this.clickNext=Math.ceil(this.position/this.beatTicks)*this.beatTicks;this.horizon=this.position;
     this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
     this.chase();
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
-      this.voice(note,this.now()+wait,(note.tick+note.length-this.position)*this.secondsPerTick);
+      this.voice(note,this.now()+wait,this.secondsAt(note.tick+note.length)-this.secondsAt(this.position));
     }
     this.schedule();this.ticker.start(()=>this.schedule(),25);
     if(this.sink)this.keepAwake();this.onstate();
@@ -3109,7 +3280,23 @@ class AudioEngine {
     for(const c of state.values())this.sink.control(c,at*1000);
   }
   getPosition(){
-    return this.playing?this.fold(Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick)):this.position;
+    return this.playing?this.fold(Math.max(this.position,this.ticksIn(this.now()-this.baseTime))):this.position;
+  }
+  // Time from the song's zero to a tick that may count on through the cycle, and back.
+  // Every pass of the cycle goes through the same tempo changes again.
+  secondsAt(raw){
+    if(this.map.fixed)return raw*this.secondsPerTick;
+    const from=this.sequence.start||0,end=this.sequence.end;
+    if(!this.loop||raw<from||!(end>from))return this.map.seconds(raw);
+    const passes=Math.floor((raw-from)/(end-from));
+    return this.map.seconds(raw-passes*(end-from))+passes*(this.map.seconds(end)-this.map.seconds(from));
+  }
+  ticksIn(seconds){
+    if(this.map.fixed)return seconds/this.secondsPerTick;
+    const from=this.sequence.start||0,end=this.sequence.end,start=this.map.seconds(from);
+    if(!this.loop||seconds<start||!(end>from))return this.map.tick(seconds);
+    const pass=this.map.seconds(end)-start,passes=Math.floor((seconds-start)/pass);
+    return this.map.tick(seconds-passes*pass)+passes*(end-from);
   }
   // Where a tick that counts on through the cycle falls in the song.
   fold(raw){
@@ -3121,7 +3308,7 @@ class AudioEngine {
   tickAt(ms){
     let at=ms/1000;
     if(!this.sink)at=this.audioTime(ms);
-    return (at-this.baseTime)/this.secondsPerTick;
+    return this.ticksIn(at-this.baseTime);
   }
   // The audio clock's reading for whatever leaves the speakers at that moment.
   audioTime(ms){
@@ -3133,9 +3320,9 @@ class AudioEngine {
   // are already on their way stay; everything after them follows the new song.
   refresh(song,options){
     if(!this.playing){this.loadTimeline(song,options);this.prepareSequence();return;}
-    const raw=(this.now()-this.baseTime)/this.secondsPerTick;
+    const raw=this.ticksIn(this.now()-this.baseTime);
     this.loadTimeline(song,options);this.prepareSequence();
-    this.secondsPerTick=60/this.bpm/PPQ;this.baseTime=this.now()-raw*this.secondsPerTick;
+    this.secondsPerTick=60/this.bpm/PPQ;this.baseTime=this.now()-this.secondsAt(raw);
     const after=(list,tick)=>{const i=list.findIndex(n=>n.tick>=tick);return i<0?list.length:i;};
     this.leadNext=after(this.lead,this.horizon);
     const span=this.sequence.end-(this.sequence.start||0);
@@ -3156,39 +3343,39 @@ class AudioEngine {
     this.onpass();
     if(!this.playing)return;
     const now=this.now(),limit=now+.13;
-    this.horizon=Math.max(this.horizon,(limit-this.baseTime)/this.secondsPerTick);
+    this.horizon=Math.max(this.horizon,this.ticksIn(limit-this.baseTime));
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){
-      const cycle=Math.max(0,Math.floor(((now-this.baseTime)/this.secondsPerTick-from)/span));
+      const cycle=Math.max(0,Math.floor((this.ticksIn(now-this.baseTime)-from)/span));
       if(cycle>this.cycleIndex){this.cycleIndex=cycle;this.next=0;}
     }
-    const send=(note,at)=>{
+    const send=(note,tick,at)=>{
       if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);return;}
-      const length=note.length*this.secondsPerTick;
+      const length=this.secondsAt(tick+note.length)-this.secondsAt(tick);
       if(at+length>now)this.voice(note,Math.max(at,now),Math.max(.001,length-Math.max(0,now-at)));
     };
     for(;this.leadNext<this.lead.length;this.leadNext++){
-      const note=this.lead[this.leadNext],at=this.baseTime+note.tick*this.secondsPerTick;
+      const note=this.lead[this.leadNext],at=this.baseTime+this.secondsAt(note.tick);
       if(at>=limit)break;
-      send(note,at);
+      send(note,note.tick,at);
     }
-    for(;this.baseTime+this.clickNext*this.secondsPerTick<limit;this.clickNext+=this.beatTicks){
-      const at=this.baseTime+this.clickNext*this.secondsPerTick;
+    for(;this.baseTime+this.secondsAt(this.clickNext)<limit;this.clickNext+=this.beatTicks){
+      const at=this.baseTime+this.secondsAt(this.clickNext);
       const tick=this.loop&&this.clickNext>=from?from+(this.clickNext-from)%span:this.clickNext;
       if(this.metronome&&at>now-.02)this.metronome(tick%this.barTicks===0,at);
     }
     let guard=0;
     while(guard++<4096){
       if(this.next>=this.items.length){
-        const nextCycleTime=this.baseTime+(from+(this.cycleIndex+1)*span)*this.secondsPerTick;
+        const nextCycleTime=this.baseTime+this.secondsAt(from+(this.cycleIndex+1)*span);
         if(this.loop&&nextCycleTime<limit){this.cycleIndex++;this.next=0;if(!this.items.length)break;}
         else break;
       }
       const note=this.items[this.next];if(!note)break;
-      const at=this.baseTime+(note.tick+this.cycleIndex*span)*this.secondsPerTick;
+      const tick=note.tick+this.cycleIndex*span,at=this.baseTime+this.secondsAt(tick);
       if(at>=limit)break;
-      send(note,at);
+      send(note,tick,at);
       this.next++;
     }
     // Running out of material is not the end of the song: the transport keeps
@@ -3196,7 +3383,7 @@ class AudioEngine {
     // 00 marker is the exception -- that really does end it.
     const marker=this.sequence===this.timeline?this.timeline.stop:null;
     if(!this.loop&&marker!==null&&marker!==undefined&&
-       now>=this.baseTime+marker*this.secondsPerTick){
+       now>=this.baseTime+this.secondsAt(marker)){
       this.pause();this.position=marker;this.onstate();return;
     }
     for(const v of this.voices)if(v.end<now){v.disconnect();this.voices.delete(v);}
@@ -3341,6 +3528,7 @@ return {Ticker,AudioEngine};
 })();
 modules["midi"] = (()=>{
 const {PPQ,compile,controlBytes,channelProgram,sendsProgram,DRUM_CHANNEL} = modules["model"];
+const {tempoSteps} = modules["tempo"];
 const text=new TextEncoder();
 const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
 function int(n,size){return Array.from({length:size},(_,i)=>(n>>>((size-i-1)*8))&255);}
@@ -3358,7 +3546,7 @@ function exportMidi(song){
   // A Standard MIDI File cannot hold a negative timestamp, so a song that
   // starts before bar 1 is shifted so its earliest event lands on tick 0.
   const shift=Math.min(0,built.start||0);
-  const conductor=chunk([{tick:0,bytes:meta(3,song.title)},{tick:0,bytes:meta(81,int(Math.round(60000000/song.bpm),3))},
+  const conductor=chunk([{tick:0,bytes:meta(3,song.title)},...tempoSteps(song,shift).map(t=>({tick:t.tick-shift,bytes:meta(81,int(Math.round(60000000/t.bpm),3))})),
     {tick:0,bytes:meta(88,[song.beatsPerBar,Math.log2(song.beatUnit||4),24,8])}],built.end-shift);
   for(const n of built.notes){
     const key=`${n.trackId}/${n.instrument}/${n.port||'A'}/${n.channel}`;
@@ -4261,6 +4449,7 @@ return {FIELD_NAMES,kindName,isKind,kindOf,ruleFields,changeFields,TESTS,opsFor,
 })();
 modules["arrange"] = (()=>{
 const {uid,clone,CHAINS,barTicks,patternOf,trackOf,entryPoint,entryFrom,entryOffset,orderedChain,nextInChain,effectiveEnd,songStop,ensurePattern,trackHasEvents,compile} = modules["model"];
+const {insertTempoTime,cutTempoTime,repeatTempoTime} = modules["tempo"];
 const {MOST_EVENTS} = modules["copy"];
 
 // Chapter 20 of the manual: working on the arrangement as a whole.
@@ -4383,6 +4572,7 @@ function insertTime(song, left, right) {
     if (entry) added.push(resumed(entry, left, span), silence(song, chain, left));
   }
   pushFrom(song, left, span);
+  insertTempoTime(song, left, right);
   song.arrangement.push(...added);
 }
 function cutTime(song, left, right) {
@@ -4398,6 +4588,7 @@ function cutTime(song, left, right) {
   const ends = song.arrangement.filter(e => isStop(song, e) && inside(e));
   song.arrangement = song.arrangement.filter(e => !inside(e));
   pushFrom(song, right, -span);
+  cutTempoTime(song, left, right);
   song.arrangement.push(...added.filter(e => !song.arrangement.some(x => x.chain === e.chain && entryFrom(x) === left)));
   // The song still ends, only sooner.
   if (ends.length) song.arrangement.push({...ends[0], start: left});
@@ -4418,6 +4609,7 @@ function repeatTime(song, left, right) {
     if (after) added.push(resumed(after, right, span));
   }
   pushFrom(song, right, span);
+  repeatTempoTime(song, left, right);
   song.arrangement.push(...added);
   return added.length;
 }
@@ -4530,7 +4722,7 @@ function timelineHTML(song, view, {selected = null, left = null, right = null} =
       (isStop || low ? '' : '<i class="tl-top" data-trim></i>') + (isStop || low || rest ? '' : '<i class="tl-end" data-length></i>') + '</div>' +
       (rest > 3 ? `<div class="tl-rest" style="top:${y(end)}px;height:${rest - 1}px"><i class="tl-end" data-length="${entry.id}"></i></div>` : '');
   };
-  return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}</div>` + CHAINS.map(chain =>
+  return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}${(song.tempos || []).map(t => `<span class="tl-tempo" style="top:${y(t.tick)}px">${t.glide ? '\u2192' : ''}${Math.round(t.bpm)}</span>`).join('')}</div>` + CHAINS.map(chain =>
     `<div class="tl-lane${song.chainMute?.[chain] ? ' off' : ''}" data-lane="${chain}" style="height:${height}px;--every:${every * zoom}px;--shift:${y(0) % (every * zoom)}px">${orderedChain(song, chain).map(beam).join('')}</div>`).join('') +
     (Number.isFinite(stop) ? `<i class="tl-stop" style="top:${y(stop)}px"></i>` : '') + '<i class="tl-now" id="timelineNow" hidden></i>';
 }
@@ -4583,11 +4775,12 @@ const {saveRson,openRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
-const {inZone,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
+const {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} = modules["tempo"];
 const {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} = modules["transform"];
 const {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} = modules["notes"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
@@ -4621,7 +4814,7 @@ const currentControl=(id=state.noteId)=>currentTrack()?.controls?.find(c=>c.id==
 const currentNote=()=>currentTrack()?.events.find(n=>n.id===state.noteId);
 let rec=null;   // the recording that is going on, see RECORD below
 const activeMutes=()=>currentEntry()?currentEntry().muted:[];
-const playbackOptions=()=>({scope:state.scope,patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
+const playbackOptions=()=>({scope:state.scope,...(state.scope==='pattern'?{bpm:patternTempo()}:{}),patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
 function normalizeSelection(){
   if(!currentPattern())state.patternId=state.song.patterns[0].id;
   if(!currentTrack())state.trackId=1;
@@ -4727,7 +4920,7 @@ function markSelection(){
 function resetEditorScroll(){$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
 function render(){
-  normalizeSelection();$('tempo').value=state.song.bpm;
+  normalizeSelection();showTempo();
   renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
 }
 function renderArrange(){
@@ -4780,7 +4973,7 @@ function renderMuteStrip(){
     const track=trackOf(pattern,id),has=trackHasEvents(track),on=set.includes(id);
     cells.push(`<button class="mute-cell" data-mute="${id}" aria-pressed="${on}" `+
       `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entryFrom(entry)/barTicks(state.song)+1)}">`+
-      `${on?'\u00d7':(has?'':'\u00b7')}</button>`);
+      `${on?'\u00d7':`<i class="${has?'has':''}">\u00b7</i>`}</button>`);
   }
   $('muteStrip').innerHTML=cells.join('');
   $('muteStrip').classList.toggle('local',local);
@@ -6381,6 +6574,7 @@ rightClick($('arrangeGrid').parentElement,e=>{
   else if(showsTimeline()){
     const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
     return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
+      [`Tempo change at bar ${bar/barTicks(state.song)+1}\u2026`,'','',()=>openTempo(bar)],
       ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
         state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts(),...chainParts()];
   }
@@ -6927,7 +7121,7 @@ function entryFunctionList(){
   ];
 }
 function arrangeListRows(){
-  return [['ARRANGE LIST'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],...arrangeParts(),...chainParts()];
+  return [['ARRANGE LIST'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],['Tempo changes\u2026','','',()=>openTempo()],...arrangeParts(),...chainParts()];
 }
 function muteFunctionList(only=state.trackId){
   const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
@@ -7229,7 +7423,96 @@ $('trackLoop').onchange=e=>{
   change(beats?`Track loops every ${beats} beat${beats===1?'':'s'}.`:'Track loop off.',
     ()=>{currentTrack().loop=beats;});
 };
-$('tempo').onchange=e=>{const bpm=Number(e.target.value);if(Number.isFinite(bpm))change('Tempo changed.',()=>{state.song.bpm=clamp(Math.round(bpm),40,220);});};
+// TEMPO, chapter 25 of the manual. The field shows the tempo where the song is, and
+// changes the one that rules there. The window has all of them.
+const patternTempo=()=>{const e=currentEntry();return e&&e.patternId===state.patternId?bpmAt(state.song,entryFrom(e)):state.song.bpm;};
+const playedTempo=()=>state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
+// The change behind the tempo on show, or null for the one the song starts with.
+function rulingTempo(){
+  if(state.scope==='arrange')return tempoRuling(state.song,engine.getPosition());
+  const e=currentEntry();return e&&e.patternId===state.patternId?tempoRuling(state.song,entryFrom(e)):null;
+}
+const barName=tick=>`bar ${Number((tick/barTicks(state.song)+1).toFixed(3))}`;
+function showTempo(){
+  if(document.activeElement!==$('tempo')){const text=bpmText(playedTempo());if($('tempo').value!==text)$('tempo').value=text;}
+  const count=state.song.tempos?.length||0,label=count?`TEMPO \u00b7 ${count+1}`:'TEMPO';
+  if($('tempoOpen').textContent!==label){$('tempoOpen').textContent=label;$('tempoOpen').title=count?`The song has ${count+1} tempos. Click to see them`:'Tempo changes in the song';}
+}
+function writeTempo(bpm,wheel=false){
+  const t=rulingTempo(),run=()=>{if(t)setTempo(state.song,t.tick,bpm);else state.song.bpm=bpm;};
+  const label=`Tempo ${bpmText(bpm)}${state.song.tempos?` from ${t?barName(t.tick):'the start'}`:''}.`;
+  if(wheel)wheelChange('tempo',label,run);else change(label,run);
+}
+$('tempo').onchange=e=>{
+  const bpm=cleanBpm(e.target.value);
+  if(bpm!==null&&bpmText(bpm)!==bpmText(playedTempo()))writeTempo(bpm);
+  else e.target.value=bpmText(playedTempo());
+};
+onWheel($('tempo'),(steps,e)=>{
+  const t=rulingTempo(),bpm=cleanBpm((t?t.bpm:state.song.bpm)+steps*(e.altKey?.1:1));
+  writeTempo(bpm,true);$('tempo').value=bpmText(playedTempo());
+});
+const tempoRange=()=>[state.leftLocator??0,state.rightLocator??songTicks(state.song)];
+function drawTempos(note=''){
+  const song=state.song,focus=document.activeElement?.dataset?.tempo;
+  const row=(t,i)=>`<div class="tempo-row"><input data-tempo="${i}.at" value="${esc(formatPosition(song,t.tick,state.grid))}" aria-label="Position of change ${i+1}">`+
+    `<input data-tempo="${i}.bpm" value="${t.bpm}" aria-label="Tempo of change ${i+1}">`+
+    `<select data-tempo="${i}.how" aria-label="How change ${i+1} comes"><option value="">at once</option><option value="glide"${t.glide?' selected':''}>gradually</option></select>`+
+    `<button data-tempo-off="${i}" class="tf-off" aria-label="Remove change ${i+1}" title="Remove">\u00d7</button></div>`;
+  $('tempoRows').innerHTML=`<div class="tempo-row"><span>Start</span><input data-tempo="start.bpm" value="${song.bpm}" aria-label="Tempo at the start"></div>`+(song.tempos||[]).map(row).join('');
+  const map=tempoMap(song),[left,right]=tempoRange(),ends=right>left;
+  $('tempoWhole').textContent=timeText(map.seconds(songTicks(song))-map.seconds(songStart(song)));
+  $('tempoFitText').textContent=ends?`${placeText(left)} to ${placeText(right)}`:'';
+  $('tempoFit').disabled=!ends;$('tempoFit').value=ends?timeText(map.seconds(right)-map.seconds(left)):'';
+  $('tempoNote').textContent=note;
+  if(focus)$('tempoRows').querySelector(`[data-tempo="${focus}"]`)?.focus();
+  for(const input of $('tempoRows').querySelectorAll('[data-tempo$=".bpm"]'))onWheel(input,(steps,e)=>{
+    const bpm=cleanBpm((cleanBpm(input.value)??state.song.bpm)+steps*(e.altKey?.1:1)),i=input.dataset.tempo.split('.')[0];
+    wheelChange(`tempo${i}`,'Tempo changed.',()=>{if(i==='start')state.song.bpm=bpm;else state.song.tempos[i].bpm=bpm;});
+    drawTempos();
+  });
+}
+function openTempo(at=null){
+  if(rec)return message('Stop recording first.');
+  drawTempos();if(!$('tempoDialog').open)$('tempoDialog').showModal();
+  if(at!==null)addTempo(at);
+}
+function addTempo(at){
+  const taken=tick=>(state.song.tempos||[]).some(t=>t.tick===tick),bar=barTicks(state.song);
+  let tick=at;while(taken(tick))tick+=bar;
+  change(`Tempo change at ${barName(tick)}.`,()=>setTempo(state.song,tick,bpmAt(state.song,tick)));
+  drawTempos();
+  const field=$('tempoRows').querySelector(`[data-tempo="${state.song.tempos.findIndex(t=>t.tick===tick)}.bpm"]`);
+  field.focus();field.select();
+}
+$('tempoOpen').onclick=e=>{e.preventDefault();openTempo();};
+// At the playhead, or from bar 2 on: bar 1 has the tempo of the start.
+$('tempoAdd').onclick=()=>{const bar=barTicks(state.song);addTempo(Math.max(bar,Math.floor((state.scope==='arrange'?engine.getPosition():0)/bar)*bar));};
+$('tempoRows').addEventListener('change',e=>{
+  const [i,key]=(e.target.dataset.tempo||'').split('.'),t=state.song.tempos?.[i];
+  if(!key)return;
+  if(key==='bpm'){
+    const bpm=cleanBpm(e.target.value);if(bpm===null)return drawTempos('Write a tempo such as 120 or 98.5.');
+    change('Tempo changed.',()=>{if(i==='start')state.song.bpm=bpm;else state.song.tempos[i].bpm=bpm;});
+  }else if(key==='at'){
+    const tick=parsePosition(state.song,e.target.value,state.grid);
+    if(tick===null)return drawTempos('Write a position such as 9 1.');
+    if(tick===t.tick)return drawTempos();
+    if(state.song.tempos.some(x=>x.tick===tick))return drawTempos('There is already a tempo change there.');
+    change(`Tempo change moved to ${barName(tick)}.`,()=>moveTempo(state.song,state.song.tempos[i].tick,tick));
+  }else change('Tempo changed.',()=>{if(e.target.value)state.song.tempos[i].glide=true;else delete state.song.tempos[i].glide;});
+  drawTempos();
+});
+$('tempoRows').addEventListener('click',e=>{
+  const i=e.target.closest('[data-tempo-off]')?.dataset.tempoOff;if(i===undefined)return;
+  change('Tempo change removed.',()=>removeTempo(state.song,state.song.tempos[i].tick));drawTempos();
+});
+$('tempoFit').onchange=e=>{
+  const [left,right]=tempoRange(),seconds=readTime(e.target.value);
+  try{fitTime(clone(state.song),left,right,seconds);}catch(error){return drawTempos(error.message);}
+  change(`${placeText(left)} to ${placeText(right)} now lasts ${timeText(seconds)}.`,()=>fitTime(state.song,left,right,seconds));drawTempos();
+};
+$('tempoClose').onclick=$('tempoDone').onclick=()=>$('tempoDialog').close();
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
 $('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
@@ -7898,7 +8181,8 @@ function frame(now){
   const parts=positionParts(state.song,tick,state.grid);
   $('position').value=steadyPosition(tick,barText(parts.bar));
   $('positionLegend').textContent=positionLegend(state.song,state.grid);
-  const seconds=tick/PPQ*60/state.song.bpm;
+  showTempo();
+  const seconds=tempoMap(state.song,state.scope==='pattern'?patternTempo():null).seconds(tick);
   const ms=Math.floor(Math.abs(seconds)*1000);
   $('smpte').value=`${seconds<0?'-':'\u00a0'}${pad(Math.floor(ms/60000))}\u00a0${pad(Math.floor(ms/1000)%60)}.${String(ms%1000).padStart(3,'0')}\u00a0`;
   if(document.activeElement!==$('sigBeats'))$('sigBeats').value=state.song.beatsPerBar;

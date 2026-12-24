@@ -1,4 +1,5 @@
 import {PPQ,compile,beatTicks,barTicks} from './model.js';
+import {tempoMap} from './tempo.js';
 
 // Browsers slow a page's own timers to about one tick a second when its window is
 // covered, which is where reCreator sits while a VST host is in front. A worker's
@@ -34,7 +35,7 @@ export class Ticker {
 }
 
 export class AudioEngine {
-  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
+  constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.map=tempoMap({bpm:104});this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
     this.preroll=null;       // a count-in may start this far ahead of the song
     this.metronome=null;     // (accent, seconds on the clock in use) or null
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
@@ -74,7 +75,7 @@ export class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=song.bpm;this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.bpm=options.bpm??song.bpm;this.map=tempoMap(song,options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
@@ -139,13 +140,13 @@ export class AudioEngine {
     this.secondsPerTick=60/this.bpm/PPQ;
     // The first click of a count-in needs a little longer to be on time.
     const wait=this.preroll===null?.04:.2;
-    this.baseTime=this.now()+wait-this.position*this.secondsPerTick;
+    this.baseTime=this.now()+wait-this.secondsAt(this.position);
     this.clickNext=Math.ceil(this.position/this.beatTicks)*this.beatTicks;this.horizon=this.position;
     this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
     this.chase();
     for(const note of this.sequence.notes)if(note.tick<this.position&&note.tick+note.length>this.position){
-      this.voice(note,this.now()+wait,(note.tick+note.length-this.position)*this.secondsPerTick);
+      this.voice(note,this.now()+wait,this.secondsAt(note.tick+note.length)-this.secondsAt(this.position));
     }
     this.schedule();this.ticker.start(()=>this.schedule(),25);
     if(this.sink)this.keepAwake();this.onstate();
@@ -169,7 +170,23 @@ export class AudioEngine {
     for(const c of state.values())this.sink.control(c,at*1000);
   }
   getPosition(){
-    return this.playing?this.fold(Math.max(this.position,(this.now()-this.baseTime)/this.secondsPerTick)):this.position;
+    return this.playing?this.fold(Math.max(this.position,this.ticksIn(this.now()-this.baseTime))):this.position;
+  }
+  // Time from the song's zero to a tick that may count on through the cycle, and back.
+  // Every pass of the cycle goes through the same tempo changes again.
+  secondsAt(raw){
+    if(this.map.fixed)return raw*this.secondsPerTick;
+    const from=this.sequence.start||0,end=this.sequence.end;
+    if(!this.loop||raw<from||!(end>from))return this.map.seconds(raw);
+    const passes=Math.floor((raw-from)/(end-from));
+    return this.map.seconds(raw-passes*(end-from))+passes*(this.map.seconds(end)-this.map.seconds(from));
+  }
+  ticksIn(seconds){
+    if(this.map.fixed)return seconds/this.secondsPerTick;
+    const from=this.sequence.start||0,end=this.sequence.end,start=this.map.seconds(from);
+    if(!this.loop||seconds<start||!(end>from))return this.map.tick(seconds);
+    const pass=this.map.seconds(end)-start,passes=Math.floor((seconds-start)/pass);
+    return this.map.tick(seconds-passes*pass)+passes*(end-from);
   }
   // Where a tick that counts on through the cycle falls in the song.
   fold(raw){
@@ -181,7 +198,7 @@ export class AudioEngine {
   tickAt(ms){
     let at=ms/1000;
     if(!this.sink)at=this.audioTime(ms);
-    return (at-this.baseTime)/this.secondsPerTick;
+    return this.ticksIn(at-this.baseTime);
   }
   // The audio clock's reading for whatever leaves the speakers at that moment.
   audioTime(ms){
@@ -193,9 +210,9 @@ export class AudioEngine {
   // are already on their way stay; everything after them follows the new song.
   refresh(song,options){
     if(!this.playing){this.loadTimeline(song,options);this.prepareSequence();return;}
-    const raw=(this.now()-this.baseTime)/this.secondsPerTick;
+    const raw=this.ticksIn(this.now()-this.baseTime);
     this.loadTimeline(song,options);this.prepareSequence();
-    this.secondsPerTick=60/this.bpm/PPQ;this.baseTime=this.now()-raw*this.secondsPerTick;
+    this.secondsPerTick=60/this.bpm/PPQ;this.baseTime=this.now()-this.secondsAt(raw);
     const after=(list,tick)=>{const i=list.findIndex(n=>n.tick>=tick);return i<0?list.length:i;};
     this.leadNext=after(this.lead,this.horizon);
     const span=this.sequence.end-(this.sequence.start||0);
@@ -216,39 +233,39 @@ export class AudioEngine {
     this.onpass();
     if(!this.playing)return;
     const now=this.now(),limit=now+.13;
-    this.horizon=Math.max(this.horizon,(limit-this.baseTime)/this.secondsPerTick);
+    this.horizon=Math.max(this.horizon,this.ticksIn(limit-this.baseTime));
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){
-      const cycle=Math.max(0,Math.floor(((now-this.baseTime)/this.secondsPerTick-from)/span));
+      const cycle=Math.max(0,Math.floor((this.ticksIn(now-this.baseTime)-from)/span));
       if(cycle>this.cycleIndex){this.cycleIndex=cycle;this.next=0;}
     }
-    const send=(note,at)=>{
+    const send=(note,tick,at)=>{
       if(note.type){if(this.sink?.control)this.sink.control(note,at*1000);return;}
-      const length=note.length*this.secondsPerTick;
+      const length=this.secondsAt(tick+note.length)-this.secondsAt(tick);
       if(at+length>now)this.voice(note,Math.max(at,now),Math.max(.001,length-Math.max(0,now-at)));
     };
     for(;this.leadNext<this.lead.length;this.leadNext++){
-      const note=this.lead[this.leadNext],at=this.baseTime+note.tick*this.secondsPerTick;
+      const note=this.lead[this.leadNext],at=this.baseTime+this.secondsAt(note.tick);
       if(at>=limit)break;
-      send(note,at);
+      send(note,note.tick,at);
     }
-    for(;this.baseTime+this.clickNext*this.secondsPerTick<limit;this.clickNext+=this.beatTicks){
-      const at=this.baseTime+this.clickNext*this.secondsPerTick;
+    for(;this.baseTime+this.secondsAt(this.clickNext)<limit;this.clickNext+=this.beatTicks){
+      const at=this.baseTime+this.secondsAt(this.clickNext);
       const tick=this.loop&&this.clickNext>=from?from+(this.clickNext-from)%span:this.clickNext;
       if(this.metronome&&at>now-.02)this.metronome(tick%this.barTicks===0,at);
     }
     let guard=0;
     while(guard++<4096){
       if(this.next>=this.items.length){
-        const nextCycleTime=this.baseTime+(from+(this.cycleIndex+1)*span)*this.secondsPerTick;
+        const nextCycleTime=this.baseTime+this.secondsAt(from+(this.cycleIndex+1)*span);
         if(this.loop&&nextCycleTime<limit){this.cycleIndex++;this.next=0;if(!this.items.length)break;}
         else break;
       }
       const note=this.items[this.next];if(!note)break;
-      const at=this.baseTime+(note.tick+this.cycleIndex*span)*this.secondsPerTick;
+      const tick=note.tick+this.cycleIndex*span,at=this.baseTime+this.secondsAt(tick);
       if(at>=limit)break;
-      send(note,at);
+      send(note,tick,at);
       this.next++;
     }
     // Running out of material is not the end of the song: the transport keeps
@@ -256,7 +273,7 @@ export class AudioEngine {
     // 00 marker is the exception -- that really does end it.
     const marker=this.sequence===this.timeline?this.timeline.stop:null;
     if(!this.loop&&marker!==null&&marker!==undefined&&
-       now>=this.baseTime+marker*this.secondsPerTick){
+       now>=this.baseTime+this.secondsAt(marker)){
       this.pause();this.position=marker;this.onstate();return;
     }
     for(const v of this.voices)if(v.end<now){v.disconnect();this.voices.delete(v);}

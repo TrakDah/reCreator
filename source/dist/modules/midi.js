@@ -1,4 +1,5 @@
 import {PPQ,compile,controlBytes,channelProgram,sendsProgram,DRUM_CHANNEL} from './model.js';
+import {tempoSteps} from './tempo.js';
 const text=new TextEncoder();
 const bytes=(...arrays)=>new Uint8Array(arrays.flatMap(a=>Array.from(a)));
 function int(n,size){return Array.from({length:size},(_,i)=>(n>>>((size-i-1)*8))&255);}
@@ -16,7 +17,7 @@ export function exportMidi(song){
   // A Standard MIDI File cannot hold a negative timestamp, so a song that
   // starts before bar 1 is shifted so its earliest event lands on tick 0.
   const shift=Math.min(0,built.start||0);
-  const conductor=chunk([{tick:0,bytes:meta(3,song.title)},{tick:0,bytes:meta(81,int(Math.round(60000000/song.bpm),3))},
+  const conductor=chunk([{tick:0,bytes:meta(3,song.title)},...tempoSteps(song,shift).map(t=>({tick:t.tick-shift,bytes:meta(81,int(Math.round(60000000/t.bpm),3))})),
     {tick:0,bytes:meta(88,[song.beatsPerBar,Math.log2(song.beatUnit||4),24,8])}],built.end-shift);
   for(const n of built.notes){
     const key=`${n.trackId}/${n.instrument}/${n.port||'A'}/${n.channel}`;

@@ -68,7 +68,7 @@ export function timelineHTML(song, view, {selected = null, left = null, right = 
       (isStop || low ? '' : '<i class="tl-top" data-trim></i>') + (isStop || low || rest ? '' : '<i class="tl-end" data-length></i>') + '</div>' +
       (rest > 3 ? `<div class="tl-rest" style="top:${y(end)}px;height:${rest - 1}px"><i class="tl-end" data-length="${entry.id}"></i></div>` : '');
   };
-  return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}</div>` + CHAINS.map(chain =>
+  return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}${(song.tempos || []).map(t => `<span class="tl-tempo" style="top:${y(t.tick)}px">${t.glide ? '\u2192' : ''}${Math.round(t.bpm)}</span>`).join('')}</div>` + CHAINS.map(chain =>
     `<div class="tl-lane${song.chainMute?.[chain] ? ' off' : ''}" data-lane="${chain}" style="height:${height}px;--every:${every * zoom}px;--shift:${y(0) % (every * zoom)}px">${orderedChain(song, chain).map(beam).join('')}</div>`).join('') +
     (Number.isFinite(stop) ? `<i class="tl-stop" style="top:${y(stop)}px"></i>` : '') + '<i class="tl-now" id="timelineNow" hidden></i>';
 }
