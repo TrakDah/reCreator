@@ -2065,15 +2065,14 @@ function freezeRows(){
   const what=!several?'':`${ids.length} tracks`,name=grooved?'GROOVE':'QUANTIZE',only=owners[0];
   const value=several?what:grooveOf(song,only)?.label||(hasLaneGrooves(only)?'of its lanes':timed?quantizeLabel(trackQuantize(only)):'');
   const run=all=>()=>{
-    let result=null;const done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
+    let result=null;const heard=all&&tracks.some(t=>playedByGhost(song,t)),done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
     change(done,()=>{result=freezeTracks(state.song,currentPattern(),ids,all);});
-    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(result.skipped.length?` ${slotsText(result.skipped)} stayed as before, because a ghost plays it.`:''));
+    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(heard?' Its ghosts play the new notes.':''));
   };
-  const blocked=tracks.every(t=>playedByGhost(song,t)||slotIsFree(t));
   return [
     several?[`${what.toUpperCase()}, SETTINGS INTO THE NOTES`,slotsText(ids)]:['SETTINGS INTO THE NOTES'],
     [`Fix ${name}`,value,timed?'':'not in use',run(false)],
-    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length&&!blocked?'':'none in use, or a ghost plays the track',run(true)],
+    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length?'':'none in use',run(true)],
     [several?'Make the ghosts real tracks':'Make it a real track','settings stay as they are',ghosts.length?'':'no ghost',()=>
       change(ghosts.length>1?`${ghosts.length} ghosts made into real tracks.`:'Ghost made into a real track.',()=>{for(const t of ghosts)materialiseGhost(state.song,currentPattern(),t.id);})],
   ];

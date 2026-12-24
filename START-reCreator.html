@@ -732,7 +732,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v92</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v93</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -3579,16 +3579,12 @@ function trackEvents(track, warn) {
       }
       continue;
     }
-    let first = record.data1;
+    const first = record.data1;
     let second = record.value;
     if (kind === 0x80 || kind === 0x90) {
-      first += track.transpose;
-      if (first < 0 || first > 127) {
-        if (warn) warn.add('severe', 'transpose', 'A track transpose pushed notes outside the MIDI range. Those notes were dropped.');
-        continue;
-      }
+      // TRANSPOSE and VELOCITY belong to the track. The notes stay as they were stored,
+      // so that a ghost, which has settings of its own, hears them that way too.
       if (kind === 0x80 || second === 0) { kind = 0x80; second = 0; }
-      else second = Math.max(1, Math.min(127, second + track.velocity_offset));
     }
     events.push([record.tick, [kind | channel, first, second]]);
   }
@@ -3980,8 +3976,8 @@ function sonToSong(decoded, warn) {
         track.name = from.name;
         track.port = PORTS[from.port] || 'A';
         track.channel = channelOf(from);
-        track.transpose = 0;          // already folded into the paired notes
-        track.velocityOffset = 0;
+        track.transpose = from.transpose;
+        track.velocityOffset = from.velocity_offset;
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
         track.controls = readControls(from, track.channel);
@@ -5545,10 +5541,10 @@ function fixSettings(song, track) {
 }
 
 // Freezes tracks: QUANTIZE, GROOVE, or with `all` every setting, goes into the notes. A
-// ghost becomes a real track first. With `all`, a track that a ghost still plays is
-// left as it is, or the ghost would change with it.
+// ghost becomes a real track first. What still plays one of them as a ghost gets the
+// changed notes, as on the Atari.
 function freezeTracks(song, pattern, ids, all) {
-  const tracks = ids.map(id => trackOf(pattern, id)), skipped = [];
+  const tracks = ids.map(id => trackOf(pattern, id));
   for (const track of tracks) if (track.ghostOf) materialiseGhost(song, pattern, track.id);
   const left = new Set(tracks);
   let gone = 0;
@@ -5556,11 +5552,9 @@ function freezeTracks(song, pattern, ids, all) {
     // Those that follow another go before it, while it still stands where it stood.
     const next = [...left].find(t => ![...left].some(x => x !== t && [followedTrack(x), accentTrack(x)].includes(t.id))) || [...left][0];
     left.delete(next);
-    if (!all) fixQuantize(song, next);
-    else if (playedByGhost(song, next)) skipped.push(next.id);
-    else gone += fixSettings(song, next);
+    if (all) gone += fixSettings(song, next); else fixQuantize(song, next);
   }
-  return {gone, skipped};
+  return {gone};
 }
 const playedByGhost = (song, track) => song.patterns.some(p => p.tracks.some(x => x.ghostOf && ghostSource(song, x) === track));
 
@@ -8237,15 +8231,14 @@ function freezeRows(){
   const what=!several?'':`${ids.length} tracks`,name=grooved?'GROOVE':'QUANTIZE',only=owners[0];
   const value=several?what:grooveOf(song,only)?.label||(hasLaneGrooves(only)?'of its lanes':timed?quantizeLabel(trackQuantize(only)):'');
   const run=all=>()=>{
-    let result=null;const done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
+    let result=null;const heard=all&&tracks.some(t=>playedByGhost(song,t)),done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
     change(done,()=>{result=freezeTracks(state.song,currentPattern(),ids,all);});
-    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(result.skipped.length?` ${slotsText(result.skipped)} stayed as before, because a ghost plays it.`:''));
+    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(heard?' Its ghosts play the new notes.':''));
   };
-  const blocked=tracks.every(t=>playedByGhost(song,t)||slotIsFree(t));
   return [
     several?[`${what.toUpperCase()}, SETTINGS INTO THE NOTES`,slotsText(ids)]:['SETTINGS INTO THE NOTES'],
     [`Fix ${name}`,value,timed?'':'not in use',run(false)],
-    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length&&!blocked?'':'none in use, or a ghost plays the track',run(true)],
+    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length?'':'none in use',run(true)],
     [several?'Make the ghosts real tracks':'Make it a real track','settings stay as they are',ghosts.length?'':'no ghost',()=>
       change(ghosts.length>1?`${ghosts.length} ghosts made into real tracks.`:'Ghost made into a real track.',()=>{for(const t of ghosts)materialiseGhost(state.song,currentPattern(),t.id);})],
   ];

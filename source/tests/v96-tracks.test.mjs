@@ -41,8 +41,10 @@ test('freezing several tracks leaves what is heard as it was',()=>{
   Object.assign(c,{events:[],ghostOf:{patternId:p.id,trackId:1},transpose:5});
   const heard=()=>compile(s).notes.map(n=>[n.tick,n.pitch,n.velocity,n.length,n.trackId].join()).sort(),before=heard();
   const other=openRson(saveRson(s)).song;
-  assert.deepEqual(freezeTracks(s,p,[1,2,3],true).skipped,[]);assert.deepEqual(heard(),before);
+  freezeTracks(s,p,[1,2,3],true);assert.deepEqual(heard(),before);
   assert.ok(!c.ghostOf&&!a.groove&&!b.groove&&!b.accents&&!a.transpose);
   const q=other.patterns.find(x=>x.number===50);
-  assert.deepEqual(freezeTracks(other,q,[1],true).skipped,[1],'a ghost still plays it');
+  const played=()=>compile(other).notes.filter(n=>n.trackId===3).map(n=>n.pitch);
+  assert.deepEqual(played(),[65,65,65],'the TRANSPOSE of the source is not that of the ghost');
+  freezeTracks(other,q,[1],true);assert.deepEqual(played(),[67,67,67],'but it is once it stands in the notes');
 });

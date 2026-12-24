@@ -141,10 +141,10 @@ export function fixSettings(song, track) {
 }
 
 // Freezes tracks: QUANTIZE, GROOVE, or with `all` every setting, goes into the notes. A
-// ghost becomes a real track first. With `all`, a track that a ghost still plays is
-// left as it is, or the ghost would change with it.
+// ghost becomes a real track first. What still plays one of them as a ghost gets the
+// changed notes, as on the Atari.
 export function freezeTracks(song, pattern, ids, all) {
-  const tracks = ids.map(id => trackOf(pattern, id)), skipped = [];
+  const tracks = ids.map(id => trackOf(pattern, id));
   for (const track of tracks) if (track.ghostOf) materialiseGhost(song, pattern, track.id);
   const left = new Set(tracks);
   let gone = 0;
@@ -152,11 +152,9 @@ export function freezeTracks(song, pattern, ids, all) {
     // Those that follow another go before it, while it still stands where it stood.
     const next = [...left].find(t => ![...left].some(x => x !== t && [followedTrack(x), accentTrack(x)].includes(t.id))) || [...left][0];
     left.delete(next);
-    if (!all) fixQuantize(song, next);
-    else if (playedByGhost(song, next)) skipped.push(next.id);
-    else gone += fixSettings(song, next);
+    if (all) gone += fixSettings(song, next); else fixQuantize(song, next);
   }
-  return {gone, skipped};
+  return {gone};
 }
 export const playedByGhost = (song, track) => song.patterns.some(p => p.tracks.some(x => x.ghostOf && ghostSource(song, x) === track));
 

@@ -374,16 +374,12 @@ function trackEvents(track, warn) {
       }
       continue;
     }
-    let first = record.data1;
+    const first = record.data1;
     let second = record.value;
     if (kind === 0x80 || kind === 0x90) {
-      first += track.transpose;
-      if (first < 0 || first > 127) {
-        if (warn) warn.add('severe', 'transpose', 'A track transpose pushed notes outside the MIDI range. Those notes were dropped.');
-        continue;
-      }
+      // TRANSPOSE and VELOCITY belong to the track. The notes stay as they were stored,
+      // so that a ghost, which has settings of its own, hears them that way too.
       if (kind === 0x80 || second === 0) { kind = 0x80; second = 0; }
-      else second = Math.max(1, Math.min(127, second + track.velocity_offset));
     }
     events.push([record.tick, [kind | channel, first, second]]);
   }
@@ -775,8 +771,8 @@ export function sonToSong(decoded, warn) {
         track.name = from.name;
         track.port = PORTS[from.port] || 'A';
         track.channel = channelOf(from);
-        track.transpose = 0;          // already folded into the paired notes
-        track.velocityOffset = 0;
+        track.transpose = from.transpose;
+        track.velocityOffset = from.velocity_offset;
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
         track.controls = readControls(from, track.channel);

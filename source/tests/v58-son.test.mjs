@@ -150,3 +150,11 @@ test('Hyper Sets come along, and drum channels get their lanes from them',{skip:
   const one=inspectSon(bytes(),'CYBER.SON');applyPortPlan(one.song,one.report.portPlan);
   assert.ok(Object.keys(one.song.lanes).every(k=>k.startsWith('A:')));assert.equal(Object.keys(one.song.lanes).length,5);
 });
+
+test('TRANSPOSE and VELOCITY stay settings of the track, and a ghost has its own',{skip:!existsSync(FILE)},()=>{
+  const {song}=inspectSon(bytes(),'CYBER.SON'),p=song.patterns.find(x=>x.number===1),drill=p.tracks[1];
+  assert.equal(drill.transpose,24);assert.equal(p.tracks[3].velocityOffset,38);
+  const ghost=p.tracks[12];ghost.ghostOf={patternId:p.id,trackId:2};
+  const heard=id=>compile(song,{scope:'pattern',patternId:p.id}).notes.filter(n=>n.trackId===id).map(n=>n.pitch);
+  assert.deepEqual(heard(13).map(n=>n+24),heard(2));
+});
