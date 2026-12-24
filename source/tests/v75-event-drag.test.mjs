@@ -92,3 +92,21 @@ test('Recording settings are in MIDI STUDIO, and there is no REC SETUP',()=>app(
   assert.ok($('recInput').closest('#studioDialog'));
   await new Promise(done=>setTimeout(done,30));
 }));
+test('What is typed or dragged on one of several selected events goes to them all',()=>app(h=>{
+  const {d,w,num}=h,rows=()=>[...d.querySelectorAll('#eventRows [data-note]')];
+  const cells=key=>rows().slice(0,4).map(r=>r.querySelector(`[data-edit=${key}]`).textContent.trim());
+  const click=(el,more={})=>el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,...more}));
+  const pick=()=>{click(rows()[0].cells[5]);click(rows()[2].cells[5],{shiftKey:true});};
+  const type=(row,key,value)=>{click(rows()[row].querySelector(`[data-edit=${key}]`));const input=d.querySelector('.cell-edit');input.value=value;input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));};
+  pick();const [vel,len,bar]=['d2','len','bar'].map(cells);
+  type(1,'d2','77');assert.deepEqual(cells('d2'),['77','77','77',vel[3]]);
+  type(2,'len','1 12');assert.deepEqual(cells('len'),['1 12','1 12','1 12',len[3]],'the selection stays');
+  const names=cells('d1'),up=n=>n.replace(/(\d)$/,x=>Number(x)+1);
+  type(0,'d1',up(names[0]));assert.deepEqual(cells('d1'),[...names.slice(0,3).map(up),names[3]],'the intervals stay');
+  h.undoKey();assert.deepEqual(cells('d1'),names,'in one undo');
+  // Grown by its end with SNAP on: a tick short of the step, and the others with it.
+  pick();const id=rows()[0].dataset.note;h.drag(d.querySelector(`#matrix [data-matrix-resize="${id}"]`),0,num(d.querySelector(`#matrix [data-matrix-note="${id}"]`),'height'));
+  const grown=cells('len');assert.equal(new Set(grown.slice(0,3)).size,1);assert.match(grown[0],/ 47$/);assert.equal(grown[3],len[3]);
+  pick();type(0,'bar',String(Number(bar[0])+1));
+  assert.ok(rows().filter(r=>r.classList.contains('selected')).every(r=>Number(r.querySelector('[data-edit=bar]').textContent)>=2));
+}));

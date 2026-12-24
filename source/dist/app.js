@@ -17,7 +17,7 @@ import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutIn
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
-import {eventBar,editEvent} from './modules/event-editor.js';
+import {justShort,resizeHeld,eventBar,editEvent} from './modules/event-editor.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -477,7 +477,7 @@ function createNote(pitch=null,tick=null){
     const start=tick??(last?Math.ceil((last.tick+last.length)/state.grid)*state.grid:0);
     // A new note is as long and as loud as the note clicked last.
     const like=currentNote();
-    const note={id:uid('note'),pitch:pitch??like?.pitch??69,tick:clamp(start,0,end-state.grid),length:like?.length??95,velocity:like?.velocity??96};
+    const note={id:uid('note'),pitch:pitch??like?.pitch??69,tick:clamp(start,0,end-state.grid),length:justShort(like?.length??95),velocity:like?.velocity??96};
     note.length=Math.min(note.length,end-note.tick);track.events.push(note);if(!track.name)track.name=`Track ${track.id}`;state.noteId=note.id;selection=new Set([note.id]);
   });
 }
@@ -2925,10 +2925,11 @@ $('eventRows').addEventListener('click',e=>{
     return markSelection();
   }
   const cell=e.target.closest('[data-edit]');
-  if(cell&&r.dataset.note===state.noteId&&selection.has(id))beginEdit(cell,r.dataset.note);
+  // Any row of a selection can be typed into, and the others follow.
+  if(cell&&selection.has(id)&&(id===state.noteId||selection.size>1)){state.noteId=id;beginEdit(cell,id);}
   else selectNote(r.dataset.note,true);
 });
-$('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('[data-note]');if(r){e.preventDefault();selectNote(r.dataset.note,true);}}});
+$('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('.cell-edit')){const r=e.target.closest('[data-note]');if(r){e.preventDefault();selectNote(r.dataset.note,true);}}});
 $('lowestC').onchange=e=>{state.lowestC=Number(e.target.value);renderMatrix();};
 function setLowerView(view){state.lowerView=view;
   $('viewMatrix').setAttribute('aria-pressed',String(view==='matrix'));
@@ -3042,28 +3043,31 @@ $('deleteNote').onclick=()=>{
   });
 };
 // Every value of a controller, bend, program or pressure event but its kind.
+// With several selected, a typed value goes to all of its kind.
 function applyControlEdit(event,kind,text){
+  const all=(currentTrack().controls||[]).filter(c=>c===event||(selection.has(event.id)&&selection.has(c.id)));
+  const alike=all.filter(c=>c.type===event.type);
   const number=Math.round(Number(text));
   if(kind==='d1'&&event.type==='keypressure'){
     const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
     if(pitch===null||!(pitch>=0&&pitch<=127))return renderEvents();
-    return change('Key changed.',()=>{event.data1=pitch;});
+    return change('Key changed.',()=>{for(const c of alike)c.data1=pitch;});
   }
   if(!Number.isFinite(number)||String(text).trim()==='')return renderEvents();
   if(kind==='chan'){
     if(!(number>=1&&number<=16)){message('A channel is 1\u201316.');return renderEvents();}
     return change('Event channel changed.',()=>{
-      if(number-1===currentTrack().channel)delete event.channel;else event.channel=number-1;});
+      for(const c of all)if(number-1===currentTrack().channel)delete c.channel;else c.channel=number-1;});
   }
   if(kind==='d1'||kind==='d2'){
     if(!(number>=0&&number<=127)){message('Enter a value from 0 to 127.');return renderEvents();}
-    return change('Event changed.',()=>{event[kind==='d1'?'data1':'data2']=number;});
+    return change('Event changed.',()=>{for(const c of alike)c[kind==='d1'?'data1':'data2']=number;});
   }
   if(number<1)return renderEvents();
   const q=positionParts(state.song,event.tick,state.grid);q[kind]=number;
   const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
   if(tick===null)return renderEvents();
-  change('Event moved.',()=>{event.tick=clamp(tick,0,editorTicks(state.song,currentPattern())-1);});
+  moveHeld(event,tick);
 }
 // A new event lands where the selected one is, or at the start of the pattern.
 $('addControl').onchange=e=>{
@@ -3081,24 +3085,36 @@ $('addControl').onchange=e=>{
 };
 $('showOther').onclick=()=>{state.showOther=!state.showOther;
   $('showOther').setAttribute('aria-pressed',String(state.showOther));renderEvents();};
+// A typed place moves the whole selection as far as this event goes.
+function moveHeld(event,tick){
+  const end=editorTicks(state.song,currentPattern()),held=heldEvents(event.id),ticks=held.map(n=>n.tick);
+  const by=clamp(tick-event.tick,-Math.min(...ticks),end-1-Math.max(...ticks));
+  commitEvents(held.length>1?`${held.length} events moved.`:event.type?'Event moved.':'Note start changed.',held,
+    held.map(n=>n.type?{...n,tick:n.tick+by}:{...n,tick:n.tick+by,length:Math.min(n.length,end-n.tick-by)}));
+}
+// With several selected, a typed velocity or length goes to all of them, while a
+// typed pitch or place moves them all as far.
 function applyEdit(id,kind,text){
   const control=currentControl(id);if(control)return applyControlEdit(control,kind,text);
   const note=currentTrack().events.find(n=>n.id===id);if(!note)return renderEvents();
+  const all=currentTrack().events.filter(n=>n===note||(selection.has(id)&&selection.has(n.id)));
+  const label=(one,many)=>all.length>1?`${all.length} ${many}`:one;
   const end=editorTicks(state.song,currentPattern());
   if(kind==='d1'){const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
     if(pitch===null||!(pitch>=0&&pitch<=127))
       {message('Enter a note such as C3, D#4, or a MIDI number 0–127.');return renderEvents();}
-    return change('Pitch changed.',()=>{note.pitch=pitch;});}
+    const pitches=all.map(n=>n.pitch),by=clamp(pitch-note.pitch,-Math.min(...pitches),127-Math.max(...pitches));
+    return change(label('Pitch changed.','notes transposed.'),()=>{for(const n of all)n.pitch+=by;});}
   if(kind==='d2'){const v=Number(text);if(!Number.isFinite(v))return renderEvents();
-    return change('Velocity changed.',()=>{note.velocity=clamp(Math.round(v),1,127);});}
+    return change(label('Velocity changed.','velocities changed.'),()=>{for(const n of all)n.velocity=clamp(Math.round(v),1,127);});}
   if(kind==='bar'||kind==='beat'||kind==='div'||kind==='tick'){
     const v=Math.round(Number(text));if(!Number.isFinite(v)||v<1)return renderEvents();
     const q=positionParts(state.song,note.tick,state.grid);q[kind]=v;
     const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
     if(tick===null)return renderEvents();
-    return change('Note start changed.',()=>{note.tick=clamp(tick,0,end-1);note.length=Math.min(note.length,end-note.tick);});}
+    return moveHeld(note,tick);}
   const len=parseLength(text,state.grid);if(len===null)return renderEvents();
-  change('Note length changed.',()=>{note.length=clamp(len,1,end-note.tick);});
+  change(label('Note length changed.','note lengths changed.'),()=>{for(const n of all)n.length=clamp(len,1,end-n.tick);});
 }
 function beginEdit(cell,id){
   if(cell.querySelector('input'))return;
@@ -3151,6 +3167,10 @@ function commitEvents(label,before,after){
   });
   revealSelectedRow();
 }
+function commitLengths(held,after){
+  const notes=held.filter(n=>!n.type);
+  commitEvents(notes.length>1?`${notes.length} note lengths changed.`:'Note length changed.',notes,after);
+}
 // The selected events, or only this one when it is not among them.
 function heldEvents(id){
   const track=currentTrack(),all=[...track.events,...(track.controls||[])];
@@ -3168,7 +3188,7 @@ $('eventRows').addEventListener('pointerdown',e=>{
   if(!lane||e.button!==0||timeDrag||e.ctrlKey||e.metaKey||e.shiftKey)return;
   const id=lane.dataset.timeNote,bounds=lane.getBoundingClientRect();
   const resize=Boolean(e.target.closest('[data-time-resize]'));
-  if(!selection.has(id)||resize)selection=new Set([id]);
+  if(!selection.has(id))selection=new Set([id]);
   const held=heldEvents(id),original=held.find(n=>n.id===id);if(!original||!bounds.width)return;
   e.preventDefault();
   state.noteId=id;
@@ -3185,7 +3205,7 @@ window.addEventListener('pointermove',e=>{
   const step=state.snap?state.grid:1,delta=dx/d.width*barTicks(state.song);
   const still=Math.abs(delta)<step/2;
   const to=still?d.original:editEvent({length:1,...d.original},delta,d.mode,barTicks(state.song),editorTicks(state.song,currentPattern()),step);
-  if(d.mode==='resize')d.pending=[{...d.original,length:to.length}];
+  if(d.mode==='resize')d.pending=resizeHeld(d.held,d.original,to.length,step,editorTicks(state.song,currentPattern()));
   else{
     const dt=Math.max(to.tick-d.original.tick,-Math.min(...d.held.map(n=>n.tick)));
     d.pending=d.held.map(n=>({...n,tick:n.tick+dt}));
@@ -3200,7 +3220,7 @@ function finishTimeDrag(cancel=false){
   if(cancel)return renderEvents();
   if(!d.moved)return selectNote(d.id,true);
   const what=d.held.length>1?`${d.held.length} events moved.`:d.original.type?'Event moved within its bar.':'Note moved within its bar.';
-  commitEvents(d.mode==='resize'?'Note length changed.':what,d.mode==='resize'?[d.original]:d.held,d.pending);
+  if(d.mode==='resize')commitLengths(d.held,d.pending);else commitEvents(what,d.held,d.pending);
 }
 window.addEventListener('pointerup',e=>{if(timeDrag?.pointer===e.pointerId)finishTimeDrag();});
 window.addEventListener('pointercancel',e=>{if(timeDrag?.pointer===e.pointerId)finishTimeDrag(true);});
@@ -3233,9 +3253,11 @@ $('matrix').addEventListener('pointerdown',e=>{
     const gid=grip.dataset.matrixResize,note=currentTrack().events.find(x=>x.id===gid);
     if(!note)return;
     const start=matrixPoint(e);
-    selection=new Set([gid]);selectNote(gid,false,true,true);
+    if(!selection.has(gid))selection=new Set([gid]);
+    selectNote(gid,false,true,true);
     $('matrix').setPointerCapture(e.pointerId);
-    lenDrag={pointer:e.pointerId,id:gid,start,original:{...note},pending:{...note}};
+    const held=heldEvents(gid);
+    lenDrag={pointer:e.pointerId,id:gid,start,original:{...note},held,pending:held.filter(n=>!n.type)};
     return;
   }
   const vel=e.target.closest('[data-velocity-note]'),pitchEl=e.target.closest('[data-matrix-note],[data-matrix-room]')||grip;
@@ -3269,9 +3291,9 @@ function dragInMatrix(e){
     lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey};
   if(lenDrag&&lenDrag.pointer===e.pointerId){
     const {original,start}=lenDrag,delta=(matrixPoint(e).y-start.y)/matrixSpec.scale,step=state.snap?state.grid:1;
-    const length=Math.abs(delta)<step/2?original.length:Math.max(Math.min(24,step),Math.round((original.length+delta)/step)*step);
-    lenDrag.pending={...original,length:clamp(length,1,matrixSpec.tickEnd-original.tick)};
-    previewEvents([lenDrag.pending]);
+    const length=Math.abs(delta)<step/2?original.length:justShort(Math.max(Math.min(24,step),Math.round((original.length+delta)/step)*step),step);
+    lenDrag.pending=resizeHeld(lenDrag.held,original,length,step,matrixSpec.tickEnd);
+    previewEvents(lenDrag.pending);
     return;
   }
   if(marquee&&marquee.pointer===e.pointerId){
@@ -3338,7 +3360,7 @@ $('matrix').addEventListener('pointerup',e=>{
   if(lenDrag&&lenDrag.pointer===e.pointerId){
     const d=lenDrag;lenDrag=null;
     try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-    return commitEvents('Note length changed.',[d.original],[d.pending]);
+    return commitLengths(d.held,d.pending);
   }
   if(marquee&&marquee.pointer===e.pointerId){
     const m=marquee;marquee=null;
