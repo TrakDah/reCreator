@@ -728,10 +728,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 /* v101: one colour for notes that are not where they were played: a groove moved them, or
    they belong to the source of a ghost. Paler than what is selected. */
 :root{--elsewhere:#e6c48e;--elsewhere-edge:#a8782f;--elsewhere-ink:#8a5a14}
-.grooved:not(.selected) .event-time-bar,.of-ghost .event-time-bar,.of-ghost .event-blip{background:var(--elsewhere);border-color:var(--elsewhere-edge)}
-.event-list tbody tr.grooved:not(.selected) :is(td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(5)),.of-ghost .event-list tbody td{color:var(--elsewhere-ink)}
-#matrix .matrix-note.grooved:not(.selected),.of-ghost #matrix .matrix-note{fill:var(--elsewhere);stroke:var(--elsewhere-edge);stroke-width:1}
-.beam.grooved:not(.selected),.of-ghost .beam,.of-ghost .beam-hold{fill:var(--elsewhere)}
+.elsewhere:not(.selected) .event-time-bar,.of-ghost .event-time-bar,.of-ghost .event-blip{background:var(--elsewhere);border-color:var(--elsewhere-edge)}
+.event-list tbody tr.elsewhere:not(.selected) :is(td:nth-child(2),td:nth-child(3),td:nth-child(4),td:nth-child(5)),.of-ghost .event-list tbody td{color:var(--elsewhere-ink)}
+#matrix .matrix-note.elsewhere:not(.selected),.of-ghost #matrix .matrix-note{fill:var(--elsewhere);stroke:var(--elsewhere-edge);stroke-width:1}
+.beam.elsewhere:not(.selected),.of-ghost .beam,.of-ghost .beam-hold{fill:var(--elsewhere)}
 .of-ghost #eventRows td,.of-ghost .event-time-bar,.of-ghost #matrix .matrix-note,.of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{cursor:default}
 .of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{fill:transparent}
 /* v102: what sounds, small beside what is stored. It takes no room, so no column moves. */

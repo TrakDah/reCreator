@@ -229,7 +229,7 @@ test('The editor shows notes where QUANTIZE and GROOVE put them, and a ghost wha
   type(1,4,'31');const raw=place(1);assert.match(raw,/ 31$/);
   pick('trackGroove','16 F');const heard=place(1);assert.notEqual(heard,raw);
   assert.match(cells(1)[0].closest('tr').title,/Played at/);
-  assert.ok(cells(1)[0].closest('.grooved'));assert.ok(!cells(0)[0].closest('.grooved'),'one that stays keeps its colour');
+  assert.ok(cells(1)[0].closest('.elsewhere'));assert.ok(!cells(0)[0].closest('.elsewhere'),'one that stays keeps its colour');
   // A new pitch leaves the time alone, so without the groove the note is where it was.
   type(1,7,'C4');assert.equal(place(1),heard);pick('trackGroove','');assert.equal(place(1),raw);
   // A new place is a new place.
@@ -252,4 +252,12 @@ test('What the settings of a track make of its notes stands beside them',()=>app
   assert.equal(heard(),`/${name.replace(/\d/,d=>+d+1)}/${loud-20}`);
   assert.equal(row().cells[7].textContent,name,'what is stored is still there to edit');
   set('trackLowest','G8');assert.match(heard(),/silent/);
+}));
+
+test('A note that QUANTIZE has moved has the colour of a moved note',()=>app(null,async({w,$})=>{
+  const moved=()=>$('eventRows').querySelectorAll('.elsewhere').length;
+  const value=$('trackQuantize');value.value='192';
+  const before=moved();value.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(before,0);assert.ok(moved()>0);
+  assert.equal(moved(),[...$('eventRows').querySelectorAll('[data-note]')].filter(x=>/Played at/.test(x.title)).length);
 }));
