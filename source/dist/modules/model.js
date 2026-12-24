@@ -678,6 +678,7 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
     if(entryPoint(entry)>=stop)continue;
     const slot=scope==='pattern'?end:Math.min(effectiveEnd(song,entry),stop);
     for(const tr of p.tracks){
+      const sounding=new Map();
       if(entry.muted.includes(tr.id))continue;
       if(trackHidden(tr))continue;
       if(soloSilences(solo,entry,tr))continue;
@@ -705,8 +706,18 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
         if(!inZone(tr,event.pitch))continue;
         const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
         const velocity=compressVelocity(event.velocity,trackCompress(tr),tr.velocityOffset||0);
-        notes.push({id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
-          trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain});
+        const voice={id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
+          trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain};
+        notes.push(voice);
+        if(!sounding.has(pitch))sounding.set(pitch,[]);
+        sounding.get(pitch).push(voice);
+      }
+      // One key cannot be down twice: the first Note Off would end the second note.
+      // So a note ends where the next one of its pitch begins. Stored lengths stay.
+      for(const same of sounding.values()){
+        same.sort((a,b)=>a.tick-b.tick);
+        for(let i=1;i<same.length;i++)
+          if(same[i].tick>same[i-1].tick)same[i-1].length=Math.min(same[i-1].length,same[i].tick-same[i-1].tick);
       }
     }
   }

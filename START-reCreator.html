@@ -568,13 +568,29 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 @media(max-width:1150px){.menubar button{padding:0 6px;font-size:12px;white-space:nowrap}.menubar button kbd,.menubar #sessionName{display:none}}
 
 .eyebrow.warning{color:var(--alarm,#b3001b)}
+
+/* v53: FUNCTIONS in the Event Editor, and the bar between the list and the matrix */
+.event-toolbar{position:relative}
+#noteFunctionsOpen{margin-left:0}
+#noteFunctionsMenu{top:calc(100% - 4px);left:auto;right:10px;width:min(340px,96%)}
+.event-main{--list:.354}
+.event-main .event-list-scroll{height:calc(650px*var(--list))}
+.event-main .matrix-panel{height:calc(650px*(1 - var(--list)));border-top:0}
+body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(100%*var(--list))}
+.editor-split{height:7px;margin-bottom:-1px;flex:none;cursor:row-resize;touch-action:none;background:var(--ink);border:solid var(--soft);border-width:2px 0}
+.editor-split:hover,.editor-split:focus-visible,.editor-split.dragging{background:var(--amber);outline:0}
+#keyboard .over{fill:var(--amber)}
+.note-values{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.note-values button{min-height:28px;font-size:12px}
+.note-values[hidden]{display:none}
+#noteValue{font-size:14px;color:var(--ink)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v52</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v53</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -618,7 +634,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
-    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
+    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true" aria-expanded="false">FUNCTIONS ▼</button><div id="noteFunctionsMenu" class="pattern-menu functions-menu" role="group" aria-label="Note functions" hidden></div><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
     <div class="event-body">
       <aside class="event-controls" aria-label="Event display">
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
@@ -629,6 +645,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
       </aside>
       <div class="event-main">
         <div class="event-list-scroll" id="eventListScroll"><table class="event-list"><colgroup><col class="event-time-col"><col class="c-bar"><col class="c-beat"><col class="c-div"><col class="c-tick"><col class="c-status"><col class="c-chan"><col class="c-d1"><col class="c-d2"><col class="c-len"></colgroup><thead><tr><th class="time-th"><div id="eventTimeRuler" class="event-time-ruler" aria-label="One bar"></div><span class="col-splitter" id="colSplitter" role="separator" aria-label="Drag to resize column"></span></th><th>BAR</th><th id="legendBeats">4</th><th id="legendDivs">16</th><th id="legendTicks">768</th><th>STATUS</th><th>CHANNEL</th><th>-1-</th><th>-2-</th><th>LENGTH/INFO</th></tr></thead><tbody id="eventRows"></tbody></table></div>
+        <div id="editorSplit" class="editor-split" role="separator" aria-orientation="horizontal" aria-label="Height of the event list" title="Drag to share the height between list and matrix. Double-click resets it." tabindex="0"></div>
         <div class="matrix-panel"><div class="matrix-topline"><span id="lowerHeading">MATRIX</span><span id="matrixRange">C2–B6</span></div><div class="matrix-scroll" id="matrixScroll"><svg id="matrix" role="img" aria-label="Note matrix: time downward, pitch to the right" xmlns="http://www.w3.org/2000/svg"></svg></div><svg id="keyboard" role="img" aria-label="Keyboard" xmlns="http://www.w3.org/2000/svg"></svg></div>
       </div>
     </div>
@@ -697,6 +714,12 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 <div class="rec-ticks"><label><input type="checkbox" id="segmentReplace"> Replace what is already there. Unticked, the copy is added to it.</label></div>
 <p id="segmentNote" class="small-note" role="status"></p>
 <div class="confirm-actions"><button id="segmentCancel">CANCEL</button><button id="segmentGo" class="confirm-go">COPY</button></div></div></dialog>
+<dialog id="noteDialog" aria-labelledby="noteTitle"><div class="dialog-header"><h2 id="noteTitle"></h2><button id="noteClose" aria-label="Close">×</button></div>
+<div class="confirm-body"><p id="noteText"></p>
+<div class="note-values" id="noteValues" role="group" aria-label="Note values"></div>
+<div class="timing-row"><label><span id="noteLabel"></span><input id="noteValue" size="9"></label></div>
+<p id="noteCount" class="small-note" role="status"></p>
+<div class="confirm-actions"><button id="noteCancel">CANCEL</button><button id="noteGo" class="confirm-go">APPLY</button></div></div></dialog>
 <dialog id="ghostCopyDialog" aria-labelledby="ghostCopyTitle"><div class="dialog-header"><h2 id="ghostCopyTitle">MAKE A REAL COPY?</h2><button id="ghostCopyCancel" aria-label="Cancel">×</button></div>
 <div class="confirm-body"><p id="ghostCopyText"></p><ul id="ghostCopyDetail"></ul>
 <div class="confirm-actions"><button id="ghostCopyNo">CANCEL</button><button id="ghostCopyYes" class="confirm-go">MAKE A REAL COPY</button></div></div></dialog>
@@ -710,7 +733,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Escape cancels a drag. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. FUNCTIONS changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -1395,6 +1418,7 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
     if(entryPoint(entry)>=stop)continue;
     const slot=scope==='pattern'?end:Math.min(effectiveEnd(song,entry),stop);
     for(const tr of p.tracks){
+      const sounding=new Map();
       if(entry.muted.includes(tr.id))continue;
       if(trackHidden(tr))continue;
       if(soloSilences(solo,entry,tr))continue;
@@ -1422,8 +1446,18 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
         if(!inZone(tr,event.pitch))continue;
         const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
         const velocity=compressVelocity(event.velocity,trackCompress(tr),tr.velocityOffset||0);
-        notes.push({id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
-          trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain});
+        const voice={id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
+          trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain};
+        notes.push(voice);
+        if(!sounding.has(pitch))sounding.set(pitch,[]);
+        sounding.get(pitch).push(voice);
+      }
+      // One key cannot be down twice: the first Note Off would end the second note.
+      // So a note ends where the next one of its pitch begins. Stored lengths stay.
+      for(const same of sounding.values()){
+        same.sort((a,b)=>a.tick-b.tick);
+        for(let i=1;i<same.length;i++)
+          if(same[i].tick>same[i-1].tick)same[i-1].length=Math.min(same[i-1].length,same[i].tick-same[i-1].tick);
       }
     }
   }
@@ -3798,6 +3832,150 @@ function pasteEvents(track, events, shift) {
 
 return {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,MOST_EVENTS,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents};
 })();
+modules["notes"] = (()=>{
+const {PPQ,barTicks,resolvedEvents,trackQuantize,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} = modules["model"];
+
+// Chapter 19 of the manual: functions that change the stored notes themselves.
+// Each works on the notes in `ids`, or on the whole track without it, and returns
+// how many notes it changed.
+
+const chosen = (track, ids) => ids ? track.events.filter(n => ids.has(n.id)) : track.events;
+
+// ---- lengths ----------------------------------------------------------------
+// The original can also round a short note to no length at all. A note of no
+// length is not played, so ROUND never goes below one step.
+const LENGTHS = {
+  fixed: (length, value) => value,
+  shortest: (length, value) => Math.max(length, value),
+  longest: (length, value) => Math.min(length, value),
+  round: (length, value) => Math.max(1, Math.round(length / value)) * value,
+  longer: (length, value) => length + value,
+  shorter: (length, value) => Math.max(1, length - value),
+};
+function changeLengths(track, ids, how, value) {
+  let count = 0;
+  for (const note of chosen(track, ids)) {
+    const length = LENGTHS[how](note.length, value);
+    if (length !== note.length) { note.length = length; count += 1; }
+  }
+  return count;
+}
+
+// Notes at one position are a chord. QUANTIZE counts: what matters is where a
+// note is heard, not where it was played.
+function steps(song, track, ids) {
+  const heard = new Map(resolvedEvents(song, track).map(n => [n.id, n.tick]));
+  const at = new Map();
+  for (const note of chosen(track, ids)) {
+    const tick = heard.get(note.id) ?? note.tick;
+    if (!at.has(tick)) at.set(tick, []);
+    at.get(tick).push(note);
+  }
+  const rows = [...at].sort((a, b) => a[0] - b[0]).map(([tick, notes]) => ({tick, notes}));
+  rows.forEach((row, i) => { row.next = rows[i + 1]?.tick ?? null; });
+  return rows;
+}
+// Three of the quantize modes keep the Note Off where it was played, so there the
+// length counts from the played position instead of the heard one.
+const offStays = (song, track) => trackQuantize(track) > 1 && ['on', 'all', 'onoff'].includes(song.quantizeMode);
+const reach = (stays, note, row) => Math.max(1, row.next - (stays ? note.tick : row.tick));
+
+function forceLegato(song, track, ids) {
+  let count = 0;
+  const stays = offStays(song, track);
+  for (const row of steps(song, track, ids)) if (row.next !== null) for (const note of row.notes) {
+    const length = reach(stays, note, row);
+    if (length !== note.length) { note.length = length; count += 1; }
+  }
+  return count;
+}
+// No note lasts into the next one. Chords stay, unless `single` asks for one note
+// at a time, and then the highest is kept.
+function removeOverlaps(song, track, ids, single = false) {
+  const gone = new Set(), shortened = new Set(), stays = offStays(song, track);
+  for (const row of steps(song, track, ids)) {
+    if (single) for (const note of row.notes.sort((a, b) => b.pitch - a.pitch).slice(1)) gone.add(note.id);
+    if (row.next !== null) for (const note of row.notes) {
+      const most = reach(stays, note, row);
+      if (note.length > most && !gone.has(note.id)) { note.length = most; shortened.add(note.id); }
+    }
+  }
+  track.events = track.events.filter(n => !gone.has(n.id));
+  return gone.size + shortened.size;
+}
+
+// ---- cleaning up --------------------------------------------------------------
+function deleteShort(track, ids, below) {
+  const gone = new Set(chosen(track, ids).filter(n => n.length < below).map(n => n.id));
+  track.events = track.events.filter(n => !gone.has(n.id));
+  return gone.size;
+}
+// The same pitch at the same position, as when a part is played twice in CYCLE.
+// The loudest is kept. Other events have to be the same in every value.
+function deleteDuplicates(song, track, ids) {
+  const gone = new Set(), seen = new Set();
+  for (const row of steps(song, track, ids))
+    for (const note of row.notes.sort((a, b) => b.velocity - a.velocity || b.length - a.length)) {
+      const key = `${row.tick}/${note.pitch}`;
+      if (seen.has(key)) gone.add(note.id); else seen.add(key);
+    }
+  for (const event of track.controls || []) {
+    if (ids && !ids.has(event.id)) continue;
+    const key = [event.tick, event.type, event.data1, event.data2, event.channel ?? ''].join('/');
+    if (seen.has(key)) gone.add(event.id); else seen.add(key);
+  }
+  track.events = track.events.filter(n => !gone.has(n.id));
+  track.controls = (track.controls || []).filter(e => !gone.has(e.id));
+  return gone.size;
+}
+
+// ---- track settings into the notes ----------------------------------------------
+function fixQuantize(song, track) {
+  const before = new Map(track.events.map(n => [n.id, n]));
+  const events = resolvedEvents(song, track).map(n => ({...n}));
+  Object.assign(track, {events, quantize: 1, groove: null});
+  return events.filter(n => n.tick !== before.get(n.id).tick || n.length !== before.get(n.id).length).length;
+}
+// Every note is moved by chance, at most `most` ticks either way. QUANTIZE would
+// pull the notes straight back, so it is written into them first.
+function humanize(song, track, ids, most, end, random = Math.random) {
+  if (trackQuantize(track) > 1) fixQuantize(song, track);
+  let count = 0;
+  for (const note of chosen(track, ids)) {
+    const tick = Math.max(0, Math.min(end - 1, note.tick + Math.round((random() * 2 - 1) * most)));
+    if (tick !== note.tick) { note.tick = tick; count += 1; }
+  }
+  return count;
+}
+const SETTINGS = {
+  QUANTIZE: t => trackQuantize(t) > 1, DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
+  TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
+  COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
+};
+const settingsInUse = track => Object.keys(SETTINGS).filter(name => SETTINGS[name](track));
+// The settings go into the notes and back to neutral, and the track sounds the
+// same. LOOP stays, and so does the DELAY of a looped track: written into the
+// notes it would push some of them out of the loop.
+function fixSettings(song, track) {
+  fixQuantize(song, track);
+  const delay = trackLoopBeats(track) ? 0 : trackDelay(track), before = track.events.length;
+  // What an early track plays before 1 1 1 1 cannot be stored there.
+  if (track.events.some(n => n.tick + delay < 0) || (track.controls || []).some(c => c.tick + delay < 0))
+    throw Error('DELAY starts some notes before 1 1 1 1, where they cannot be stored. Set DELAY to 0 first.');
+  track.events = track.events.filter(n => inZone(track, n.pitch)).map(n => ({...n, tick: n.tick + delay,
+    pitch: Math.max(0, Math.min(127, n.pitch + (track.transpose || 0))),
+    velocity: compressVelocity(n.velocity, trackCompress(track), track.velocityOffset || 0)}));
+  track.controls = (track.controls || []).map(c => ({...c, tick: c.tick + delay}));
+  Object.assign(track, {transpose: 0, lowest: null, highest: null, compress: 1, velocityOffset: 0});
+  if (delay) track.delay = 0;
+  return before - track.events.length;
+}
+
+// Note values to choose from, as {label: ticks}.
+const noteValues = song => ({'1/32': PPQ / 8, '1/16': PPQ / 4, '1/8': PPQ / 2, '1/4': PPQ, '1/2': PPQ * 2, '1 bar': barTicks(song)});
+
+return {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,humanize,settingsInUse,fixSettings,noteValues};
+})();
 modules["arrange"] = (()=>{
 const {uid,clone,CHAINS,barTicks,patternOf,trackOf,entryPoint,entryFrom,entryOffset,orderedChain,nextInChain,effectiveEnd,songStop,ensurePattern,trackHasEvents,compile} = modules["model"];
 const {MOST_EVENTS} = modules["copy"];
@@ -4121,6 +4299,7 @@ const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
+const {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} = modules["notes"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
 const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
 const {layout,timelineHTML} = modules["timeline"];
@@ -4548,7 +4727,9 @@ function createNote(pitch=null,tick=null){
   change('Note added to pattern.',()=>{
     const track=currentTrack(),p=currentPattern(),last=track.events.slice().sort((a,b)=>a.tick-b.tick).at(-1),end=editorTicks(state.song,p);
     const start=tick??(last?Math.ceil((last.tick+last.length)/state.grid)*state.grid:0);
-    const note={id:uid('note'),pitch:pitch??currentNote()?.pitch??69,tick:clamp(start,0,end-state.grid),length:95,velocity:96};
+    // A new note is as long and as loud as the note clicked last.
+    const like=currentNote();
+    const note={id:uid('note'),pitch:pitch??like?.pitch??69,tick:clamp(start,0,end-state.grid),length:like?.length??95,velocity:like?.velocity??96};
     note.length=Math.min(note.length,end-note.tick);track.events.push(note);if(!track.name)track.name=`Track ${track.id}`;state.noteId=note.id;selection=new Set([note.id]);
   });
 }
@@ -5204,7 +5385,7 @@ $('ghostCopyYes').onclick=()=>{
 
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
-const prefs={timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
   clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
@@ -6115,7 +6296,8 @@ function functionMenu(open,menu,list){
     menu.innerHTML=functions.map(([label,note='',why='',run],i)=>run
       ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
       :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
-    menu.querySelector('button:not(:disabled)')?.focus();
+    menu.scrollIntoView({block:'nearest'});
+    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   };
   open.onclick=()=>rec?message('Stop recording first.'):show(menu.hidden);
   menu.onclick=e=>{
@@ -6136,8 +6318,90 @@ function functionMenu(open,menu,list){
   },true);
 }
 functionMenu($('functionsOpen'),$('functionsMenu'),functionList);
+functionMenu($('noteFunctionsOpen'),$('noteFunctionsMenu'),noteFunctionList);
 functionMenu($('entryFunctionsOpen'),$('entryFunctionsMenu'),entryFunctionList);
 functionMenu($('muteFunctionsOpen'),$('muteFunctionsMenu'),()=>muteFunctionList());
+
+// NOTE FUNCTIONS, chapter 19 of the manual. They work on the selected notes. One
+// selected note is just the cursor, so then they work on the whole track.
+const pickedNotes=()=>{const ids=new Set(currentTrack().events.filter(n=>selection.has(n.id)).map(n=>n.id));return ids.size>1?ids:null;};
+const LENGTH_HELP='Sixteenths and ticks: 2 0 is an eighth note, 0 24 a thirty-second.';
+const lengthFunction=(how,title,text,done)=>[`${title}\u2026`,'',()=>askNotes({key:how,title,text,label:'LENGTH',
+  run:(track,ids,value)=>changeLengths(track,ids,how,value),done})];
+const notesHeard=n=>`${n} note${n===1?'':'s'}`;
+function noteFunctionList(){
+  const t=currentTrack(),ids=pickedNotes(),all=t.events.length;
+  const none=ghostSource(state.song,t)?'A ghost has no notes of its own.':all?'':'This track has no notes.';
+  const settings=settingsInUse(t),step=trackQuantize(t);
+  const ghosted=state.song.patterns.some(p=>p.tracks.some(x=>x.ghostOf&&ghostSource(state.song,x)===t));
+  const direct=(label,run,done,nothing)=>[label,'',none,()=>applyNotes(run,done,nothing)];
+  const ask=([label,note,run])=>[label,note,none,run];
+  return [
+    [ids?`${ids.size} SELECTED NOTES`:`TRACK ${pad(t.id)}, ALL NOTES`,ids?'':'or select some first'],
+    ask(lengthFunction('fixed','Same length','Gives every note this length.',n=>`${notesHeard(n)} set to one length.`)),
+    ask(lengthFunction('round','Round lengths','Rounds every length to a multiple of this value, and never to nothing.',n=>`${notesHeard(n)} rounded.`)),
+    ask(lengthFunction('shortest','Shortest length','Shorter notes are made this long.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('longest','Longest length','Longer notes are cut to this length.',n=>`${notesHeard(n)} made shorter.`)),
+    ask(lengthFunction('longer','Longer by','Added to every length.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('shorter','Shorter by','Taken off every length.',n=>`${notesHeard(n)} made shorter.`)),
+    ['CONNECT'],
+    direct('Legato',(track,x)=>forceLegato(state.song,track,x),n=>`${notesHeard(n)} reach to the next one now.`,'These notes are legato already.'),
+    direct('Remove overlaps, keep chords',(track,x)=>removeOverlaps(state.song,track,x),n=>`${notesHeard(n)} shortened.`,'No notes overlap.'),
+    direct('One note at a time',(track,x)=>removeOverlaps(state.song,track,x,true),n=>`${notesHeard(n)} shortened or removed. Of a chord, the highest note stays.`,'There is one note at a time already.'),
+    ['TIDY UP'],
+    ask(['Delete short notes\u2026','',()=>askNotes({key:'delete',title:'Delete short notes',text:'Deletes notes that are shorter than this. Good for keys touched by mistake.',label:'SHORTER THAN',value:12,
+      run:(track,x,value)=>deleteShort(track,x,value),done:n=>`${notesHeard(n)} deleted.`})]),
+    direct('Delete duplicates',(track,x)=>deleteDuplicates(state.song,track,x),n=>`${n} duplicate${n===1?'':'s'} deleted.`,'There are no duplicates.'),
+    ask(['Humanize\u2026',step>1?'fixes QUANTIZE first':'',()=>askNotes({key:'humanize',title:'Humanize',
+      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${step>1?' QUANTIZE is written into the notes first, or it would pull them back.':''}`,
+      label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
+    [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
+    ['Fix QUANTIZE',step>1?quantizeLabel(step):'',none||(step>1?'':'QUANTIZE is not in use.'),()=>change('QUANTIZE is written into the notes.',()=>fixQuantize(state.song,currentTrack()))],
+    ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
+      let gone=null;change('Settings written into the notes.',()=>{gone=fixSettings(state.song,currentTrack());});
+      if(gone)message(`Settings written into the notes. ${notesHeard(gone)} outside LOWEST and HIGHEST went.`);}],
+  ];
+}
+function applyNotes(run,done,nothing='Nothing to change.'){
+  const ids=pickedNotes();
+  // Tried on a copy first, so that a function that changes nothing leaves no UNDO.
+  if(!run(clone(currentTrack()),ids))return message(nothing);
+  let count=0;change('Notes changed.',()=>{count=run(currentTrack(),ids);});
+  message(done(count));
+}
+let noteAsk=null;
+const noteAnswers={};
+function askNotes(ask){
+  noteAsk=ask;
+  const last=noteAnswers[ask.key]??ask.value??PPQ/4;
+  $('noteTitle').textContent=ask.title.toUpperCase();$('noteLabel').textContent=ask.label;
+  $('noteText').textContent=ask.ticks?ask.text:`${ask.text} ${LENGTH_HELP}`;
+  $('noteValue').value=ask.ticks?last:formatLength(last);
+  $('noteValues').hidden=Boolean(ask.ticks);
+  $('noteValues').innerHTML=Object.entries(noteValues(state.song)).map(([label,ticks])=>`<button data-ticks="${ticks}">${label}</button>`).join('');
+  noteCount();$('noteDialog').showModal();$('noteValue').focus();$('noteValue').select?.();
+}
+function noteAnswer(){
+  const text=$('noteValue').value;
+  if(!noteAsk.ticks)return parseLength(text);
+  const ticks=Number(text);return text.trim()&&Number.isInteger(ticks)&&ticks>=1&&ticks<=96?ticks:null;
+}
+function noteCount(){
+  const value=noteAnswer(),ids=pickedNotes(),of=ids?ids.size:currentTrack().events.length;
+  $('noteGo').disabled=value===null;
+  $('noteCount').textContent=value===null?(noteAsk.ticks?'1 to 96 ticks.':LENGTH_HELP)
+    :noteAsk.ticks?`${notesHeard(of)}.`:`${noteAsk.run(clone(currentTrack()),ids,value)} of ${notesHeard(of)} will change.`;
+}
+$('noteValue').oninput=noteCount;
+$('noteValue').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!$('noteGo').disabled)$('noteGo').click();}};
+$('noteValues').onclick=e=>{const ticks=Number(e.target.closest('button')?.dataset.ticks);if(!ticks)return;
+  $('noteValue').value=formatLength(ticks);noteCount();};
+$('noteClose').onclick=$('noteCancel').onclick=()=>$('noteDialog').close();
+$('noteGo').onclick=()=>{
+  const value=noteAnswer(),ask=noteAsk;if(value===null)return;
+  noteAnswers[ask.key]=value;$('noteDialog').close();
+  applyNotes((track,ids)=>ask.run(track,ids,value),ask.done);
+};
 
 // ARRANGE FUNCTIONS, chapter 20 of the manual.
 const entryPlace=e=>`P${pad(patternOf(state.song,e.patternId).number)} at bar ${Number((entryFrom(e)/barTicks(state.song)+1).toFixed(3))}, chain ${e.chain.toLowerCase()}`;
@@ -6406,6 +6670,16 @@ onWheel($('rightLocator'),(steps,e)=>{
 for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
   const now=parsePosition(state.song,$(id).value,state.grid);if(now===null)return;
   $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.grid);
+});
+// Lengths go by sixteenths, or by ticks with Alt.
+onWheel($('noteValue'),(steps,e)=>{
+  const now=noteAnswer();if(now===null)return;
+  if(noteAsk.ticks)$('noteValue').value=clamp(now+steps,1,96);
+  else{
+    const size=e.altKey?1:PPQ/4,to=now+steps*size;
+    $('noteValue').value=formatLength(Math.max(1,to));
+  }
+  noteCount();
 });
 onWheel($('trackNumber'),steps=>{
   const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;
@@ -6877,7 +7151,7 @@ $('matrix').addEventListener('pointerdown',e=>{
 $('matrix').addEventListener('pointermove',e=>dragInMatrix(e));
 function dragInMatrix(e){
   if(e.pointerId!==undefined&&[lenDrag,marquee,dragNote].some(d=>d?.pointer===e.pointerId))
-    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY};
+    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey};
   if(lenDrag&&lenDrag.pointer===e.pointerId){
     const {original,start}=lenDrag,delta=(matrixPoint(e).y-start.y)/matrixSpec.scale,step=state.snap?state.grid:1;
     const length=Math.abs(delta)<step/2?original.length:Math.max(Math.min(24,step),Math.round((original.length+delta)/step)*step);
@@ -6901,13 +7175,24 @@ function dragInMatrix(e){
     const span=matrixSpec.width-matrixSpec.label;
     velDrag.next=clamp(Math.round((matrixPoint(e).x-matrixSpec.label)/span*127),1,127);
     velDrag.moved=true;
-    velDrag.el.setAttribute('width',String(Math.max(1,velDrag.next/127*span)));
-    const row=$('eventRows').querySelector(`[data-note="${velDrag.id}"]`);
-    if(row)row.cells[8].textContent=velDrag.next;
+    // The whole selection follows, each note as much louder or softer.
+    for(const n of currentTrack().events){
+      if(!selection.has(n.id))continue;
+      const value=clamp(n.velocity+velDrag.next-velDrag.velocity,1,127);
+      $('matrix').querySelector(`.matrix-note[data-velocity-note="${n.id}"]`)?.setAttribute('width',String(Math.max(1,value/127*span)));
+      const row=$('eventRows').querySelector(`[data-note="${n.id}"]`);
+      if(row)row.cells[8].textContent=value;
+    }
     return;
   }
   if(!dragNote||dragNote.pointer!==e.pointerId)return;
-  const point=matrixPoint(e),dx=point.x-dragNote.start.x,dy=point.y-dragNote.start.y;
+  const point=matrixPoint(e);
+  let dx=point.x-dragNote.start.x,dy=point.y-dragNote.start.y;
+  // Shift keeps to one direction, the one gone furthest in on the screen.
+  if(e.shiftKey){
+    const across=Math.abs(dx)*$('matrix').getBoundingClientRect().width/matrixSpec.width;
+    if(across>Math.abs(dy))dy=0;else dx=0;
+  }
   if(Math.abs(dx)+Math.abs(dy)>3)dragNote.moved=true;
   if(!dragNote.moved)return;
   const {held}=dragNote,notes=held.filter(n=>!n.type);
@@ -6962,7 +7247,8 @@ $('matrix').addEventListener('pointerup',e=>{
   if(velDrag&&velDrag.pointer===e.pointerId){
     const d=velDrag;velDrag=null;
     try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-    if(d.moved&&d.next!==d.velocity)change('Velocity changed.',()=>{const n=currentNote();if(n)n.velocity=d.next;});
+    if(d.moved&&d.next!==d.velocity)change(selection.size>1?'Velocities changed.':'Velocity changed.',()=>{
+      for(const n of currentTrack().events)if(selection.has(n.id))n.velocity=clamp(n.velocity+d.next-d.velocity,1,127);});
     else renderEvents();
     return;
   }
@@ -7234,6 +7520,55 @@ function endSplit(e){if(!split||split.pointer!==e.pointerId)return;
   try{$('colSplitter').releasePointerCapture(split.pointer);}catch{}
   $('colSplitter').classList.remove('dragging');split=null;}
 window.addEventListener('pointerup',endSplit);window.addEventListener('pointercancel',endSplit);
+
+// The bar between the event list and the matrix. What one gains the other loses.
+const LIST_SHARE=.354;
+function shareEditor(share){
+  prefs.editorSplit=share;
+  document.querySelector('.event-main').style.setProperty('--list',String(share??LIST_SHARE));
+}
+const listShare=share=>{const height=document.querySelector('.event-main').getBoundingClientRect().height||650;
+  return clamp(share,Math.min(.4,56/height),Math.max(.5,1-130/height));};
+shareEditor(Number.isFinite(prefs.editorSplit)?clamp(prefs.editorSplit,.05,.9):null);
+{
+  const bar=$('editorSplit');let held=null;
+  bar.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();held=e.pointerId;bar.classList.add('dragging');
+    try{bar.setPointerCapture(e.pointerId);}catch{/* the pointer is gone already */}
+  });
+  bar.addEventListener('pointermove',e=>{
+    if(held!==e.pointerId)return;
+    const box=document.querySelector('.event-main').getBoundingClientRect();
+    shareEditor(listShare((e.clientY-box.top)/box.height));
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(type,()=>{
+    if(held===null)return;
+    held=null;bar.classList.remove('dragging');savePrefs();
+  });
+  bar.addEventListener('dblclick',()=>{shareEditor(null);savePrefs();});
+  bar.addEventListener('keydown',e=>{
+    const step={ArrowUp:-.05,ArrowDown:.05}[e.key];if(!step)return;
+    e.preventDefault();e.stopPropagation();shareEditor(listShare((prefs.editorSplit??LIST_SHARE)+step));savePrefs();
+  });
+}
+// The pointer in the matrix shows on the keys, with its pitch and place by name.
+$('matrix').addEventListener('pointermove',e=>{
+  if(state.lowerView!=='matrix'||!matrixSpec)return;
+  const at=matrixPoint(e);if(at.x<matrixSpec.label)return leaveMatrix();
+  const held=dragNote?.moved?dragNote.pending.find(n=>n.id===dragNote.id):null,step=state.snap?state.grid:1;
+  const pitch=held?.pitch??clamp(matrixSpec.min+Math.floor((at.x-matrixSpec.label)/matrixSpec.cell),matrixSpec.min,matrixSpec.max);
+  const tick=held?.tick??clamp(Math.floor(at.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-1);
+  $('matrixRange').textContent=`${noteName(pitch)} at ${formatPosition(state.song,tick,state.grid)}`;
+  const key=$('keyboard').querySelector(`[data-key="${pitch}"]`);
+  if(key?.classList.contains('over'))return;
+  $('keyboard').querySelector('.over')?.classList.remove('over');key?.classList.add('over');
+});
+function leaveMatrix(){
+  $('keyboard').querySelector('.over')?.classList.remove('over');
+  if(state.lowerView==='matrix'&&matrixSpec)$('matrixRange').textContent=`${noteName(matrixSpec.min)}\u2013${noteName(matrixSpec.max)}`;
+}
+$('matrix').addEventListener('pointerleave',leaveMatrix);
 
 // The top bar stays put, and what stays put below it starts where the bar ends.
 const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);

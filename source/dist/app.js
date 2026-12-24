@@ -7,6 +7,7 @@ import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
+import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
@@ -434,7 +435,9 @@ function createNote(pitch=null,tick=null){
   change('Note added to pattern.',()=>{
     const track=currentTrack(),p=currentPattern(),last=track.events.slice().sort((a,b)=>a.tick-b.tick).at(-1),end=editorTicks(state.song,p);
     const start=tick??(last?Math.ceil((last.tick+last.length)/state.grid)*state.grid:0);
-    const note={id:uid('note'),pitch:pitch??currentNote()?.pitch??69,tick:clamp(start,0,end-state.grid),length:95,velocity:96};
+    // A new note is as long and as loud as the note clicked last.
+    const like=currentNote();
+    const note={id:uid('note'),pitch:pitch??like?.pitch??69,tick:clamp(start,0,end-state.grid),length:like?.length??95,velocity:like?.velocity??96};
     note.length=Math.min(note.length,end-note.tick);track.events.push(note);if(!track.name)track.name=`Track ${track.id}`;state.noteId=note.id;selection=new Set([note.id]);
   });
 }
@@ -1090,7 +1093,7 @@ $('ghostCopyYes').onclick=()=>{
 
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
-const prefs={timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
   clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
@@ -2001,7 +2004,8 @@ function functionMenu(open,menu,list){
     menu.innerHTML=functions.map(([label,note='',why='',run],i)=>run
       ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
       :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
-    menu.querySelector('button:not(:disabled)')?.focus();
+    menu.scrollIntoView({block:'nearest'});
+    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   };
   open.onclick=()=>rec?message('Stop recording first.'):show(menu.hidden);
   menu.onclick=e=>{
@@ -2022,8 +2026,90 @@ function functionMenu(open,menu,list){
   },true);
 }
 functionMenu($('functionsOpen'),$('functionsMenu'),functionList);
+functionMenu($('noteFunctionsOpen'),$('noteFunctionsMenu'),noteFunctionList);
 functionMenu($('entryFunctionsOpen'),$('entryFunctionsMenu'),entryFunctionList);
 functionMenu($('muteFunctionsOpen'),$('muteFunctionsMenu'),()=>muteFunctionList());
+
+// NOTE FUNCTIONS, chapter 19 of the manual. They work on the selected notes. One
+// selected note is just the cursor, so then they work on the whole track.
+const pickedNotes=()=>{const ids=new Set(currentTrack().events.filter(n=>selection.has(n.id)).map(n=>n.id));return ids.size>1?ids:null;};
+const LENGTH_HELP='Sixteenths and ticks: 2 0 is an eighth note, 0 24 a thirty-second.';
+const lengthFunction=(how,title,text,done)=>[`${title}\u2026`,'',()=>askNotes({key:how,title,text,label:'LENGTH',
+  run:(track,ids,value)=>changeLengths(track,ids,how,value),done})];
+const notesHeard=n=>`${n} note${n===1?'':'s'}`;
+function noteFunctionList(){
+  const t=currentTrack(),ids=pickedNotes(),all=t.events.length;
+  const none=ghostSource(state.song,t)?'A ghost has no notes of its own.':all?'':'This track has no notes.';
+  const settings=settingsInUse(t),step=trackQuantize(t);
+  const ghosted=state.song.patterns.some(p=>p.tracks.some(x=>x.ghostOf&&ghostSource(state.song,x)===t));
+  const direct=(label,run,done,nothing)=>[label,'',none,()=>applyNotes(run,done,nothing)];
+  const ask=([label,note,run])=>[label,note,none,run];
+  return [
+    [ids?`${ids.size} SELECTED NOTES`:`TRACK ${pad(t.id)}, ALL NOTES`,ids?'':'or select some first'],
+    ask(lengthFunction('fixed','Same length','Gives every note this length.',n=>`${notesHeard(n)} set to one length.`)),
+    ask(lengthFunction('round','Round lengths','Rounds every length to a multiple of this value, and never to nothing.',n=>`${notesHeard(n)} rounded.`)),
+    ask(lengthFunction('shortest','Shortest length','Shorter notes are made this long.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('longest','Longest length','Longer notes are cut to this length.',n=>`${notesHeard(n)} made shorter.`)),
+    ask(lengthFunction('longer','Longer by','Added to every length.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('shorter','Shorter by','Taken off every length.',n=>`${notesHeard(n)} made shorter.`)),
+    ['CONNECT'],
+    direct('Legato',(track,x)=>forceLegato(state.song,track,x),n=>`${notesHeard(n)} reach to the next one now.`,'These notes are legato already.'),
+    direct('Remove overlaps, keep chords',(track,x)=>removeOverlaps(state.song,track,x),n=>`${notesHeard(n)} shortened.`,'No notes overlap.'),
+    direct('One note at a time',(track,x)=>removeOverlaps(state.song,track,x,true),n=>`${notesHeard(n)} shortened or removed. Of a chord, the highest note stays.`,'There is one note at a time already.'),
+    ['TIDY UP'],
+    ask(['Delete short notes\u2026','',()=>askNotes({key:'delete',title:'Delete short notes',text:'Deletes notes that are shorter than this. Good for keys touched by mistake.',label:'SHORTER THAN',value:12,
+      run:(track,x,value)=>deleteShort(track,x,value),done:n=>`${notesHeard(n)} deleted.`})]),
+    direct('Delete duplicates',(track,x)=>deleteDuplicates(state.song,track,x),n=>`${n} duplicate${n===1?'':'s'} deleted.`,'There are no duplicates.'),
+    ask(['Humanize\u2026',step>1?'fixes QUANTIZE first':'',()=>askNotes({key:'humanize',title:'Humanize',
+      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${step>1?' QUANTIZE is written into the notes first, or it would pull them back.':''}`,
+      label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
+    [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
+    ['Fix QUANTIZE',step>1?quantizeLabel(step):'',none||(step>1?'':'QUANTIZE is not in use.'),()=>change('QUANTIZE is written into the notes.',()=>fixQuantize(state.song,currentTrack()))],
+    ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
+      let gone=null;change('Settings written into the notes.',()=>{gone=fixSettings(state.song,currentTrack());});
+      if(gone)message(`Settings written into the notes. ${notesHeard(gone)} outside LOWEST and HIGHEST went.`);}],
+  ];
+}
+function applyNotes(run,done,nothing='Nothing to change.'){
+  const ids=pickedNotes();
+  // Tried on a copy first, so that a function that changes nothing leaves no UNDO.
+  if(!run(clone(currentTrack()),ids))return message(nothing);
+  let count=0;change('Notes changed.',()=>{count=run(currentTrack(),ids);});
+  message(done(count));
+}
+let noteAsk=null;
+const noteAnswers={};
+function askNotes(ask){
+  noteAsk=ask;
+  const last=noteAnswers[ask.key]??ask.value??PPQ/4;
+  $('noteTitle').textContent=ask.title.toUpperCase();$('noteLabel').textContent=ask.label;
+  $('noteText').textContent=ask.ticks?ask.text:`${ask.text} ${LENGTH_HELP}`;
+  $('noteValue').value=ask.ticks?last:formatLength(last);
+  $('noteValues').hidden=Boolean(ask.ticks);
+  $('noteValues').innerHTML=Object.entries(noteValues(state.song)).map(([label,ticks])=>`<button data-ticks="${ticks}">${label}</button>`).join('');
+  noteCount();$('noteDialog').showModal();$('noteValue').focus();$('noteValue').select?.();
+}
+function noteAnswer(){
+  const text=$('noteValue').value;
+  if(!noteAsk.ticks)return parseLength(text);
+  const ticks=Number(text);return text.trim()&&Number.isInteger(ticks)&&ticks>=1&&ticks<=96?ticks:null;
+}
+function noteCount(){
+  const value=noteAnswer(),ids=pickedNotes(),of=ids?ids.size:currentTrack().events.length;
+  $('noteGo').disabled=value===null;
+  $('noteCount').textContent=value===null?(noteAsk.ticks?'1 to 96 ticks.':LENGTH_HELP)
+    :noteAsk.ticks?`${notesHeard(of)}.`:`${noteAsk.run(clone(currentTrack()),ids,value)} of ${notesHeard(of)} will change.`;
+}
+$('noteValue').oninput=noteCount;
+$('noteValue').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!$('noteGo').disabled)$('noteGo').click();}};
+$('noteValues').onclick=e=>{const ticks=Number(e.target.closest('button')?.dataset.ticks);if(!ticks)return;
+  $('noteValue').value=formatLength(ticks);noteCount();};
+$('noteClose').onclick=$('noteCancel').onclick=()=>$('noteDialog').close();
+$('noteGo').onclick=()=>{
+  const value=noteAnswer(),ask=noteAsk;if(value===null)return;
+  noteAnswers[ask.key]=value;$('noteDialog').close();
+  applyNotes((track,ids)=>ask.run(track,ids,value),ask.done);
+};
 
 // ARRANGE FUNCTIONS, chapter 20 of the manual.
 const entryPlace=e=>`P${pad(patternOf(state.song,e.patternId).number)} at bar ${Number((entryFrom(e)/barTicks(state.song)+1).toFixed(3))}, chain ${e.chain.toLowerCase()}`;
@@ -2292,6 +2378,16 @@ onWheel($('rightLocator'),(steps,e)=>{
 for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
   const now=parsePosition(state.song,$(id).value,state.grid);if(now===null)return;
   $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.grid);
+});
+// Lengths go by sixteenths, or by ticks with Alt.
+onWheel($('noteValue'),(steps,e)=>{
+  const now=noteAnswer();if(now===null)return;
+  if(noteAsk.ticks)$('noteValue').value=clamp(now+steps,1,96);
+  else{
+    const size=e.altKey?1:PPQ/4,to=now+steps*size;
+    $('noteValue').value=formatLength(Math.max(1,to));
+  }
+  noteCount();
 });
 onWheel($('trackNumber'),steps=>{
   const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;
@@ -2763,7 +2859,7 @@ $('matrix').addEventListener('pointerdown',e=>{
 $('matrix').addEventListener('pointermove',e=>dragInMatrix(e));
 function dragInMatrix(e){
   if(e.pointerId!==undefined&&[lenDrag,marquee,dragNote].some(d=>d?.pointer===e.pointerId))
-    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY};
+    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey};
   if(lenDrag&&lenDrag.pointer===e.pointerId){
     const {original,start}=lenDrag,delta=(matrixPoint(e).y-start.y)/matrixSpec.scale,step=state.snap?state.grid:1;
     const length=Math.abs(delta)<step/2?original.length:Math.max(Math.min(24,step),Math.round((original.length+delta)/step)*step);
@@ -2787,13 +2883,24 @@ function dragInMatrix(e){
     const span=matrixSpec.width-matrixSpec.label;
     velDrag.next=clamp(Math.round((matrixPoint(e).x-matrixSpec.label)/span*127),1,127);
     velDrag.moved=true;
-    velDrag.el.setAttribute('width',String(Math.max(1,velDrag.next/127*span)));
-    const row=$('eventRows').querySelector(`[data-note="${velDrag.id}"]`);
-    if(row)row.cells[8].textContent=velDrag.next;
+    // The whole selection follows, each note as much louder or softer.
+    for(const n of currentTrack().events){
+      if(!selection.has(n.id))continue;
+      const value=clamp(n.velocity+velDrag.next-velDrag.velocity,1,127);
+      $('matrix').querySelector(`.matrix-note[data-velocity-note="${n.id}"]`)?.setAttribute('width',String(Math.max(1,value/127*span)));
+      const row=$('eventRows').querySelector(`[data-note="${n.id}"]`);
+      if(row)row.cells[8].textContent=value;
+    }
     return;
   }
   if(!dragNote||dragNote.pointer!==e.pointerId)return;
-  const point=matrixPoint(e),dx=point.x-dragNote.start.x,dy=point.y-dragNote.start.y;
+  const point=matrixPoint(e);
+  let dx=point.x-dragNote.start.x,dy=point.y-dragNote.start.y;
+  // Shift keeps to one direction, the one gone furthest in on the screen.
+  if(e.shiftKey){
+    const across=Math.abs(dx)*$('matrix').getBoundingClientRect().width/matrixSpec.width;
+    if(across>Math.abs(dy))dy=0;else dx=0;
+  }
   if(Math.abs(dx)+Math.abs(dy)>3)dragNote.moved=true;
   if(!dragNote.moved)return;
   const {held}=dragNote,notes=held.filter(n=>!n.type);
@@ -2848,7 +2955,8 @@ $('matrix').addEventListener('pointerup',e=>{
   if(velDrag&&velDrag.pointer===e.pointerId){
     const d=velDrag;velDrag=null;
     try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-    if(d.moved&&d.next!==d.velocity)change('Velocity changed.',()=>{const n=currentNote();if(n)n.velocity=d.next;});
+    if(d.moved&&d.next!==d.velocity)change(selection.size>1?'Velocities changed.':'Velocity changed.',()=>{
+      for(const n of currentTrack().events)if(selection.has(n.id))n.velocity=clamp(n.velocity+d.next-d.velocity,1,127);});
     else renderEvents();
     return;
   }
@@ -3120,6 +3228,55 @@ function endSplit(e){if(!split||split.pointer!==e.pointerId)return;
   try{$('colSplitter').releasePointerCapture(split.pointer);}catch{}
   $('colSplitter').classList.remove('dragging');split=null;}
 window.addEventListener('pointerup',endSplit);window.addEventListener('pointercancel',endSplit);
+
+// The bar between the event list and the matrix. What one gains the other loses.
+const LIST_SHARE=.354;
+function shareEditor(share){
+  prefs.editorSplit=share;
+  document.querySelector('.event-main').style.setProperty('--list',String(share??LIST_SHARE));
+}
+const listShare=share=>{const height=document.querySelector('.event-main').getBoundingClientRect().height||650;
+  return clamp(share,Math.min(.4,56/height),Math.max(.5,1-130/height));};
+shareEditor(Number.isFinite(prefs.editorSplit)?clamp(prefs.editorSplit,.05,.9):null);
+{
+  const bar=$('editorSplit');let held=null;
+  bar.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();held=e.pointerId;bar.classList.add('dragging');
+    try{bar.setPointerCapture(e.pointerId);}catch{/* the pointer is gone already */}
+  });
+  bar.addEventListener('pointermove',e=>{
+    if(held!==e.pointerId)return;
+    const box=document.querySelector('.event-main').getBoundingClientRect();
+    shareEditor(listShare((e.clientY-box.top)/box.height));
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(type,()=>{
+    if(held===null)return;
+    held=null;bar.classList.remove('dragging');savePrefs();
+  });
+  bar.addEventListener('dblclick',()=>{shareEditor(null);savePrefs();});
+  bar.addEventListener('keydown',e=>{
+    const step={ArrowUp:-.05,ArrowDown:.05}[e.key];if(!step)return;
+    e.preventDefault();e.stopPropagation();shareEditor(listShare((prefs.editorSplit??LIST_SHARE)+step));savePrefs();
+  });
+}
+// The pointer in the matrix shows on the keys, with its pitch and place by name.
+$('matrix').addEventListener('pointermove',e=>{
+  if(state.lowerView!=='matrix'||!matrixSpec)return;
+  const at=matrixPoint(e);if(at.x<matrixSpec.label)return leaveMatrix();
+  const held=dragNote?.moved?dragNote.pending.find(n=>n.id===dragNote.id):null,step=state.snap?state.grid:1;
+  const pitch=held?.pitch??clamp(matrixSpec.min+Math.floor((at.x-matrixSpec.label)/matrixSpec.cell),matrixSpec.min,matrixSpec.max);
+  const tick=held?.tick??clamp(Math.floor(at.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-1);
+  $('matrixRange').textContent=`${noteName(pitch)} at ${formatPosition(state.song,tick,state.grid)}`;
+  const key=$('keyboard').querySelector(`[data-key="${pitch}"]`);
+  if(key?.classList.contains('over'))return;
+  $('keyboard').querySelector('.over')?.classList.remove('over');key?.classList.add('over');
+});
+function leaveMatrix(){
+  $('keyboard').querySelector('.over')?.classList.remove('over');
+  if(state.lowerView==='matrix'&&matrixSpec)$('matrixRange').textContent=`${noteName(matrixSpec.min)}\u2013${noteName(matrixSpec.max)}`;
+}
+$('matrix').addEventListener('pointerleave',leaveMatrix);
 
 // The top bar stays put, and what stays put below it starts where the bar ends.
 const placeBelowBar=()=>document.documentElement.style.setProperty('--bar',`${$('topbar').offsetHeight}px`);
