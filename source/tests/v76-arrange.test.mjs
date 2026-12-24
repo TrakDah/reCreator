@@ -127,9 +127,9 @@ async function app(run){
   const dom=new JSDOM(HTML,{runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.structuredClone=structuredClone;w.HTMLDialogElement.prototype.showModal??=function(){this.open=true;};w.HTMLDialogElement.prototype.close??=function(){this.open=false;};w.HTMLElement.prototype.scrollIntoView??=function(){};}}),{window:w}=dom,d=w.document,$=id=>d.getElementById(id);
   $('midiOut').click();
   const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
-  const run_=(open,menu,text)=>{$(open).click();const b=[...$(menu).querySelectorAll('button')].find(x=>x.textContent.startsWith(text));assert.ok(b,text);assert.ok(!b.disabled,`${text}: ${b.title}`);b.click();};
+  const run_=(el,text)=>{el.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const b=[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));assert.ok(b,text);b.click();};
   try{run({w,d,$,set,said:()=>$('transportMessage').textContent,rows:()=>[...d.querySelectorAll('#arrangeGrid [data-entry]')],
-    fn:t=>run_('entryFunctionsOpen','entryFunctionsMenu',t),mute:t=>run_('muteFunctionsOpen','muteFunctionsMenu',t),
+    fn:t=>run_(d.querySelector('.arr-row.selected')||d.querySelector('#arrangeGrid [data-entry]')||$('arrangeGrid'),t),mute:t=>run_($('muteFunctionsOpen'),t),
     muted:()=>d.querySelectorAll('#muteStrip [aria-pressed=true]').length});}
   finally{await new Promise(r=>setTimeout(r,30));w.close();}
 }

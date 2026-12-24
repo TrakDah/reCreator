@@ -107,7 +107,7 @@ function app(run){
     press:key=>d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true})),
     said:()=>$('transportMessage').textContent,
     choose:text=>{[...d.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith(text)).click();},
-    run:text=>{$('functionsOpen').click();const b=[...d.querySelectorAll('#functionsMenu button')].find(x=>x.textContent.startsWith(text));assert.ok(b&&!b.disabled,text);b.click();},
+    run:text=>{d.querySelector('.track-row.selected').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const b=[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));assert.ok(b,text);b.click();},
     drop:(from,to,ctrlKey=false)=>{const e=new w.Event('drop',{bubbles:true,cancelable:true});
       Object.assign(e,{ctrlKey,clientX:5,clientY:5,dataTransfer:{getData:()=>JSON.stringify({kind:'track',id:from})}});h.row(to).dispatchEvent(e);}};
   try{run(h);}finally{w.close();}
@@ -136,7 +136,7 @@ test('Dragging a track: move, Ctrl to copy, a choice on a track in use',()=>app(
   h.drop(7,8);assert.equal(h.d.querySelectorAll('.ask-menu button').length,4);h.choose('Merge');
   assert.equal(h.notes(),2*count);h.row(7).click();assert.equal(h.notes(),0);
 }));
-test('Copy bars, pattern functions and New song work from the menu, each with one UNDO',()=>app(h=>{
+test('Copy bars, pattern functions and New song work, each with one UNDO',()=>app(h=>{
   const count=h.notes(),set=(id,v)=>{h.$(id).value=v;};
   h.run('Copy bars');assert.ok(h.$('segmentDialog').open);
   assert.equal(h.$('segmentTo').value,h.$('segmentRight').value);
@@ -145,9 +145,9 @@ test('Copy bars, pattern functions and New song work from the menu, each with on
   h.$('undo').click();assert.equal(h.notes(),count);
   h.run('Copy bars');set('segmentRight',h.$('segmentLeft').value);h.$('segmentGo').click();
   assert.ok(h.$('segmentDialog').open);assert.match(h.$('segmentNote').textContent,/right limit/);h.$('segmentCancel').click();
-  h.run('Copy pattern 01');assert.equal(h.$('patternNumber').value,'05');assert.equal(h.notes(),count);
+  h.run('Copy to pattern 05');assert.equal(h.$('patternNumber').value,'05');assert.equal(h.notes(),count);
   h.$('undo').click();
   h.run('Cut inside');assert.equal(h.notes(),0);h.$('undo').click();
-  h.run('New song');assert.equal(h.notes(),0);assert.equal(h.$('patternNumber').value,'01');
+  h.$('newSong').click();assert.equal(h.notes(),0);assert.equal(h.$('patternNumber').value,'01');
   h.$('undo').click();assert.equal(h.notes(),count);
 }));

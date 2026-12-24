@@ -1768,19 +1768,21 @@ function popup(x,y,label,rows){
 const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]].map(([label,run])=>[label,'','',run]));
 
 // RIGHT-CLICK. The menu of whatever is under the pointer, which it selects first.
-// It leaves out what cannot be done just now; FUNCTIONS shows everything. In a
+// All functions live here. A menu leaves out what cannot be done just now, and also
+// cut, copy and paste, which everybody has in the fingers as Ctrl X, C and V. In a
 // text field the browser keeps its own menu.
+// The rows that can be done, and the headings that still have something under them.
+const doable=rows=>rows.filter(([,,why,run])=>!run||!why).filter((row,i,all)=>row[3]||all[i+1]?.[3]);
 function rightClick(area,rowsFor){
   area.addEventListener('contextmenu',e=>{
     if(e.target.closest('input,textarea,select'))return;
     e.preventDefault();
     if(rec)return message('Stop recording first.');
     if(isDragging())return;
-    const rows=rowsFor(e);if(!rows)return;
-    const can=rows.filter(([,,why,run])=>!run||!why).filter((row,i,all)=>row[3]||i===0||all[i+1]?.[3]);
+    const rows=rowsFor(e);if(!doable(rows).length)return;
     // From the keyboard there is no pointer: open beside the row instead.
     const box=e.target.getBoundingClientRect?.(),keyed=!e.clientX&&!e.clientY&&box;
-    popup(keyed?box.left+40:e.clientX,keyed?box.bottom:e.clientY,'Menu',can);
+    popup(keyed?box.left+40:e.clientX,keyed?box.bottom:e.clientY,'Menu',doable(rows));
   });
 }
 rightClick($('arrangeGrid').parentElement,e=>{
@@ -1790,15 +1792,21 @@ rightClick($('arrangeGrid').parentElement,e=>{
     const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
     return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
       ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
-        state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts()];
+        state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts(),...chainParts()];
   }
-  return id?entryMenu():arrangeParts().concat([['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],['Paste entry','Ctrl V',clip?.kind==='entry'?'':'nothing copied',pasteEntry]]);
+  return id?entryFunctionList():[['ARRANGE'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],...arrangeParts(),...chainParts()];
 });
-rightClick($('trackList'),e=>{
-  const id=Number(e.target.closest('[data-track]')?.dataset.track);if(!id)return null;
-  if(id!==state.trackId)selectTrack(id);
-  return trackMenu(e.clientX,e.clientY);
+// On a track: that track, then its pattern. Anywhere else in the panel: the pattern.
+rightClick($('trackList').closest('.tracks-panel'),e=>{
+  const id=Number(e.target.closest('[data-track]')?.dataset.track);
+  if(id&&id!==state.trackId)selectTrack(id);
+  return [...(id?trackMenu():[]),...patternMenuRows()];
 });
+$('muteFunctionsOpen').onclick=()=>{
+  if(rec)return message('Stop recording first.');
+  const at=$('muteFunctionsOpen').getBoundingClientRect();
+  popup(at.left,at.bottom,'Mutes',doable(muteFunctionList()));
+};
 for(const id of ['muteStrip','muteFunctionsOpen'])rightClick($(id),e=>muteFunctionList(Number(e.target.closest('[data-mute]')?.dataset.mute)||undefined));
 rightClick($('eventRows'),e=>{
   const id=e.target.closest('[data-note]')?.dataset.note;
@@ -1817,20 +1825,29 @@ rightClick($('matrix'),e=>{
   }
   return noteMenu(id,place);
 });
-function trackMenu(x,y){
+function trackMenu(){
   const t=currentTrack(),free=slotIsFree(t),empty=free?'empty':'',ghost=ghostSource(state.song,t);
   const cell=()=>$('trackList').querySelector('.track-row.selected [data-edit-name]');
+  const range=locatorRange(),none=trackHasEvents(t)?'':'This track has no events of its own.';
+  const own=()=>currentTrack();
   return [
     [`TRACK ${pad(t.id)}`,t.name||(free?'empty':'')],
     ['Rename','','',()=>editTrackName(cell())],
-    ['Cut','Ctrl X',empty,()=>cutToClip(false)],
-    ['Copy','Ctrl C',empty,()=>copyToClip(false)],
-    ['Paste',clip?.kind==='track'?`from ${clip.from}`:'Ctrl V',clip&&clip.kind!=='entry'?'':'nothing copied',()=>pasteClip(x,y)],
-    ['Copy bars\u2026','',empty,openSegment],
     [state.solo?'Solo off':'Solo','O',empty,()=>$('soloTrack').click()],
     [trackHidden(t)?'Show':'Hide','H',empty,()=>toggleHide()],
+    ['Copy bars\u2026','one or more tracks',empty,openSegment],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
     ['Clear','Delete',empty,clearSelectedTrack],
+    [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,rangeText(range)],
+    ['Cut inside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} cut.`,()=>cutInside(own(),range.left,range.right))],
+    ['Cut outside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} cut.`,()=>cutOutside(own(),range.left,range.right))],
+    ['Reverse inside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
+    [`CHORDS IN TRACK ${pad(t.id)}`],
+    ['Highest notes to a new track','',none,()=>splitLine('highest')],
+    ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
+    ['Each voice to its own track','',none,()=>{
+      let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
+      if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
   ];
 }
 function noteMenu(id,place=null){
@@ -1842,12 +1859,9 @@ function noteMenu(id,place=null){
     [n?`${n} EVENT${n===1?'':'S'}`:'EVENT EDITOR',notes.length===1&&n===1?noteName(notes[0].pitch):''],
     ...(place?[[`Add ${noteName(place[0])} here`,'Shift-click',ghost,()=>createNote(...place)]]:[]),
     ['Delete','Delete',place||!id?'nothing under the pointer':ghost||none,()=>$('deleteNote').click()],
-    ['Cut','Ctrl X',ghost||none,()=>cutToClip(true)],
-    ['Copy','Ctrl C',none,()=>copyToClip(true)],
-    ['Paste','Ctrl V',ghost||(clip?.kind==='events'?'':'no notes copied'),()=>pasteClip()],
     ['Louder','velocity +10',loud,velocity(10)],
     ['Softer','velocity \u221210',loud,velocity(-10)],
-    ['Select all','',currentTrack().events.length?'':'no notes',()=>$('selectAll').click()],
+    ...noteFunctionList(),
   ];
 }
 document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)){asking.remove();asking=null;}},true);
@@ -1931,7 +1945,7 @@ document.addEventListener('keydown',e=>{
   if(key==='c')copyToClip(events);else cutToClip(events);
 });
 
-// FUNCTIONS. The cutting ones work between the locators, measured from the start
+// TRACK AND PATTERN FUNCTIONS. The cutting ones work between the locators, measured from the start
 // of this pattern: in Arrange that is the selected entry.
 function locatorRange(){
   let offset=0;
@@ -1946,34 +1960,18 @@ function locatorRange(){
   return {left,right};
 }
 const placeText=tick=>formatPosition(state.song,tick,state.grid).split(' ').slice(0,2).join(' ');
-function functionList(){
-  const p=currentPattern(),t=currentTrack(),range=locatorRange(),free=freePatternNumber();
-  const span=range.error?(state.scope==='arrange'&&currentEntry()?.patternId!==state.patternId?'select its Arrange entry':'locators are elsewhere'):`${placeText(range.left)} to ${placeText(range.right)}`;
-  const none=trackHasEvents(t)?'':'This track has no events of its own.',stop=p.number===0?'Pattern 00 is the stop marker.':'';
-  const events=n=>`${n} event${n===1?'':'s'}`;
-  const own=()=>currentTrack();
+const rangeText=range=>range.error?'':`${placeText(range.left)} to ${placeText(range.right)}`;
+const eventsText=n=>`${n} event${n===1?'':'s'}`;
+function patternMenuRows(){
+  const p=currentPattern(),range=locatorRange(),free=freePatternNumber(),stop=p.number===0?'Pattern 00 is the stop marker.':'';
   return [
-    ['COPY'],
-    ['Copy bars\u2026','one or more tracks',stop,openSegment],
-    [`Copy pattern ${pad(p.number)} to ${free===null?'\u2014':pad(free)}`,'all 16 tracks',stop||(free===null?'All 99 patterns are in use.':''),
+    [`PATTERN ${pad(p.number)}, ALL 16 TRACKS`],
+    [`Copy to pattern ${free===null?'\u2014':pad(free)}`,'',stop||(free===null?'All 99 patterns are in use.':''),
       ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
-    [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,span],
-    ['Cut inside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutInside(own(),range.left,range.right))],
-    ['Cut outside locators','',range.error||none,()=>tally(n=>`${events(n)} cut.`,()=>cutOutside(own(),range.left,range.right))],
-    ['Reverse inside locators','',range.error||none,()=>tally(n=>`${events(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
-    [`PATTERN ${pad(p.number)}, BETWEEN LOCATORS`,span],
-    ['Cut and close the gap','all 16 tracks',stop||range.error,()=>tally(n=>`${events(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
-    ['Insert empty space','all 16 tracks',stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
-    [`CHORDS IN TRACK ${pad(t.id)}`],
-    ['Highest notes to a new track','',none,()=>splitLine('highest')],
-    ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
-    ['Each voice to its own track','',none,()=>{
-      let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
-      if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
-    ['CLEAR'],
-    [`Clear pattern ${pad(p.number)}`,'all 16 tracks',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
+    ['Cut and close the gap',rangeText(range),stop||range.error,()=>tally(n=>`${eventsText(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
+    ['Insert empty space',rangeText(range),stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
+    ['Clear the pattern','',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
       ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
-    ['New song','keeps MIDI STUDIO','',newSong],
   ];
 }
 function tally(text,run){
@@ -1995,40 +1993,7 @@ function newSong(){
   });
   setSessionName('NEW SONG');
 }
-function functionMenu(open,menu,list){
-  let functions=[];
-  const show=on=>{
-    menu.hidden=!on;open.setAttribute('aria-expanded',String(on));
-    if(!on)return;
-    functions=list();
-    menu.innerHTML=functions.map(([label,note='',why='',run],i)=>run
-      ?`<button data-function="${i}"${why?` disabled title="${esc(why)}"`:''}><span>${esc(label)}</span><small>${esc(note)}</small></button>`
-      :`<div class="menu-heading"><span>${esc(label)}</span><small>${esc(note)}</small></div>`).join('');
-    menu.scrollIntoView({block:'nearest'});
-    menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
-  };
-  open.onclick=()=>rec?message('Stop recording first.'):show(menu.hidden);
-  menu.onclick=e=>{
-    const row=e.target.closest('[data-function]');if(!row||row.disabled)return;
-    const run=functions[Number(row.dataset.function)][3];
-    show(false);open.focus();run();
-  };
-  menu.addEventListener('keydown',e=>{
-    e.stopPropagation();
-    if(e.key==='Escape'){show(false);return open.focus();}
-    const step={ArrowDown:1,ArrowUp:-1}[e.key];if(!step)return;
-    e.preventDefault();
-    const rows=[...menu.querySelectorAll('button:not(:disabled)')];
-    rows[clamp(rows.indexOf(document.activeElement)+step,0,rows.length-1)]?.focus();
-  });
-  document.addEventListener('pointerdown',e=>{
-    if(!menu.hidden&&!menu.contains(e.target)&&!open.contains(e.target))show(false);
-  },true);
-}
-functionMenu($('functionsOpen'),$('functionsMenu'),functionList);
-functionMenu($('noteFunctionsOpen'),$('noteFunctionsMenu'),noteFunctionList);
-functionMenu($('entryFunctionsOpen'),$('entryFunctionsMenu'),entryFunctionList);
-functionMenu($('muteFunctionsOpen'),$('muteFunctionsMenu'),()=>muteFunctionList());
+$('newSong').onclick=()=>rec?message('Stop recording first.'):newSong();
 
 // NOTE FUNCTIONS, chapter 19 of the manual. They work on the selected notes. One
 // selected note is just the cursor, so then they work on the whole track.
@@ -2131,9 +2096,6 @@ function entryActions(){
   const beside=e&&chainBeside(song,e),chain=e?.chain||'A',next=e&&nextInChain(song,e);
   return [
     ['Rename','',none,()=>editEntryName(entryNameCell(),state.entryId)],
-    ['Cut','Ctrl X',none,()=>{copyEntry();removeEntry();}],
-    ['Copy','Ctrl C',none,copyEntry],
-    ['Paste after it','Ctrl V',none||(clip?.kind==='entry'?'':'No entry has been copied yet.'),pasteEntry],
     ['Duplicate','after itself',stop,()=>change('Entry duplicated.',()=>{state.entryId=duplicateEntry(state.song,state.entryId).id;})],
     [`Copy to chain ${beside?beside.toLowerCase():'\u2014'}, same bar`,'Insert',stop||(beside?'':'All four chains have an entry here.'),entryBeside],
     ['Remove','Delete',none,removeEntry],
@@ -2153,23 +2115,11 @@ function arrangeParts(){
     ['Cut and close the gap','the rest moves up',bars,timed('Part cut out, and the gap closed.',()=>cutTime(state.song,left,right))],
   ];
 }
-function entryFunctionList(){
-  const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
-  const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
-  const next=e&&followers(song,e)[0],last=stop||(next?'':'There is no entry after this one.');
-  const chain=e?.chain||'A',free=freePatternNumber();
+function chainParts(){
+  const song=state.song,chain=currentEntry()?.chain||'A',free=freePatternNumber();
   return [
-    ['THIS ENTRY',e?entryPlace(e):'none selected'],
-    ...entryActions(),
-    ['COPY ITS TRANSPOSE',e?signed(e.transpose||0):''],
-    ['To the next entry',next?entryPlace(next):'',last,()=>spread('transpose','TRANSPOSE copied.',false)],
-    ['To all that follow','',last,()=>spread('transpose','TRANSPOSE copied.',true)],
-    ['COPY ITS UPBEAT / CUT',e?formatPosition(song,entryOffset(e),state.grid):''],
-    ['To the next entry',next?entryPlace(next):'',last,()=>spread('offset','UPBEAT / CUT copied.',false)],
-    ['To all that follow','',last,()=>spread('offset','UPBEAT / CUT copied.',true)],
-    ...arrangeParts(),
     [`CHAIN ${chain}`],
-    [`Write as one pattern, ${free===null?'\u2014':pad(free)}`,'Arrange stays as it is',free===null?'All 99 patterns are in use.':'',()=>{
+    [`Write as one pattern, ${free===null?'\u2014':pad(free)}`,'',free===null?'All 99 patterns are in use.':'',()=>{
       let made=null;
       change(`Chain ${chain.toLowerCase()} written as pattern ${pad(free)}.`,()=>{
         made=chainToPattern(state.song,chain,free);state.patternId=made.pattern.id;state.entryId=null;});
@@ -2177,16 +2127,24 @@ function entryFunctionList(){
     ['Clear the whole list','patterns stay',song.arrangement.length?'':'The list is empty.',()=>change('Arrange list cleared. UNDO brings it back.',()=>{state.song.arrangement=[];state.entryId=null;})],
   ];
 }
-function entryMenu(){
-  const e=currentEntry(),later=followers(state.song,e),same=later.some(x=>x.patternId===e.patternId);
-  const stop=patternOf(state.song,e.patternId).number===0?'stop marker':'';
+function entryFunctionList(){
+  const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
+  const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
+  const next=e&&followers(song,e)[0],last=stop||(next?'':'There is no entry after this one.');
+  // Nothing to copy when neither this entry nor a later one uses the setting.
+  const later=e?followers(song,e):[],uses=read=>last||([e,...later].some(read)?'':'Not in use.');
+  const shifted=uses(x=>x.transpose),moved=uses(x=>entryOffset(x));
   return [
-    [entryPlace(e),entryName(state.song,e)],
+    [e?entryPlace(e):'NO ENTRY',e?entryName(song,e):''],
     ...entryActions(),
-    ['COPY TO ALL THAT FOLLOW'],
-    ['TRANSPOSE',signed(e.transpose||0),stop||(later.length&&(e.transpose||later.some(x=>x.transpose))?'':'nothing to copy'),()=>spread('transpose','TRANSPOSE copied.',true)],
-    ['UPBEAT / CUT',formatPosition(state.song,entryOffset(e),state.grid),stop||(later.length&&entryOffset(e)?'':'nothing to copy'),()=>spread('offset','UPBEAT / CUT copied.',true)],
-    ['Mutes','where this pattern plays',stop||(same?'':'nothing to copy'),()=>spread('mutes','Mutes copied.',true)],
+    ['COPY ITS TRANSPOSE',e?signed(e.transpose||0):''],
+    ['To the next entry',next?entryPlace(next):'',shifted,()=>spread('transpose','TRANSPOSE copied.',false)],
+    ['To all that follow','',shifted,()=>spread('transpose','TRANSPOSE copied.',true)],
+    ['COPY ITS UPBEAT / CUT',e?formatPosition(song,entryOffset(e),state.grid):''],
+    ['To the next entry',next?entryPlace(next):'',moved,()=>spread('offset','UPBEAT / CUT copied.',false)],
+    ['To all that follow','',moved,()=>spread('offset','UPBEAT / CUT copied.',true)],
+    ...arrangeParts(),
+    ...chainParts(),
   ];
 }
 function muteFunctionList(only=state.trackId){

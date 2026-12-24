@@ -27,7 +27,7 @@ async function app(run){
 test('Right-click on an entry selects it and offers only what can be done',()=>app(h=>{
   const count=h.rows().length;
   assert.ok(h.right(h.rows()[1]));assert.ok(h.rows()[1].classList.contains('selected'));
-  assert.ok(h.menu().includes('Duplicate'));assert.ok(!h.menu().includes('Paste after it'));
+  assert.ok(h.menu().includes('Duplicate'));for(const row of ['Cut','Copy','Paste after it'])assert.ok(!h.menu().includes(row),'Ctrl X, C and V do that');assert.ok(h.menu().includes('Repeat this part'));
   h.pick('Duplicate');assert.equal(h.rows().length,count+1);h.$('undo').click();
   h.right(h.rows()[0]);h.pick('Rename');assert.ok(h.d.querySelector('.arr-name-edit'));
   assert.equal(h.right(h.d.querySelector('.arr-name-edit')),false,'a text field keeps the browser menu');
@@ -43,7 +43,8 @@ test('Delete, Insert and the clipboard follow the panel that was used last',()=>
 test('Right-click on a track and on the mutes',()=>app(h=>{
   h.right(h.track(1));assert.ok(h.track(1).classList.contains('selected'));h.pick('Hide');assert.match(h.said(),/hidden/);
   h.right(h.track(1));assert.ok(h.menu().includes('Show'));h.pick('Clear');assert.equal(h.notes(),0);h.$('undo').click();
-  h.right(h.track(1));h.pick('Copy');h.right(h.track(9));assert.ok(!h.menu().includes('Clear'));h.pick('Paste');assert.ok(h.notes()>0);
+  h.right(h.track(9));assert.ok(!h.menu().includes('Clear'),'an empty track has nothing to clear');assert.ok(h.menu().includes('Clear the pattern'));
+  h.key('Escape');h.right(h.$('patternNumber').parentElement);assert.ok(!h.menu().includes('Rename'),'beside the tracks: the pattern alone');assert.ok(h.menu().includes('Clear the pattern'));
   h.click(h.rows()[0]);h.right(h.d.querySelector('[data-mute="3"]'));h.pick('Only track 03');
   assert.deepEqual([...h.d.querySelectorAll('#muteStrip [aria-pressed=false]')].map(x=>x.dataset.mute),['3']);
 }));
@@ -55,5 +56,5 @@ test('Right-click on notes in the list; Escape closes the menu',()=>app(h=>{
   assert.equal(h.d.querySelector('.ask-menu'),null);
 }));
 test('The buttons the menus replace are gone',()=>app(h=>{
-  for(const id of ['addTrack','removeTrack','moveUp','moveDown','deleteEntry'])assert.equal(h.$(id),null);
+  for(const id of ['addTrack','removeTrack','moveUp','moveDown','deleteEntry','functionsOpen','entryFunctionsOpen','noteFunctionsOpen'])assert.equal(h.$(id),null);
 }));

@@ -73,13 +73,14 @@ test('A note ends where the next one of its pitch begins, without changing what 
 const root=fileURLToPath(new URL('../',import.meta.url));
 execFileSync('python3',['scripts/package-local.py',root+'.test-build-notes'],{cwd:root});
 const html=readFileSync(root+'.test-build-notes/START-reCreator.html','utf8');
-test('FUNCTIONS in the editor asks for a value, counts first, and makes one UNDO',()=>{
+test('A note function asks for a value, counts first, and makes one UNDO',()=>{
   const dom=new JSDOM(html,{runScripts:'dangerously',beforeParse(w){w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;
     w.requestAnimationFrame=()=>0;w.HTMLElement.prototype.scrollIntoView=()=>{};
     w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};}});
   const w=dom.window,d=w.document,$=id=>d.getElementById(id);$('midiOut').click();
   const lengths=()=>[...d.querySelectorAll('#eventRows [data-note]')].map(r=>r.cells[9].textContent.trim());
-  const pick=text=>{$('noteFunctionsOpen').click();[...$('noteFunctionsMenu').querySelectorAll('button')].find(b=>b.textContent.startsWith(text)).click();};
+  const open=()=>{d.querySelector('#eventRows [data-note]').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));return [...d.querySelectorAll('.ask-menu button')];};
+  const pick=text=>open().find(b=>b.textContent.startsWith(text)).click();
   try{
     const before=lengths();
     pick('Same length');assert.ok($('noteDialog').open);
@@ -89,7 +90,6 @@ test('FUNCTIONS in the editor asks for a value, counts first, and makes one UNDO
     $('undo').click();assert.deepEqual(lengths(),before);
     $('undoTransport').click();
     pick('Delete duplicates');assert.match($('transportMessage').textContent,/no duplicates/);
-    $('noteFunctionsOpen').click();
-    assert.ok([...$('noteFunctionsMenu').querySelectorAll('button')].find(b=>b.textContent.startsWith('Fix QUANTIZE')).disabled);
+    assert.ok(!open().some(b=>b.textContent.startsWith('Fix QUANTIZE')),'nothing to fix');
   }finally{w.close();}
 });
