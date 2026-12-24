@@ -718,3 +718,6 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 
 .track-row{user-select:none}
 .track-row.picked{background:#b9c4e4}
+
+/* v95: the notes held down now, as columns in the matrix */
+.matrix-held{fill:var(--amber,#b8860b);fill-opacity:.3;pointer-events:none}

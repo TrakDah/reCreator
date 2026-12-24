@@ -388,6 +388,7 @@ function renderMatrix(){
   }
   const shown=track.events.filter(n=>n.pitch>=min&&n.pitch<=max);
   const box=b=>`x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}"`;
+  content.push('<g id="matrixHeld" class="matrix-held"></g>');
   // Short notes get some room around them to take hold of. It lies under all the
   // notes, so it never hides a neighbour.
   for(const n of shown)content.push(`<rect class="matrix-room" data-matrix-room="${n.id}" ${box(noteBoxes(n).room)}/>`);
@@ -1297,9 +1298,14 @@ midiIn.oncontrol=e=>{
   for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
 };
 function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
-function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);heldKeys.clear();markKey();}
+// What is held down now lights up on the piano and as a column in the matrix, whether it
+// comes from a MIDI keyboard, KEYS or the mouse.
+const heldKeys=new Map();
 function playedNote(e){
   endRinging(e.key);
+  if(e.on)heldKeys.set(e.key,e.pitch);else heldKeys.delete(e.key);
+  markKey();
   const notes=e.on&&(prefs.thru||e.screen)?liveTracks().map(({track,delay})=>({note:liveNote(track,e.pitch,e.velocity),delay})).filter(x=>x.note):[];
   if(notes.length){
     const ends=notes.map(({note,delay})=>engine.live(note,delay)),silent=engine.sink?[...new Set(notes.map(x=>x.note.port))].filter(p=>!portConnected(p)):[];
@@ -3160,13 +3166,16 @@ function slideTo(e){
   markKey();
 }
 function markKey(){
-  $('keyboard').querySelector('.down')?.classList.remove('down');
-  if(sliding&&sliding.pitch!==null)$('keyboard').querySelector(`[data-key="${sliding.pitch}"]`)?.classList.add('down');
+  const pitches=new Set(heldKeys.values()),light=$('matrixHeld');
+  for(const el of $('keyboard').querySelectorAll('[data-key]'))el.classList.toggle('down',pitches.has(Number(el.dataset.key)));
+  if(!light||!matrixSpec)return;
+  const {min,max,label,cell,height}=matrixSpec;
+  light.innerHTML=[...pitches].filter(p=>p>=min&&p<=max).map(p=>`<rect x="${label+(p-min)*cell}" y="0" width="${cell}" height="${height}"/>`).join('');
 }
 function endSlide(e){
   if(!sliding||(e.pointerId!==undefined&&e.pointerId!==sliding.pointer))return;
   const pitch=sliding.pitch;sliding=null;
-  if(pitch!==null)midiIn.onnote({on:false,key:'screen',pitch,velocity:0,at:e.timeStamp||performance.now()});
+  if(pitch!==null)midiIn.onnote({on:false,screen:true,key:'screen',pitch,velocity:0,at:e.timeStamp||performance.now()});
   markKey();
 }
 $('keyboard').addEventListener('pointerdown',e=>{

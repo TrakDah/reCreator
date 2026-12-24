@@ -726,13 +726,16 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 
 .track-row{user-select:none}
 .track-row.picked{background:#b9c4e4}
+
+/* v95: the notes held down now, as columns in the matrix */
+.matrix-held{fill:var(--amber,#b8860b);fill-opacity:.3;pointer-events:none}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v94</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v95</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -6577,6 +6580,7 @@ function renderMatrix(){
   }
   const shown=track.events.filter(n=>n.pitch>=min&&n.pitch<=max);
   const box=b=>`x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}"`;
+  content.push('<g id="matrixHeld" class="matrix-held"></g>');
   // Short notes get some room around them to take hold of. It lies under all the
   // notes, so it never hides a neighbour.
   for(const n of shown)content.push(`<rect class="matrix-room" data-matrix-room="${n.id}" ${box(noteBoxes(n).room)}/>`);
@@ -7486,9 +7490,14 @@ midiIn.oncontrol=e=>{
   for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
 };
 function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
-function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);heldKeys.clear();markKey();}
+// What is held down now lights up on the piano and as a column in the matrix, whether it
+// comes from a MIDI keyboard, KEYS or the mouse.
+const heldKeys=new Map();
 function playedNote(e){
   endRinging(e.key);
+  if(e.on)heldKeys.set(e.key,e.pitch);else heldKeys.delete(e.key);
+  markKey();
   const notes=e.on&&(prefs.thru||e.screen)?liveTracks().map(({track,delay})=>({note:liveNote(track,e.pitch,e.velocity),delay})).filter(x=>x.note):[];
   if(notes.length){
     const ends=notes.map(({note,delay})=>engine.live(note,delay)),silent=engine.sink?[...new Set(notes.map(x=>x.note.port))].filter(p=>!portConnected(p)):[];
@@ -9349,13 +9358,16 @@ function slideTo(e){
   markKey();
 }
 function markKey(){
-  $('keyboard').querySelector('.down')?.classList.remove('down');
-  if(sliding&&sliding.pitch!==null)$('keyboard').querySelector(`[data-key="${sliding.pitch}"]`)?.classList.add('down');
+  const pitches=new Set(heldKeys.values()),light=$('matrixHeld');
+  for(const el of $('keyboard').querySelectorAll('[data-key]'))el.classList.toggle('down',pitches.has(Number(el.dataset.key)));
+  if(!light||!matrixSpec)return;
+  const {min,max,label,cell,height}=matrixSpec;
+  light.innerHTML=[...pitches].filter(p=>p>=min&&p<=max).map(p=>`<rect x="${label+(p-min)*cell}" y="0" width="${cell}" height="${height}"/>`).join('');
 }
 function endSlide(e){
   if(!sliding||(e.pointerId!==undefined&&e.pointerId!==sliding.pointer))return;
   const pitch=sliding.pitch;sliding=null;
-  if(pitch!==null)midiIn.onnote({on:false,key:'screen',pitch,velocity:0,at:e.timeStamp||performance.now()});
+  if(pitch!==null)midiIn.onnote({on:false,screen:true,key:'screen',pitch,velocity:0,at:e.timeStamp||performance.now()});
   markKey();
 }
 $('keyboard').addEventListener('pointerdown',e=>{

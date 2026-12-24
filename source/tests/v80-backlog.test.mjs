@@ -185,3 +185,15 @@ test('Ghosts of the selected track sound along as you play, with their own chann
     choose($('recTransform'),'');choose(w.document.querySelector('[data-skip="bend"]'),true);assert.deepEqual(play(0xe0,0,90),[]);assert.deepEqual(play(0xb0,1,50),['176 1 50']);
   });
 });
+
+test('What is held down lights up on the piano and in the matrix, and goes out again',()=>app(null,async({w,$})=>{
+  const lit=()=>[...$('keyboard').querySelectorAll('.down')].map(k=>k.dataset.key).join(' ');
+  const key=(type,code)=>w.document.body.dispatchEvent(new w.KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
+  $('keysPiano').click();key('keydown','KeyA');key('keydown','KeyD');
+  assert.equal(lit(),'60 64');assert.equal($('matrixHeld').children.length,2);
+  key('keyup','KeyA');assert.equal(lit(),'64');key('keyup','KeyD');assert.equal(lit(),'');
+  // The keys on the screen: letting go of the mouse button ends the note too.
+  $('keyboard').getBoundingClientRect=()=>({left:0,top:0,width:640,height:30});
+  const mouse=type=>$('keyboard').dispatchEvent(new w.MouseEvent(type,{button:0,clientX:300,clientY:5,bubbles:true,cancelable:true}));
+  mouse('pointerdown');assert.notEqual(lit(),'');mouse('pointerup');assert.equal(lit(),'');
+}));
