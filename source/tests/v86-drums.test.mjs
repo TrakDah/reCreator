@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {compile,createPattern,portsInUse,studioRows,repatchChannel,playsAs,addEntry,setChannelFixed} from '../dist/modules/model.js';
 import {createDemo} from '../dist/modules/demo.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
-import {setPlays,drumsOf,drumKind,matches,giveInstrument,instrumentsOf,usersOf,moveInstrument,freePlace,cleanInstruments} from '../dist/modules/drums.js';
+import {setPlays,drumsOf,isDrumChannel,placeName,readPlace,stepPlace} from '../dist/modules/drums.js';
 
 function made(){
   const song=createDemo();song.patterns=[createPattern(1)];song.arrangement=[];addEntry(song,'p1','A',0);
@@ -39,30 +39,16 @@ test('MIDI STUDIO knows the new place, and lets go of a port nothing plays on',(
   assert.ok(studioRows(song).some(r=>r.key==='C:9'&&r.tracks===0));
   repatchChannel(song,'C',9,'E');assert.equal(used(),'E');repatchChannel(song,'B',14,'D');assert.ok(song.plays['D:14']);
 });
-const names=list=>list.map(x=>`${x.drum.name} > ${x.instrument.name}`);
 test('The list has every drum by its own name, and leaves basses out',()=>{
-  const {song}=made(),bass=song.patterns[0].tracks[2];
-  Object.assign(bass,{name:'Bas  1',port:'B',channel:1,events:[{id:'x',tick:0,length:24,pitch:36,velocity:90}]});
-  assert.deepEqual(drumsOf(song).map(d=>`${d.name} ${d.pitch} ${d.count} ${d.kind}`),['808 SD 55 1 snare','BDräpp 67 2 kick','BDräpp 43 1 kick']);
-  setChannelFixed(song,'B',1,true);assert.equal(drumsOf(song).length,4);
-  song.studio.fixed['B:13']=false;assert.equal(drumsOf(song).some(d=>d.channel===13),false,'the user has the last word');
-  const by=name=>drumKind([name]);
-  assert.deepEqual(['open HH','HiHat','Knäpp','XSD','XBD 2','Rev Cymb','Strings','Bottom','Override'].map(by),['hat','hat','clap','snare','kick','cymbal',null,null,null]);
+  const {song}=made(),bass=song.patterns[0].tracks[2],put=name=>Object.assign(bass,{name,port:'B',channel:1,events:[{id:'x',tick:0,length:24,pitch:36,velocity:90}]});
+  put('Bas  1');assert.deepEqual(drumsOf(song).map(d=>`${d.name} ${placeName(d)} ${d.pitch} ${d.count}`),['808 SD B14 55 1','BDräpp B15 67 2','BDräpp B15 43 1']);
+  setChannelFixed(song,'B',1,true);assert.equal(drumsOf(song).length,4);delete song.studio.fixed;
+  song.studio.fixed={'B:13':false};assert.equal(drumsOf(song).some(d=>d.channel===13),false,'the user has the last word');
+  for(const [name,is] of [['open HH',1],['Knäpp',1],['Rev Cymb',1],['Strings',0],['Bottom',0],['Override',0]]){put(name);assert.equal(isDrumChannel(song,'B',1),Boolean(is),name);}
 });
-test('Matching by name: the right instrument first, then a whole kit',()=>{
-  const {song}=made(),kick={name:'Kick Sculptor',port:'C',channel:0},kit={name:'My drums',port:'C',channel:9,kit:true};
-  assert.deepEqual(names(matches(song,[kick])),['BDräpp > Kick Sculptor','BDräpp > Kick Sculptor']);
-  const found=matches(song,[kit,kick]);assert.deepEqual(names(found).sort(),['808 SD > My drums','BDräpp > Kick Sculptor','BDräpp > Kick Sculptor']);
-  for(const {drum,instrument} of found)giveInstrument(song,drum,instrument);
-  assert.equal(heard(song),'C1:36 C1:36 C10:38 C1:36');assert.equal(matches(song,[kit,kick]).length,0);
-  assert.deepEqual(instrumentsOf(song,[]).map(x=>x.name).sort(),['Kick Sculptor','My drums'],'the song knows them on another computer');
-  assert.equal(usersOf(song,kick).length,2);moveInstrument(song,kick,{port:'D',channel:4});assert.match(heard(song),/^D5:36/);
-});
-test('A whole kit gives the second kick its own key; a new instrument gets a free channel',()=>{
-  const {song}=made(),kit={name:'Kit',port:'C',channel:9,kit:true};
-  for(const {drum,instrument} of matches(song,[kit]))giveInstrument(song,drum,instrument);
-  assert.equal(heard(song),'C10:36 C10:36 C10:38 C10:35');
-  const fresh=made().song;assert.deepEqual(freePlace(fresh,[]),{port:'A',channel:0});
-  assert.deepEqual(freePlace(fresh,[{port:'C',channel:0},{port:'C',channel:1}]),{port:'C',channel:2});
-  assert.deepEqual(cleanInstruments([null,{port:'X',channel:1},{port:'C',channel:1,name:'a'},{port:'C',channel:1,name:'b'}]),[{name:'a',port:'C',channel:1}]);
+test('Port and channel are one value: typed, and stepped on into the next port',()=>{
+  assert.deepEqual(readPlace(' c 1 '),{port:'C',channel:0});assert.equal(placeName(readPlace('B15')),'B15');
+  for(const bad of ['G1','B0','B17','15','B'])assert.equal(readPlace(bad),null,bad);
+  const step=(text,n)=>placeName(stepPlace(readPlace(text),n));
+  assert.deepEqual([step('B16',1),step('C1',-1),step('A1',-1),step('F16',5)],['C1','B16','A1','F16']);
 });

@@ -14,7 +14,7 @@ const html=readFileSync(root+'.test-build-cables/START-reCreator.html','utf8'),p
 test.after(()=>pages.forEach(w=>w.close()));
 const wired=(()=>{const song=createDemo();for(const p of ['A','B','C'])setPortOutput(song,p,'Cable');return saveRson(song);})();
 function open({answer='yes',permission='prompt',store={}}={}){
-  const asked=[],out={id:'1',name:'Cable',send(){}},access={outputs:new Map([['1',out]]),inputs:new Map()};
+  const asked=[],sent=[],out={id:'1',name:'Cable',send:d=>sent.push([...d])},access={outputs:new Map([['1',out]]),inputs:new Map()};
   const dom=new JSDOM(html,{url:'https://recreator.test/',runScripts:'dangerously',beforeParse(w){
     Object.assign(w,{TextEncoder,TextDecoder,structuredClone,requestAnimationFrame:()=>0});
     w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};w.Element.prototype.scrollIntoView=()=>{};
@@ -23,7 +23,7 @@ function open({answer='yes',permission='prompt',store={}}={}){
     for(const [k,v] of Object.entries(store))w.localStorage.setItem(k,v);
   }});
   const w=dom.window,$=id=>w.document.getElementById(id),wait=()=>new Promise(done=>setTimeout(done,30));pages.push(w);
-  return {asked,wait,$,summary:()=>$('studioSummary').textContent,text:()=>$('transportMessage').textContent,
+  return {w,sent,asked,wait,$,summary:()=>$('studioSummary').textContent,text:()=>$('transportMessage').textContent,
     load:async text=>{Object.defineProperty($('rsonFile'),'files',{configurable:true,value:[{name:'x.rson',text:async()=>text}]});await $('rsonFile').onchange({target:$('rsonFile')});await wait();}};
 }
 
@@ -42,4 +42,24 @@ test('A start song with cables connects them at once',async()=>{
 });
 test('A remembered yes connects, once',async()=>{
   const p=open({permission:'granted'});await p.wait();assert.equal(p.asked.length,1);await p.load(wired);assert.match(p.summary(),/BOUND/);assert.equal(p.asked.length,1);
+});
+test('DRUM MAPPER: typed, turned and played out on the new channel and note',async()=>{
+  const p=open(),song=createDemo(),track=song.patterns[0].tracks[0];
+  Object.assign(track,{name:'BDrum',port:'B',channel:14,transpose:0,events:Array.from({length:12},(_,i)=>({id:'z'+(9000+i),tick:i*96,length:24,pitch:55,velocity:90}))});setPortOutput(song,'C','Cable');
+  await p.load(saveRson(song));p.$('openStudio').click();await p.wait();p.$('studioDrums').click();
+  const row=p.w.document.querySelector('[data-drum="B:14:55"]'),[place,note]=row.querySelectorAll('input');
+  assert.match(row.textContent,/BDrum.*B15.*G2/);assert.deepEqual([place.value,note.value],['B15','G2']);
+  const type=(field,text)=>{field.value=text;field.dispatchEvent(new p.w.Event('change',{bubbles:true}));};
+  type(place,'c3');assert.equal(place.value,'C3');p.sent.length=0;type(note,'36');await p.wait();
+  assert.equal(note.value,'C1');assert.ok(p.sent.some(d=>d[0]===0x92&&d[1]===36&&d[2]>0),'heard at once');
+  note.dispatchEvent(new p.w.WheelEvent('wheel',{deltaY:-100,bubbles:true,cancelable:true}));assert.equal(note.value,'C♯1');
+  place.dispatchEvent(new p.w.WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}));assert.equal(place.value,'C2');
+  const later=ms=>new Promise(done=>setTimeout(done,ms));
+  p.sent.length=0;p.$('drumsDialog').dispatchEvent(new p.w.KeyboardEvent('keydown',{code:'Space',key:' ',bubbles:true,cancelable:true}));await later(150);
+  assert.ok(p.sent.some(d=>d[0]===0x91&&d[1]===37),'and so when the song plays');
+  p.sent.length=0;type(note,'50');await later(60);assert.deepEqual(p.sent.filter(d=>d[0]>>4===0xb),[],'a change while it plays cuts nothing off');
+  await later(500);assert.ok(p.sent.some(d=>d[0]===0x91&&d[1]===50),'the next hit has the new note');assert.ok(!p.sent.some(d=>(d[0]&0xf0)===0x90&&d[2]&&d[1]===37));
+  p.$('stop').click();
+  type(place,'x');assert.equal(place.value,'C2');assert.match(p.$('drumsNote').textContent,/such as C1/);
+  type(place,'');type(note,'');assert.deepEqual([place.value,note.value],['B15','G2']);assert.equal(p.w.document.querySelector('.changed'),null);
 });

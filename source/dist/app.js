@@ -4,7 +4,7 @@ import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
 import {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
-import {setPlays,isDrumChannel,drumsOf,drumKey,cleanInstruments,instrumentsOf,freePlace,usersOf,moveInstrument,giveInstrument,matches} from './modules/drums.js';
+import {setPlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
@@ -69,7 +69,8 @@ function steadyPosition(tick,bar=null){
 }
 function message(text){$('transportMessage').textContent=text;}
 // `joined` continues the previous change, so that one UNDO takes back both.
-function change(label,fn,joined=false){
+// `gently` lets what is sounding ring on, for a change made to hear it in the music.
+function change(label,fn,joined=false,gently=false){
   const before=snapshot();
   try{fn();normalizeSelection();}catch(e){Object.assign(state,before);message(e.message);return;}
   // While recording, one UNDO covers the whole take, and the music goes on.
@@ -80,7 +81,7 @@ function change(label,fn,joined=false){
   }
   if(!joined){past.push({before,label});if(past.length>80)past.shift();}
   future.length=0;
-  syncPorts();engine.setSong(state.song,playbackOptions());render();message(label);
+  syncPorts();engine[gently?'refresh':'setSong'](state.song,playbackOptions());render();message(label);
 }
 function history(back=true){
   if(rec)return undoTake(back);
@@ -2539,10 +2540,10 @@ function onWheel(field,step){
     if(steps)step(steps,e);
   },{passive:false});
 }
-function wheelChange(name,label,fn){
+function wheelChange(name,label,fn,gently=false){
   const now=performance.now(),key=`${name}/${state.patternId}/${state.trackId}`;
   const joined=wheelTurn.key===key&&now-wheelTurn.time<WHEEL_PAUSE&&past.length>0&&wheelTurn.mark===past.at(-1);
-  change(label,fn,joined);
+  change(label,fn,joined,gently);
   wheelTurn={key,time:now,mark:past.at(-1)};
 }
 for(const [id,key,label,limit] of [['transpose','transpose','TRANSPOSE',127],['velocityOffset','velocityOffset','VELOCITY',64]])
@@ -3685,7 +3686,7 @@ function renderHyper(){
 }
 function lanePlays(track,lane){
   const pitch=lanePitch(lane.key),to=pitch===null?null:state.song.plays?.[channelKey(track.port,track.channel)]?.[clamp(pitch+(track.transpose||0),0,127)];
-  return to?` \u2192 ${esc(channelLabel(state.song,to.port,to.channel)||`${to.port} ${to.channel+1}`)}`:'';
+  return to?` \u2192 ${`${noteName(to.pitch)} ${placeName(to)}`}`:'';
 }
 const quantizeText=ticks=>QUANTIZE_STEPS.find(s=>s.ticks===ticks)?.label||String(ticks);
 function moveHyperPlayhead(local){
@@ -3911,7 +3912,7 @@ rightClick($('hyperNames'),e=>{
       read:parseLength,hint:LENGTH_HELP,run:length=>change('New notes get this length.',()=>setLane(state.song,currentTrack(),lane.key,{length}))})],
     [lane.tied?`May sound with ${below?laneName(below):''}`:`Never sounds with ${below?laneName(below):''}`,'the lane below',single&&below&&lanePitch(below.key)!==null?'':'not notes',
       ()=>change(lane.tied?'They may sound together.':'Drawing one now takes away the other.',()=>setLane(state.song,currentTrack(),lane.key,{tied:!lane.tied}))],
-    ['Drum mapper\u2026','which instrument plays it',single?'':'no note',()=>{
+    ['Drum mapper\u2026','which channel and note it plays',single?'':'no note',()=>{
       const t=currentTrack(),port=t.port||'A';
       if(!isDrumChannel(state.song,port,t.channel))change(`${port} ${t.channel+1} is a drum channel.`,()=>setChannelFixed(state.song,port,t.channel,true));
       openDrums(drumKey({port,channel:t.channel,pitch:clamp(lanePitch(lane.key)+(t.transpose||0),0,127)}));}],
@@ -3925,120 +3926,93 @@ rightClick($('hyperNames'),e=>{
   ];
 });
 
-// DRUM MAPPER: every drum of the song, by the names of its tracks, and which instrument
-// plays it. Instruments belong to the room, so the browser keeps them for the next song.
-const KIT_STORE='recreator.instruments';
-let drumLoop=null;
-function keptInstruments(){try{return cleanInstruments(JSON.parse(localStorage.getItem(KIT_STORE)));}catch{return [];}}
-function keepInstruments(list){try{localStorage.setItem(KIT_STORE,JSON.stringify(list));}catch{/* the song still has those it uses */}}
-const instruments=()=>instrumentsOf(state.song,keptInstruments());
-const cableText=x=>`${x.port} ${x.channel+1}`;
-const instrumentName=x=>x.name||cableText(x);
+// DRUM MAPPER: every drum of the song by the names of its tracks, where it played on the
+// old gear, and the channel and note it plays now.
 const drumById=id=>drumsOf(state.song).find(d=>drumKey(d)===id);
+const drumNow=d=>playsAs(state.song,d.port,d.channel,d.pitch);
 function openDrums(first=null){
   drawDrums();if(!$('drumsDialog').open)$('drumsDialog').showModal();
   if(first)$('drumsList').querySelector(`[data-drum="${first}"]`)?.scrollIntoView({block:'center'});
 }
 function drawDrums(){
-  const list=instruments(),drums=drumsOf(state.song),open=currentTrack();
+  const drums=drumsOf(state.song),open=currentTrack();
   const here=new Set(open.events.map(n=>drumKey({port:open.port||'A',channel:open.channel,pitch:clamp(n.pitch+(open.transpose||0),0,127)})));
-  $('drumsKit').innerHTML=list.map((x,i)=>{
-    const used=usersOf(state.song,x).length,name=esc(instrumentName(x));
-    return `<div class="kit-row" data-kit="${i}"><input data-is="name" value="${esc(x.name)}" maxlength="24" placeholder="Such as Kick Sculptor" aria-label="Name of the instrument">`+
-      `<select data-is="port" aria-label="Port of ${name}">${PORTS.map(p=>`<option${p===x.port?' selected':''}>${p}</option>`).join('')}</select>`+
-      `<input data-is="channel" type="number" min="1" max="16" value="${x.channel+1}" aria-label="Channel of ${name}">`+
-      `<label title="It has all the drums, on the usual keys"><input data-is="kit" type="checkbox"${x.kit?' checked':''}>WHOLE KIT</label>`+
-      `<button data-drop${used?` disabled title="${used} drum${used===1?' uses':'s use'} it"`:' title="Take it off the list"'} aria-label="Remove ${name}">\u00d7</button></div>`;
-  }).join('')||'<p class="small-note">None yet. Add one for each VST or synth that plays your drums.</p>';
-  $('drumsList').innerHTML=drums.map(d=>{
-    const id=drumKey(d),at=d.to?list.findIndex(x=>x.port===d.to.port&&x.channel===d.to.channel):-1,name=esc(d.name),on=drumLoop?.id===id;
-    return `<div class="drum-row${here.has(id)?' here':''}${on?' looping':''}" data-drum="${id}"><button data-loop aria-pressed="${on}" title="Plays it over and over. Turn the wheel to tune it" aria-label="Loop ${name}">${on?'\u25a0':'\u25b6'}</button>`+
-      `<b title="${name}">${name}</b><small title="${esc(d.label)}">${cableText(d)}</small>`+
-      `<select data-give aria-label="Instrument of ${name}"><option value="">\u2014 as before</option>${list.map((x,i)=>`<option value="${i}"${i===at?' selected':''}>${esc(instrumentName(x))}</option>`).join('')}<option value="new">+ New instrument</option></select>`+
-      `<input data-key type="number" min="0" max="127" value="${d.to?.pitch??d.pitch}" title="${noteName(d.to?.pitch??d.pitch)} in reCreator" aria-label="Key of ${name}"${d.to?'':' disabled'}></div>`;
-  }).join('')||'<p class="small-note">No drums found. Use + CHANNEL to say where they are.</p>';
-  $('drumsMatch').disabled=!matches(state.song,list).length;
-  $('drumsMarked').hidden=!drums.some(d=>here.has(drumKey(d)));
-  const loose=[...new Set(drums.filter(d=>d.to).map(d=>d.to.port))].filter(p=>!portOutput(state.song,p));
+  $('drumsList').innerHTML=drums.length?'<div class="drum-row drum-legend"><span></span><span>DRUM</span><span>WAS</span><span></span><span>MIDI</span><span>NOTE</span></div>'+drums.map(d=>{
+    const id=drumKey(d),name=esc(d.name);
+    return `<div class="drum-row${here.has(id)?' here':''}" data-drum="${id}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button>`+
+      `<b title="${name}">${name}</b><small title="${esc(d.label)}">${placeName(d)}</small><small>${noteName(d.pitch)}</small>`+
+      `<input data-to="place" size="4" aria-label="New MIDI channel of ${name}" title="Port and channel, such as C1. Type it or turn the wheel"><input data-to="pitch" size="4" aria-label="New note of ${name}" title="A note such as G3, or its number. Type it or turn the wheel"></div>`;
+  }).join(''):'<p class="small-note">No drums found. + CHANNEL shows the drums of a channel.</p>';
+  for(const d of drums)showDrum(d);
+  drumPorts();
+}
+function showDrum(d){
+  const now=drumNow(d),row=$('drumsList').querySelector(`[data-drum="${drumKey(d)}"]`);if(!row)return;
+  for(const [field,text,same] of [['place',placeName(now),placeName(now)===placeName(d)],['pitch',noteName(now.pitch),now.pitch===d.pitch]]){
+    const input=row.querySelector(`[data-to=${field}]`);input.value=text;input.classList.toggle('changed',!same);
+  }
+}
+function drumPorts(){
+  const loose=[...new Set(drumsOf(state.song).filter(d=>d.to).map(d=>d.to.port))].filter(p=>!portOutput(state.song,p));
   $('drumsNote').textContent=loose.length?`Port ${loose.join(' and ')} ${loose.length>1?'have':'has'} no cable yet. Choose it under PORTS OUT in MIDI STUDIO.`:'';
 }
-function hearDrum(id){
-  const drum=drumById(id);if(!drum)return stopDrumLoop();
-  const to=playsAs(state.song,drum.port,drum.channel,drum.pitch);
+function hearDrum(d){
+  const to=drumNow(d);
   engine.audition({...to,velocity:110,length:PPQ/2,sendProgram:sendsProgram(state.song,to),program:channelProgram(state.song,to.port,to.channel)},channelSound(state.song,to)).catch(e=>message(e.message));
 }
-function stopDrumLoop(){if(drumLoop)clearInterval(drumLoop.timer);drumLoop=null;}
-function loopDrum(id){
-  stopDrumLoop();drumLoop={id,rest:0,timer:setInterval(()=>hearDrum(id),500)};hearDrum(id);
+function sendDrum(d,patch,wheel=false){
+  const was=drumNow(d),now={...was,...patch};
+  if(now.port===was.port&&now.channel===was.channel&&now.pitch===was.pitch)return showDrum(d);
+  const label=`${d.name} plays ${noteName(now.pitch)} on ${placeName(now)}.`,run=()=>setPlays(state.song,d.port,d.channel,d.pitch,now);
+  if(wheel)wheelChange(`drum/${drumKey(d)}/${Object.keys(patch)[0]}`,label,run,true);else change(label,run,false,true);
+  bindPorts();if($('studioDialog').open)drawStudio();
+  // While the song plays, it is the song that lets you hear it.
+  showDrum(d);drumPorts();if(!engine.playing)hearDrum(d);
 }
-const drumsChanged=()=>{bindPorts();if($('studioDialog').open)drawStudio();drawDrums();};
+const drumPatch=(field,now,steps)=>field==='place'?stepPlace(now,steps):{pitch:clamp(now.pitch+steps,0,127)};
 $('studioDrums').onclick=()=>openDrums();
 $('drumsClose').onclick=()=>$('drumsDialog').close();
-$('drumsDialog').addEventListener('close',stopDrumLoop);
-function addInstrument(){
-  const list=instruments(),made={name:'',...freePlace(state.song,list)};
-  keepInstruments([...list,made]);return made;
-}
-const nameLast=()=>[...$('drumsKit').querySelectorAll('[data-is=name]')].at(-1)?.focus();
-$('kitAdd').onclick=()=>{addInstrument();drawDrums();nameLast();};
-$('drumsKit').addEventListener('change',e=>{
-  const i=Number(e.target.closest('[data-kit]')?.dataset.kit),field=e.target.dataset.is,list=instruments(),was=list[i];if(!was||!field)return;
-  const now={...was,[field]:field==='channel'?clamp(Math.round(Number(e.target.value))||was.channel+1,1,16)-1:field==='kit'?e.target.checked:e.target.value.trim()};
-  if((now.port!==was.port||now.channel!==was.channel)&&list.some((x,n)=>n!==i&&x.port===now.port&&x.channel===now.channel)){message(`${cableText(now)} has an instrument already.`);return drawDrums();}
-  list[i]=now;keepInstruments(list);
-  if(usersOf(state.song,was).length&&field!=='kit')change(field==='name'?`Instrument named ${instrumentName(now)}.`:`${instrumentName(now)} is on ${cableText(now)}.`,()=>{
-    moveInstrument(state.song,was,now);setChannelLabel(state.song,now.port,now.channel,now.name);});
-  const cell=field;drumsChanged();
-  if(document.activeElement===document.body)$('drumsKit').querySelector(`[data-kit="${i}"] [data-is=${cell}]`)?.focus();
-});
-$('drumsKit').addEventListener('click',e=>{
-  if(!e.target.closest('[data-drop]'))return;
-  const i=Number(e.target.closest('[data-kit]').dataset.kit);keepInstruments(instruments().filter((_,n)=>n!==i));drawDrums();
-});
 $('drumsList').addEventListener('change',e=>{
-  const id=e.target.closest('[data-drum]')?.dataset.drum,drum=id&&drumById(id);if(!drum)return;
-  if('key' in e.target.dataset){tuneDrum(drum,clamp(Math.round(Number(e.target.value))||0,0,127));return hearDrum(id);}
-  const value=e.target.value,fresh=value==='new',to=value===''?null:fresh?addInstrument():instruments()[Number(value)];
-  change(to?`${drum.name} plays ${instrumentName(to)}.`:`${drum.name} plays as before.`,()=>giveInstrument(state.song,drum,to));
-  drumsChanged();
-  if(fresh)return nameLast();
-  $('drumsList').querySelector(`[data-drum="${id}"] [data-give]`)?.focus();if(drumLoop?.id!==id)hearDrum(id);
+  const d=drumById(e.target.closest('[data-drum]')?.dataset.drum),field=e.target.dataset.to;if(!d||!field)return;
+  const text=e.target.value.trim(),pitch=readPitch(text);
+  // An empty field takes the old value back.
+  const patch=field==='place'?(text?readPlace(text):{port:d.port,channel:d.channel}):!text?{pitch:d.pitch}:pitch===null?null:{pitch};
+  if(!patch){showDrum(d);return $('drumsNote').textContent=field==='place'?'Write port and channel, such as C1.':'Write a note such as G3, or a number up to 127.';}
+  sendDrum(d,patch);
 });
-function tuneDrum(drum,pitch){
-  if(!drum.to||pitch===drum.to.pitch)return;
-  wheelChange(`drum-key/${drumKey(drum)}`,`${drum.name}: key ${pitch}.`,()=>setPlays(state.song,drum.port,drum.channel,drum.pitch,{...drum.to,pitch}));
-  const field=$('drumsList').querySelector(`[data-drum="${drumKey(drum)}"] [data-key]`);
-  if(field){field.value=pitch;field.title=`${noteName(pitch)} in reCreator`;}
-}
-$('drumsList').addEventListener('click',e=>{
-  const button=e.target.closest('[data-loop]');if(!button)return;
-  const id=button.closest('[data-drum]').dataset.drum;
-  if(drumLoop?.id===id)stopDrumLoop();else loopDrum(id);
-  drawDrums();$('drumsList').querySelector(`[data-drum="${id}"] [data-loop]`)?.focus();
+// Space starts and stops the song from here too, also from a field.
+$('drumsDialog').addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.closest('button')&&!e.repeat){e.preventDefault();togglePlay();}});
+$('drumsList').addEventListener('focusin',e=>{if(e.target.dataset.to)e.target.select?.();});
+$('drumsList').addEventListener('keydown',e=>{
+  const field=e.target.dataset.to,d=field&&drumById(e.target.closest('[data-drum]').dataset.drum);if(!d)return;
+  const steps={ArrowUp:1,ArrowDown:-1}[e.key];
+  if(steps){e.preventDefault();sendDrum(d,drumPatch(field,drumNow(d),steps),true);}
+  // Enter goes on to the same field of the next drum.
+  else if(e.key==='Enter'){e.preventDefault();const next=e.target.closest('[data-drum]').nextElementSibling?.querySelector(`[data-to=${field}]`);if(next)next.focus();else e.target.blur();}
 });
-// While a drum is looping, the wheel anywhere on its row tunes it. Shift takes octaves.
+$('drumsList').addEventListener('click',e=>{if(e.target.closest('[data-hear]'))hearDrum(drumById(e.target.closest('[data-drum]').dataset.drum));});
+// The wheel over a field turns its value. A scroll of the list that happens to pass
+// over one goes on scrolling.
+let listScrolled=-1e9,drumTurn=0;
 $('drumsList').addEventListener('wheel',e=>{
-  const row=e.target.closest('[data-drum]'),turn=e.deltaY||e.deltaX;
-  if(!row||row.dataset.drum!==drumLoop?.id||e.ctrlKey||e.metaKey||!turn)return;
+  if(e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY)return;
+  const field=e.target.dataset?.to,now=performance.now();
+  if(!field||now-listScrolled<250){listScrolled=now;return;}
   e.preventDefault();
-  const drum=drumById(drumLoop.id);if(!drum.to)return message('Choose an instrument first, then tune it.');
-  drumLoop.rest-=turn*(e.deltaMode?33:1)/(Math.abs(turn)>=50||e.deltaMode?100:40);
-  const steps=Math.abs(turn)>=50?Math.sign(-turn):Math.trunc(drumLoop.rest);if(!steps)return;
-  drumLoop.rest=0;tuneDrum(drum,clamp(drum.to.pitch+steps*(e.shiftKey?12:1),0,127));
+  const d=drumById(e.target.closest('[data-drum]').dataset.drum),turn=-e.deltaY*(e.deltaMode?33:1);
+  if(drumTurn*turn<0)drumTurn=0;
+  drumTurn+=turn;
+  const steps=Math.abs(turn)>=50?Math.sign(turn):Math.trunc(drumTurn/40);if(!steps)return;
+  drumTurn=0;sendDrum(d,drumPatch(field,drumNow(d),steps),true);
 },{passive:false});
 rightClick($('drumsList'),e=>{
   const drum=drumById(e.target.closest('[data-drum]')?.dataset.drum);if(!drum)return [];
   const others=drumsOf(state.song).filter(d=>d.port===drum.port&&d.channel===drum.channel);
-  return [[`CHANNEL ${cableText(drum)}`,drum.label],['Not drums','takes it off this list',others.some(d=>d.to)?'in use':'',()=>{
-    change(`${cableText(drum)} is not a drum channel.`,()=>{(state.song.studio||={labels:{},outputs:{}}).fixed={...state.song.studio.fixed,[channelKey(drum.port,drum.channel)]:false};});drumsChanged();}]];
+  return [[`CHANNEL ${placeName(drum)}`,drum.label],['Not drums','takes it off this list',others.some(d=>d.to)?'in use':'',()=>{
+    change(`${placeName(drum)} is not a drum channel.`,()=>{(state.song.studio||={labels:{},outputs:{}}).fixed={...state.song.studio.fixed,[channelKey(drum.port,drum.channel)]:false};});drawDrums();}]];
 });
-dropDown($('drumsAdd'),()=>studioRows(state.song).filter(r=>r.notes&&!isDrumChannel(state.song,r.port,r.channel)).map(r=>[`${cableText(r)} ${r.label}`,`${r.tracks} track${r.tracks===1?'':'s'}`,'',()=>{
-  change(`${cableText(r)} is a drum channel.`,()=>setChannelFixed(state.song,r.port,r.channel,true));drumsChanged();}]));
-$('drumsMatch').onclick=()=>{
-  const found=matches(state.song,instruments());
-  change(`${found.length} drum${found.length===1?'':'s'} matched by name.`,()=>{for(const {drum,instrument} of found)giveInstrument(state.song,drum,instrument);});
-  drumsChanged();
-};
+dropDown($('drumsAdd'),()=>studioRows(state.song).filter(r=>r.notes&&!isDrumChannel(state.song,r.port,r.channel)).map(r=>[`${placeName(r)} ${r.label}`,`${r.tracks} track${r.tracks===1?'':'s'}`,'',()=>{
+  change(`${placeName(r)} is a drum channel.`,()=>setChannelFixed(state.song,r.port,r.channel,true));drawDrums();}]));
 
 // THE SONG EVERYTHING STARTS FROM. On the Atari that was AUTOLOAD.SON on the program
 // disk (manual, chapter 28). A page may not read a file by itself, so the browser
