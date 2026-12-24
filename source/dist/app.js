@@ -368,6 +368,7 @@ function renderMatrix(){
   }
   $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
 }
+const locatorText=tick=>{const p=position(state.song,tick);return `${barText(p.bar)} ${room(p.beat,String(state.song.beatsPerBar).length)}`;};
 function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
@@ -379,9 +380,9 @@ function renderTransport(){
   renderRecord();
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
-    const e2=position(state.song,right);$('rightLocator').value=`${barText(e2.bar)} ${room(e2.beat,String(state.song.beatsPerBar).length)}`;}
+    $('rightLocator').value=locatorText(right);}
   if(document.activeElement!==$('leftLocator')){
-    const l=position(state.song,left);$('leftLocator').value=`${barText(l.bar)} ${room(l.beat,String(state.song.beatsPerBar).length)}`;}
+    $('leftLocator').value=locatorText(left);}
 }
 engine.onstate=()=>{if(rec&&!engine.playing&&!state.starting)finishRecording();renderTransport();};
 // Notator's transport. START always begins at its start position: the left
@@ -425,7 +426,7 @@ async function togglePlay(){
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
-  try{await engine.play(state.song,playbackOptions());soundReady();message(state.scope==='arrange'?'Arrange is playing.':'Pattern is playing.');}
+  try{await engine.play(state.song,playbackOptions());soundReady();message(playingText());}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 }
 function setScope(scope){if(state.scope===scope)return;engine.stop();state.scope=scope;engine.setSong(state.song,playbackOptions());renderTransport();message(scope==='pattern'?'Pattern playback selected.':'Arrange playback selected.');}
@@ -954,11 +955,12 @@ $('closeSound').onclick=()=>$('soundDialog').close();
 let studioDevices=[],boundPorts='null';
 function bindPorts(){
   // One output per port. A port with nothing assigned, or whose device is gone,
-  // falls back rather than going silent, and the studio view says which.
+  // is silent once another port is connected, and the top bar says which.
   const routing=portRouting(state.song,studioDevices.map(d=>d.name));
   const ids=routing?Object.fromEntries(Object.entries(routing)
     .map(([port,name])=>[port,studioDevices.find(d=>d.name===name).id])):null;
   const key=JSON.stringify(ids);
+  studySummary();
   if(key===boundPorts)return bindInput();
   boundPorts=key;
   const active=midiOut.route(ids);   // releases whatever still sounds on the old route
@@ -966,15 +968,23 @@ function bindPorts(){
   bindInput();
 }
 // Opening a project or undoing can change the wiring as well as the music.
-function syncPorts(){if(studioDevices.length)bindPorts();}
+function syncPorts(){if(studioDevices.length)bindPorts();else studySummary();}
 function studySummary(){
-  const bound=resolveOutputs(state.song,studioDevices.map(d=>d.name))
-    .filter(p=>p.used&&p.state==='bound').length;
+  const ports=resolveOutputs(state.song,studioDevices.map(d=>d.name)),routed=ports.some(p=>portConnected(p.port));
+  const bound=ports.filter(p=>p.state==='bound').length,silent=silentPorts(ports);
   const gm=PORTS.filter(p=>portIsGM(state.song,p)).length;
-  $('studioSummary').textContent=studioDevices.length
-    ?`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`
-    :'BUILT-IN SYNTH';
+  $('studioSummary').classList.toggle('warning',silent.length>0);
+  $('studioSummary').title=silent.length?silentText(silent):'';
+  $('studioSummary').textContent=!routed?'BUILT-IN SYNTH'
+    :silent.length?`${silent.length>3?`${silent.length} PORTS`:silent.join(' ')} SILENT`
+    :`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`;
 }
+const portConnected=port=>studioDevices.some(d=>d.name===portOutput(state.song,port));
+const silentPorts=(ports=resolveOutputs(state.song,studioDevices.map(d=>d.name)))=>ports.filter(p=>p.silent).map(p=>p.port);
+const silentText=ports=>ports.length===1?`Port ${ports[0]} has no device and is silent. MIDI STUDIO connects it.`
+  :`Ports ${ports.slice(0,-1).join(', ')} and ${ports.at(-1)} have no device and are silent. MIDI STUDIO connects them.`;
+const playingText=()=>{const silent=silentPorts();
+  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}`;};
 // What each port is really doing, so a silent or uneven cable shows itself.
 function flowText(port){
   if(!midiOut.active)return '';
@@ -992,9 +1002,8 @@ function drawStudio(){
   $('studioPorts').innerHTML=resolved.map(p=>{
     const options=['<option value="">\u2014 not connected</option>'].concat(
       studioDevices.map(d=>`<option value="${esc(d.name)}"${d.name===p.output?' selected':''}>${esc(d.name)}</option>`));
-    const state_=p.state==='missing'?`<span class="port-state missing">not found</span>`
-      :p.state==='bound'?'<span class="port-state">bound</span>'
-      :p.state==='unassigned'&&p.used?'<span class="port-state">falls back</span>':'';
+    const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
+      :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
       `<span><small>${esc(p.note)}</small> ${state_}<small class="port-flow" data-flow="${p.port}">${esc(flowText(p.port))}</small></span>`+
       `<label class="gm-tick"><input type="checkbox" data-gm="${p.port}"${portIsGM(state.song,p.port)?' checked':''}>GM</label>`+
@@ -1089,8 +1098,31 @@ function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringi
 const midiIn=new MidiIn();
 let hearing=[];                 // names of the inputs that are open
 const busyCables=()=>new Set([...midiOut.devices()].map(d=>d.name));
+// Another reCreator tab may be playing into a cable. Heard as a keyboard, that
+// music would sound a second time here, so ALL INPUTS leaves such a cable out.
+// Every tab tells the others which cables it plays into.
+const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('recreator.cables'):null;
+const tabId=Math.random().toString(36).slice(2),otherTabs=new Map();
+let toldCables='[]';
+const tellCables=()=>tabs?.postMessage({id:tabId,cables:[...busyCables()]});
+const otherCables=()=>new Set([...otherTabs.values()].flat());
+if(tabs){
+  tabs.onmessage=({data})=>{
+    if(!data||data.id===tabId)return;
+    if(data.ask)return tellCables();
+    otherTabs.set(data.id,data.cables);
+    bindInput();
+  };
+  tabs.postMessage({id:tabId,ask:true});
+  window.addEventListener('pagehide',()=>tabs.postMessage({id:tabId,cables:[]}));
+  window.addEventListener('pageshow',e=>{if(e.persisted){tellCables();tabs.postMessage({id:tabId,ask:true});}});
+}
 function bindInput(){
-  hearing=midiIn.listen(midiOut.access,prefs.input,busyCables());
+  const cables=JSON.stringify([...busyCables()]);
+  if(cables!==toldCables){toldCables=cables;tellCables();}
+  const busy=busyCables();
+  if(prefs.input===ALL_INPUTS)for(const name of otherCables())busy.add(name);
+  hearing=midiIn.listen(midiOut.access,prefs.input,busy);
   if($('studioDialog').open)drawRecordSetup();
 }
 // Thru follows the selected track, with everything the track does on playback.
@@ -1110,7 +1142,10 @@ midiIn.onnote=e=>{
   if($('timingDialog').open)return;
   endRinging(e.key);
   const note=e.on&&(prefs.thru||e.screen)?liveNote(e.pitch,e.velocity):null;
-  if(note)ringing.set(e.key,engine.live(note));
+  if(note){
+    ringing.set(e.key,engine.live(note));
+    if(engine.sink&&!portConnected(note.port))message(silentText([note.port]));
+  }
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
   if(rec){
@@ -1218,7 +1253,7 @@ async function record({clear=true,countIn=true,from=null}={}){
     engine.preroll=lead?start-lead:null;engine.position=start-lead;
     await engine.play(state.song,playbackOptions());
     rec.draw=true;
-    message(window&&!clear?'AUTODROP is waiting for the left locator.':`Recording track ${pad(state.trackId)}.${lead?' Counting in.':''}`);
+    message(window&&!clear?'AUTODROP is waiting for the left locator.':`Recording track ${pad(state.trackId)}.${lead?' Counting in.':''}${state.keys||hearing.length?'':' Play on the keys under the matrix, or turn on KEYS.'}`);
   }catch(error){
     if(rec){Object.assign(state,rec.before);rec=null;}
     engine.preroll=null;message(error.message);
@@ -1303,15 +1338,18 @@ engine.metronome=(accent,at)=>{
     engine.sink.play({port:prefs.clickPort,channel:prefs.clickChannel,pitch:prefs.clickNote,velocity:accent?115:80,sendProgram:false},at*1000,40);
   else engine.tock(accent,at);
 };
+// The keys under the matrix are always there to play on while the matrix shows.
+const pianoShown=()=>state.editor&&Boolean(matrixSpec)&&!$('keyboard').closest('[hidden]');
 async function recordKey(clear){
   if(rec?.recorder.capturing)return dropOut();
   if(!midiOut.access&&!state.keys&&MidiOut.supported()){
     try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}catch{/* said below */}
   }
-  if(!state.keys&&!hearing.length){
+  if(!state.keys&&!hearing.length&&!pianoShown()){
     openStudio().then(()=>$('recInput').focus());
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
+  if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
   return record({clear});
 }
 $('record').onclick=()=>recordKey(true);
@@ -1345,10 +1383,10 @@ function renderRecord(){
   show('midiThru',prefs.thru);show('keysPiano',state.keys);
 }
 function drawRecordSetup(){
-  const busy=busyCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
+  const busy=busyCables(),others=otherCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
   if(prefs.input!==ALL_INPUTS&&!names.includes(prefs.input))names.push(prefs.input);
   $('recInput').innerHTML=`<option value="${ALL_INPUTS}">All inputs</option>`+names.map(name=>
-    `<option value="${esc(name)}"${busy.has(name)?' disabled':''}>${esc(name)}${busy.has(name)?' (used for output)':''}</option>`).join('');
+    `<option value="${esc(name)}"${busy.has(name)?' disabled':''}>${esc(name)}${busy.has(name)?' (used for output)':others.has(name)?' (another reCreator tab plays into it)':''}</option>`).join('');
   $('recInput').value=prefs.input;
   $('recInputNote').textContent=hearing.length?`Listening to ${hearing.join(', ')}. What you play goes to the selected track\u2019s port and channel.`
     :!midiOut.access?'MIDI is not connected yet.'
@@ -2159,7 +2197,7 @@ function onWheel(field,step){
     let steps;
     if(Math.abs(up)>=50){steps=Math.trunc(up/100)||Math.sign(up);rest=0;}
     else{rest+=up;steps=Math.trunc(rest/40);rest-=steps*40;}
-    if(steps)step(steps);
+    if(steps)step(steps,e);
   },{passive:false});
 }
 function wheelChange(name,label,fn){
@@ -2209,6 +2247,51 @@ onWheel($('trackDelay'),steps=>{
     return message('A ghost cannot be advanced: that would place it before its source.');
   wheelChange('delay',value?`Track delayed by ${formatDelay(value,unit)}.`:'Track delay cleared.',()=>{currentTrack().delay=value;});
   $('trackDelay').value=formatDelay(trackDelay(currentTrack()),unit);
+});
+onWheel($('trackLoop'),steps=>{
+  const now=trackLoopBeats(currentTrack()),value=clamp(now+steps,0,999);if(value===now)return;
+  wheelChange('loop',value?`Track loops every ${value} beat${value===1?'':'s'}.`:'Track loop off.',()=>{currentTrack().loop=value;});
+  $('trackLoop').value=value;
+});
+// With no limit set, the first notch inwards starts at the track's own outermost
+// note, since nothing changes before that. One notch past the last note clears.
+for(const [id,key,label,read,outwards] of [['trackLowest','lowest','Lowest',trackLowest,-1],['trackHighest','highest','Highest',trackHighest,1]])
+  onWheel($(id),steps=>{
+    const track=currentTrack(),now=read(track);
+    let value=now===null?null:now+steps;
+    if(now===null){
+      if(Math.sign(steps)===outwards)return;
+      const pitches=eventsOf(state.song,track).map(n=>n.pitch);
+      value=pitches.length?(outwards>0?Math.max(...pitches):Math.min(...pitches)):outwards>0?127:0;
+    }
+    if(value<0||value>127)value=(value>127)===(outwards>0)?null:clamp(value,0,127);
+    if(value===now)return;
+    wheelChange(key,value===null?`${label} limit cleared.`:`${label} set to ${noteName(value)}.`,()=>{currentTrack()[key]=value;});
+    $(id).value=value===null?'':noteName(value);
+  });
+// Locators go by bars, or by beats with Alt. They stop before they meet.
+const placeStep=e=>e.altKey?beatTicks(state.song):barTicks(state.song);
+function stepWithin(now,steps,size,allowed){
+  let to=now;
+  for(let i=0;i<Math.abs(steps)&&allowed(to+Math.sign(steps)*size);i++)to+=Math.sign(steps)*size;
+  return to;
+}
+onWheel($('leftLocator'),(steps,e)=>{
+  const now=state.leftLocator??0,right=state.rightLocator??engine.timeline.end;
+  const tick=stepWithin(now,steps,placeStep(e),t=>t>=0&&t<right);if(tick===now)return;
+  state.leftLocator=tick;engine.setCycleRange(tick,state.rightLocator);
+  if(!engine.playing)engine.seek(tick);
+  render();$('leftLocator').value=locatorText(tick);
+});
+onWheel($('rightLocator'),(steps,e)=>{
+  const now=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
+  const tick=stepWithin(now,steps,placeStep(e),t=>t>left&&t<999*barTicks(state.song));if(tick===now)return;
+  state.rightLocator=tick;engine.setCycleRange(left,tick);
+  render();$('rightLocator').value=locatorText(tick);
+});
+for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
+  const now=parsePosition(state.song,$(id).value,state.grid);if(now===null)return;
+  $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.grid);
 });
 onWheel($('trackNumber'),steps=>{
   const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;

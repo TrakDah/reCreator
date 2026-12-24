@@ -19,12 +19,12 @@ test('A cleared track keeps nothing of its old settings',()=>{
   assert.equal(createPattern(5).tracks[0].channel,track.channel);
 });
 
-test('Each port keeps its own device; the rest fall back only once one is connected',()=>{
+test('Each port keeps its own device; the rest have none',()=>{
   const song=createDemo();
   assert.equal(portRouting(song,['X','Y']),null,'nothing connected: the built-in synth');
   setPortOutput(song,'B','Y');
   assert.equal(portRouting(song,['X']),null,'the wanted device is not there');
-  assert.deepEqual(portRouting(song,['X','Y']),{A:'X',B:'Y',C:'X',D:'X',E:'X',F:'X'});
+  assert.deepEqual(portRouting(song,['X','Y']),{B:'Y'});
 });
 
 test('Notes reach the device of their port, and programs are remembered per device',()=>{

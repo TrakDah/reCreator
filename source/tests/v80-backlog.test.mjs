@@ -1,0 +1,99 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {JSDOM} from 'jsdom';
+
+const root=fileURLToPath(new URL('../',import.meta.url));
+execFileSync('python3',['scripts/package-local.py',root+'.test-build-backlog'],{cwd:root});
+const html=readFileSync(root+'.test-build-backlog/START-reCreator.html','utf8');
+const wait=ms=>new Promise(done=>setTimeout(done,ms));
+
+// Tabs that are open at the same time, with cables that are both out and in.
+class Channel{
+  static all=new Set();
+  constructor(){Channel.all.add(this);}
+  postMessage(data){for(const c of Channel.all)if(c!==this)setTimeout(()=>Channel.all.has(c)&&c.onmessage?.({data:structuredClone(data)}));}
+}
+function cables(...names){
+  const inputs=new Map(),outputs=new Map();
+  for(const name of names){
+    const heard=new Set();
+    inputs.set(name,{id:'in'+name,name,state:'connected',heard,addEventListener:(t,f)=>heard.add(f),removeEventListener:(t,f)=>heard.delete(f)});
+    outputs.set(name,{id:name,name,sent:[],send(b){this.sent.push([...b]);}});
+  }
+  return {inputs,outputs};
+}
+async function app(access,run){
+  let channel;
+  const dom=new JSDOM(html,{url:'http://localhost/',runScripts:'dangerously',beforeParse(w){
+    w.structuredClone=structuredClone;w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.BroadcastChannel=class extends Channel{constructor(){super();channel=this;}};
+    w.requestAnimationFrame=()=>0;w.HTMLElement.prototype.scrollIntoView=()=>{};
+    w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+    if(access)w.navigator.requestMIDIAccess=async()=>access;}});
+  const w=dom.window,$=id=>w.document.getElementById(id);
+  const wheel=(id,deltaY,more={})=>{$(id).focus();$(id).dispatchEvent(new w.WheelEvent('wheel',{deltaY,bubbles:true,cancelable:true,...more}));return $(id).value;};
+  const connect=(port,name)=>{const s=w.document.querySelector(`[data-port-out="${port}"]`);s.value=name;s.dispatchEvent(new w.Event('change',{bubbles:true}));};
+  try{await run({w,$,wheel,connect,openStudio:async()=>{$('openStudio').click();await wait(20);}});}finally{await wait(30);w.close();Channel.all.delete(channel);}
+}
+
+test('The top bar follows the ports through connecting, UNDO, REDO and Reset demo',()=>app(cables('one','two'),async({$,connect,openStudio})=>{
+  const summary=()=>$('studioSummary').textContent;
+  await openStudio();
+  assert.equal(summary(),'BUILT-IN SYNTH','devices exist, but no port is connected');
+  connect('B','two');
+  assert.equal(summary(),'A SILENT');
+  assert.ok($('studioSummary').classList.contains('warning'));
+  assert.match($('studioPorts').textContent,/silent/);
+  connect('A','one');
+  assert.match(summary(),/PORTS? BOUND/);
+  assert.ok(!$('studioSummary').classList.contains('warning'));
+  $('undo').click();assert.equal(summary(),'A SILENT');
+  $('redo').click();assert.match(summary(),/BOUND/);
+  $('resetDemo').click();assert.equal(summary(),'BUILT-IN SYNTH');
+  $('undo').click();assert.match(summary(),/BOUND/);
+}));
+
+test('A cable that another tab plays into is not heard as a keyboard',async()=>{
+  const access=cables('one','two'),heard=name=>access.inputs.get(name).heard.size;
+  await app(access,first=>app(access,async second=>{
+    await second.openStudio();
+    assert.equal(heard('one'),1,'free, so the second tab listens');
+    await first.openStudio();first.connect('A','one');await wait(20);
+    // The first tab itself measures the timing of what comes back: one listener.
+    assert.equal(heard('one'),1);
+    assert.equal(heard('two'),2,'the other cable is still an input in both');
+    assert.match(second.$('recInput').textContent,/another reCreator tab/);
+    first.connect('A','');await wait(20);
+    assert.equal(heard('one'),2,'free again');
+  }));
+});
+
+test('RECORD starts with only the keys on the screen, and asks for an input when they are hidden',()=>app(null,async({$})=>{
+  $('closeEditor').click();
+  $('record').click();await wait(20);
+  assert.ok($('studioDialog').open,'no piano on the screen');
+}));
+
+test('The wheel turns LOOP, HIGHEST and LOWEST',()=>app(null,async({$,wheel})=>{
+  $('midiOut').click();
+  assert.equal(wheel('trackLoop',-300),'3');assert.equal(wheel('trackLoop',900),'0');
+  assert.equal(wheel('trackHighest',-100),'','no limit is as high as it goes');
+  const top=wheel('trackHighest',100);assert.notEqual(top,'');
+  assert.notEqual(wheel('trackHighest',100),top);
+  assert.equal(wheel('trackHighest',-20000),'','past the last note there is no limit');
+  assert.equal(wheel('trackLowest',100),'');
+  assert.notEqual(wheel('trackLowest',-100),'');
+  assert.equal(wheel('trackLowest',20000),'');
+}));
+
+test('The wheel moves the locators by bars, or beats with Alt, and they never meet',()=>app(null,async({$,wheel})=>{
+  const plain=v=>v.trim().split(/\s+/).map(Number);
+  assert.deepEqual(plain(wheel('leftLocator',-200)),[3,1]);
+  assert.deepEqual(plain(wheel('leftLocator',-100,{altKey:true})),[3,2]);
+  assert.deepEqual(plain(wheel('leftLocator',100,{altKey:true})),[3,1]);
+  assert.deepEqual(plain(wheel('rightLocator',90000)),[4,1]);
+  assert.deepEqual(plain(wheel('leftLocator',-100)),[3,1]);
+  assert.deepEqual(plain(wheel('leftLocator',900)),[1,1]);
+}));

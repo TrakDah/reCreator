@@ -566,16 +566,18 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 .tl-beam .arr-name-edit{height:16px;font-size:11px;color:var(--ink)}
 .tl-beam.tiny .tl-name{visibility:hidden}
 @media(max-width:1150px){.menubar button{padding:0 6px;font-size:12px;white-space:nowrap}.menubar button kbd,.menubar #sessionName{display:none}}
+
+.eyebrow.warning{color:var(--alarm,#b3001b)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v51</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v52</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
-      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">NOT SET</span></div>
+      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <label class="status-cell tempo-cell"><span class="eyebrow">TEMPO</span><div><input id="tempo" type="number" min="40" max="220" step="1" value="104" aria-label="Tempo in BPM"><span class="unit">BPM</span></div></label>
       <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
@@ -708,7 +710,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Escape cancels a drag. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Escape cancels a drag. Right-click a note, a track, an entry or the mute column for its menu. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. FUNCTIONS has Copy bars, which repeats bars on any number of tracks, and the functions that cut, reverse and split.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -1049,28 +1051,24 @@ function portsInUse(song) {
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
 
-// Which device each of the six ports plays through, as {A: name, ...}, or null
-// for the built-in synth. Until a port is connected to a device that is really
-// there, nothing leaves the app. After that, ports without a device of their own
-// share the first available one, which is the fallback the studio view shows.
+// Which device each port plays through, as {A: name, ...}, or null for the
+// built-in synth. Until a port is connected to a device that is really there,
+// nothing leaves the app. After that a port without a device is left out: its
+// notes would otherwise play some other track's sound on somebody else's device.
 function portRouting(song, available) {
-  const names = available || [];
-  if (!PORTS.some(port => names.includes(portOutput(song, port)))) return null;
-  return Object.fromEntries(PORTS.map(port => {
-    const wanted = portOutput(song, port);
-    return [port, names.includes(wanted) ? wanted : names[0]];
-  }));
+  const names = new Set(available || []);
+  const connected = PORTS.map(port => [port, portOutput(song, port)]).filter(([, name]) => names.has(name));
+  return connected.length ? Object.fromEntries(connected) : null;
 }
 
-// A port whose device is missing is not silenced: it falls back and says so.
+// What each port plays through and why. `silent` marks a port that has music but
+// no device, while others have one. With none connected the built-in synth plays.
 function resolveOutputs(song, available) {
-  const names = new Set(available || []);
-  const fallback = (available || [])[0] || null;
+  const routing = portRouting(song, available);
   return portsInUse(song).map(entry => {
-    if (!entry.used) return {...entry, resolved: null, state: 'unused'};
-    if (!entry.output) return {...entry, resolved: fallback, state: fallback ? 'unassigned' : 'silent'};
-    if (names.has(entry.output)) return {...entry, resolved: entry.output, state: 'bound'};
-    return {...entry, resolved: fallback, state: fallback ? 'missing' : 'silent'};
+    const resolved = routing?.[entry.port] || null;
+    const state = !entry.used ? 'unused' : resolved ? 'bound' : entry.output ? 'missing' : 'unassigned';
+    return {...entry, resolved, state, silent: Boolean(entry.used && routing && !resolved)};
   });
 }
 
@@ -4484,6 +4482,7 @@ function renderMatrix(){
   }
   $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=state.lowerView==='matrix'?`${noteName(min)}–${noteName(max)}`:'0–127';
 }
+const locatorText=tick=>{const p=position(state.song,tick);return `${barText(p.bar)} ${room(p.beat,String(state.song.beatsPerBar).length)}`;};
 function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
@@ -4495,9 +4494,9 @@ function renderTransport(){
   renderRecord();
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   if(document.activeElement!==$('rightLocator')){
-    const e2=position(state.song,right);$('rightLocator').value=`${barText(e2.bar)} ${room(e2.beat,String(state.song.beatsPerBar).length)}`;}
+    $('rightLocator').value=locatorText(right);}
   if(document.activeElement!==$('leftLocator')){
-    const l=position(state.song,left);$('leftLocator').value=`${barText(l.bar)} ${room(l.beat,String(state.song.beatsPerBar).length)}`;}
+    $('leftLocator').value=locatorText(left);}
 }
 engine.onstate=()=>{if(rec&&!engine.playing&&!state.starting)finishRecording();renderTransport();};
 // Notator's transport. START always begins at its start position: the left
@@ -4541,7 +4540,7 @@ async function togglePlay(){
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
-  try{await engine.play(state.song,playbackOptions());soundReady();message(state.scope==='arrange'?'Arrange is playing.':'Pattern is playing.');}
+  try{await engine.play(state.song,playbackOptions());soundReady();message(playingText());}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 }
 function setScope(scope){if(state.scope===scope)return;engine.stop();state.scope=scope;engine.setSong(state.song,playbackOptions());renderTransport();message(scope==='pattern'?'Pattern playback selected.':'Arrange playback selected.');}
@@ -5070,11 +5069,12 @@ $('closeSound').onclick=()=>$('soundDialog').close();
 let studioDevices=[],boundPorts='null';
 function bindPorts(){
   // One output per port. A port with nothing assigned, or whose device is gone,
-  // falls back rather than going silent, and the studio view says which.
+  // is silent once another port is connected, and the top bar says which.
   const routing=portRouting(state.song,studioDevices.map(d=>d.name));
   const ids=routing?Object.fromEntries(Object.entries(routing)
     .map(([port,name])=>[port,studioDevices.find(d=>d.name===name).id])):null;
   const key=JSON.stringify(ids);
+  studySummary();
   if(key===boundPorts)return bindInput();
   boundPorts=key;
   const active=midiOut.route(ids);   // releases whatever still sounds on the old route
@@ -5082,15 +5082,23 @@ function bindPorts(){
   bindInput();
 }
 // Opening a project or undoing can change the wiring as well as the music.
-function syncPorts(){if(studioDevices.length)bindPorts();}
+function syncPorts(){if(studioDevices.length)bindPorts();else studySummary();}
 function studySummary(){
-  const bound=resolveOutputs(state.song,studioDevices.map(d=>d.name))
-    .filter(p=>p.used&&p.state==='bound').length;
+  const ports=resolveOutputs(state.song,studioDevices.map(d=>d.name)),routed=ports.some(p=>portConnected(p.port));
+  const bound=ports.filter(p=>p.state==='bound').length,silent=silentPorts(ports);
   const gm=PORTS.filter(p=>portIsGM(state.song,p)).length;
-  $('studioSummary').textContent=studioDevices.length
-    ?`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`
-    :'BUILT-IN SYNTH';
+  $('studioSummary').classList.toggle('warning',silent.length>0);
+  $('studioSummary').title=silent.length?silentText(silent):'';
+  $('studioSummary').textContent=!routed?'BUILT-IN SYNTH'
+    :silent.length?`${silent.length>3?`${silent.length} PORTS`:silent.join(' ')} SILENT`
+    :`${bound} PORT${bound===1?'':'S'} BOUND${gm?` \u00b7 ${gm} GM`:''}`;
 }
+const portConnected=port=>studioDevices.some(d=>d.name===portOutput(state.song,port));
+const silentPorts=(ports=resolveOutputs(state.song,studioDevices.map(d=>d.name)))=>ports.filter(p=>p.silent).map(p=>p.port);
+const silentText=ports=>ports.length===1?`Port ${ports[0]} has no device and is silent. MIDI STUDIO connects it.`
+  :`Ports ${ports.slice(0,-1).join(', ')} and ${ports.at(-1)} have no device and are silent. MIDI STUDIO connects them.`;
+const playingText=()=>{const silent=silentPorts();
+  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}`;};
 // What each port is really doing, so a silent or uneven cable shows itself.
 function flowText(port){
   if(!midiOut.active)return '';
@@ -5108,9 +5116,8 @@ function drawStudio(){
   $('studioPorts').innerHTML=resolved.map(p=>{
     const options=['<option value="">\u2014 not connected</option>'].concat(
       studioDevices.map(d=>`<option value="${esc(d.name)}"${d.name===p.output?' selected':''}>${esc(d.name)}</option>`));
-    const state_=p.state==='missing'?`<span class="port-state missing">not found</span>`
-      :p.state==='bound'?'<span class="port-state">bound</span>'
-      :p.state==='unassigned'&&p.used?'<span class="port-state">falls back</span>':'';
+    const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
+      :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
       `<span><small>${esc(p.note)}</small> ${state_}<small class="port-flow" data-flow="${p.port}">${esc(flowText(p.port))}</small></span>`+
       `<label class="gm-tick"><input type="checkbox" data-gm="${p.port}"${portIsGM(state.song,p.port)?' checked':''}>GM</label>`+
@@ -5205,8 +5212,31 @@ function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringi
 const midiIn=new MidiIn();
 let hearing=[];                 // names of the inputs that are open
 const busyCables=()=>new Set([...midiOut.devices()].map(d=>d.name));
+// Another reCreator tab may be playing into a cable. Heard as a keyboard, that
+// music would sound a second time here, so ALL INPUTS leaves such a cable out.
+// Every tab tells the others which cables it plays into.
+const tabs=typeof BroadcastChannel==='function'?new BroadcastChannel('recreator.cables'):null;
+const tabId=Math.random().toString(36).slice(2),otherTabs=new Map();
+let toldCables='[]';
+const tellCables=()=>tabs?.postMessage({id:tabId,cables:[...busyCables()]});
+const otherCables=()=>new Set([...otherTabs.values()].flat());
+if(tabs){
+  tabs.onmessage=({data})=>{
+    if(!data||data.id===tabId)return;
+    if(data.ask)return tellCables();
+    otherTabs.set(data.id,data.cables);
+    bindInput();
+  };
+  tabs.postMessage({id:tabId,ask:true});
+  window.addEventListener('pagehide',()=>tabs.postMessage({id:tabId,cables:[]}));
+  window.addEventListener('pageshow',e=>{if(e.persisted){tellCables();tabs.postMessage({id:tabId,ask:true});}});
+}
 function bindInput(){
-  hearing=midiIn.listen(midiOut.access,prefs.input,busyCables());
+  const cables=JSON.stringify([...busyCables()]);
+  if(cables!==toldCables){toldCables=cables;tellCables();}
+  const busy=busyCables();
+  if(prefs.input===ALL_INPUTS)for(const name of otherCables())busy.add(name);
+  hearing=midiIn.listen(midiOut.access,prefs.input,busy);
   if($('studioDialog').open)drawRecordSetup();
 }
 // Thru follows the selected track, with everything the track does on playback.
@@ -5226,7 +5256,10 @@ midiIn.onnote=e=>{
   if($('timingDialog').open)return;
   endRinging(e.key);
   const note=e.on&&(prefs.thru||e.screen)?liveNote(e.pitch,e.velocity):null;
-  if(note)ringing.set(e.key,engine.live(note));
+  if(note){
+    ringing.set(e.key,engine.live(note));
+    if(engine.sink&&!portConnected(note.port))message(silentText([note.port]));
+  }
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
   if(rec){
@@ -5334,7 +5367,7 @@ async function record({clear=true,countIn=true,from=null}={}){
     engine.preroll=lead?start-lead:null;engine.position=start-lead;
     await engine.play(state.song,playbackOptions());
     rec.draw=true;
-    message(window&&!clear?'AUTODROP is waiting for the left locator.':`Recording track ${pad(state.trackId)}.${lead?' Counting in.':''}`);
+    message(window&&!clear?'AUTODROP is waiting for the left locator.':`Recording track ${pad(state.trackId)}.${lead?' Counting in.':''}${state.keys||hearing.length?'':' Play on the keys under the matrix, or turn on KEYS.'}`);
   }catch(error){
     if(rec){Object.assign(state,rec.before);rec=null;}
     engine.preroll=null;message(error.message);
@@ -5419,15 +5452,18 @@ engine.metronome=(accent,at)=>{
     engine.sink.play({port:prefs.clickPort,channel:prefs.clickChannel,pitch:prefs.clickNote,velocity:accent?115:80,sendProgram:false},at*1000,40);
   else engine.tock(accent,at);
 };
+// The keys under the matrix are always there to play on while the matrix shows.
+const pianoShown=()=>state.editor&&Boolean(matrixSpec)&&!$('keyboard').closest('[hidden]');
 async function recordKey(clear){
   if(rec?.recorder.capturing)return dropOut();
   if(!midiOut.access&&!state.keys&&MidiOut.supported()){
     try{await midiOut.request();studioDevices=midiOut.list();bindPorts();bindInput();}catch{/* said below */}
   }
-  if(!state.keys&&!hearing.length){
+  if(!state.keys&&!hearing.length&&!pianoShown()){
     openStudio().then(()=>$('recInput').focus());
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
+  if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
   return record({clear});
 }
 $('record').onclick=()=>recordKey(true);
@@ -5461,10 +5497,10 @@ function renderRecord(){
   show('midiThru',prefs.thru);show('keysPiano',state.keys);
 }
 function drawRecordSetup(){
-  const busy=busyCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
+  const busy=busyCables(),others=otherCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
   if(prefs.input!==ALL_INPUTS&&!names.includes(prefs.input))names.push(prefs.input);
   $('recInput').innerHTML=`<option value="${ALL_INPUTS}">All inputs</option>`+names.map(name=>
-    `<option value="${esc(name)}"${busy.has(name)?' disabled':''}>${esc(name)}${busy.has(name)?' (used for output)':''}</option>`).join('');
+    `<option value="${esc(name)}"${busy.has(name)?' disabled':''}>${esc(name)}${busy.has(name)?' (used for output)':others.has(name)?' (another reCreator tab plays into it)':''}</option>`).join('');
   $('recInput').value=prefs.input;
   $('recInputNote').textContent=hearing.length?`Listening to ${hearing.join(', ')}. What you play goes to the selected track\u2019s port and channel.`
     :!midiOut.access?'MIDI is not connected yet.'
@@ -6275,7 +6311,7 @@ function onWheel(field,step){
     let steps;
     if(Math.abs(up)>=50){steps=Math.trunc(up/100)||Math.sign(up);rest=0;}
     else{rest+=up;steps=Math.trunc(rest/40);rest-=steps*40;}
-    if(steps)step(steps);
+    if(steps)step(steps,e);
   },{passive:false});
 }
 function wheelChange(name,label,fn){
@@ -6325,6 +6361,51 @@ onWheel($('trackDelay'),steps=>{
     return message('A ghost cannot be advanced: that would place it before its source.');
   wheelChange('delay',value?`Track delayed by ${formatDelay(value,unit)}.`:'Track delay cleared.',()=>{currentTrack().delay=value;});
   $('trackDelay').value=formatDelay(trackDelay(currentTrack()),unit);
+});
+onWheel($('trackLoop'),steps=>{
+  const now=trackLoopBeats(currentTrack()),value=clamp(now+steps,0,999);if(value===now)return;
+  wheelChange('loop',value?`Track loops every ${value} beat${value===1?'':'s'}.`:'Track loop off.',()=>{currentTrack().loop=value;});
+  $('trackLoop').value=value;
+});
+// With no limit set, the first notch inwards starts at the track's own outermost
+// note, since nothing changes before that. One notch past the last note clears.
+for(const [id,key,label,read,outwards] of [['trackLowest','lowest','Lowest',trackLowest,-1],['trackHighest','highest','Highest',trackHighest,1]])
+  onWheel($(id),steps=>{
+    const track=currentTrack(),now=read(track);
+    let value=now===null?null:now+steps;
+    if(now===null){
+      if(Math.sign(steps)===outwards)return;
+      const pitches=eventsOf(state.song,track).map(n=>n.pitch);
+      value=pitches.length?(outwards>0?Math.max(...pitches):Math.min(...pitches)):outwards>0?127:0;
+    }
+    if(value<0||value>127)value=(value>127)===(outwards>0)?null:clamp(value,0,127);
+    if(value===now)return;
+    wheelChange(key,value===null?`${label} limit cleared.`:`${label} set to ${noteName(value)}.`,()=>{currentTrack()[key]=value;});
+    $(id).value=value===null?'':noteName(value);
+  });
+// Locators go by bars, or by beats with Alt. They stop before they meet.
+const placeStep=e=>e.altKey?beatTicks(state.song):barTicks(state.song);
+function stepWithin(now,steps,size,allowed){
+  let to=now;
+  for(let i=0;i<Math.abs(steps)&&allowed(to+Math.sign(steps)*size);i++)to+=Math.sign(steps)*size;
+  return to;
+}
+onWheel($('leftLocator'),(steps,e)=>{
+  const now=state.leftLocator??0,right=state.rightLocator??engine.timeline.end;
+  const tick=stepWithin(now,steps,placeStep(e),t=>t>=0&&t<right);if(tick===now)return;
+  state.leftLocator=tick;engine.setCycleRange(tick,state.rightLocator);
+  if(!engine.playing)engine.seek(tick);
+  render();$('leftLocator').value=locatorText(tick);
+});
+onWheel($('rightLocator'),(steps,e)=>{
+  const now=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
+  const tick=stepWithin(now,steps,placeStep(e),t=>t>left&&t<999*barTicks(state.song));if(tick===now)return;
+  state.rightLocator=tick;engine.setCycleRange(left,tick);
+  render();$('rightLocator').value=locatorText(tick);
+});
+for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
+  const now=parsePosition(state.song,$(id).value,state.grid);if(now===null)return;
+  $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.grid);
 });
 onWheel($('trackNumber'),steps=>{
   const id=clamp(state.trackId+steps,1,16);if(id===state.trackId)return;

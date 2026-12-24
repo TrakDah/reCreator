@@ -558,3 +558,5 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 .tl-beam .arr-name-edit{height:16px;font-size:11px;color:var(--ink)}
 .tl-beam.tiny .tl-name{visibility:hidden}
 @media(max-width:1150px){.menubar button{padding:0 6px;font-size:12px;white-space:nowrap}.menubar button kbd,.menubar #sessionName{display:none}}
+
+.eyebrow.warning{color:var(--alarm,#b3001b)}

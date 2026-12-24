@@ -334,28 +334,24 @@ export function portsInUse(song) {
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
 
-// Which device each of the six ports plays through, as {A: name, ...}, or null
-// for the built-in synth. Until a port is connected to a device that is really
-// there, nothing leaves the app. After that, ports without a device of their own
-// share the first available one, which is the fallback the studio view shows.
+// Which device each port plays through, as {A: name, ...}, or null for the
+// built-in synth. Until a port is connected to a device that is really there,
+// nothing leaves the app. After that a port without a device is left out: its
+// notes would otherwise play some other track's sound on somebody else's device.
 export function portRouting(song, available) {
-  const names = available || [];
-  if (!PORTS.some(port => names.includes(portOutput(song, port)))) return null;
-  return Object.fromEntries(PORTS.map(port => {
-    const wanted = portOutput(song, port);
-    return [port, names.includes(wanted) ? wanted : names[0]];
-  }));
+  const names = new Set(available || []);
+  const connected = PORTS.map(port => [port, portOutput(song, port)]).filter(([, name]) => names.has(name));
+  return connected.length ? Object.fromEntries(connected) : null;
 }
 
-// A port whose device is missing is not silenced: it falls back and says so.
+// What each port plays through and why. `silent` marks a port that has music but
+// no device, while others have one. With none connected the built-in synth plays.
 export function resolveOutputs(song, available) {
-  const names = new Set(available || []);
-  const fallback = (available || [])[0] || null;
+  const routing = portRouting(song, available);
   return portsInUse(song).map(entry => {
-    if (!entry.used) return {...entry, resolved: null, state: 'unused'};
-    if (!entry.output) return {...entry, resolved: fallback, state: fallback ? 'unassigned' : 'silent'};
-    if (names.has(entry.output)) return {...entry, resolved: entry.output, state: 'bound'};
-    return {...entry, resolved: fallback, state: fallback ? 'missing' : 'silent'};
+    const resolved = routing?.[entry.port] || null;
+    const state = !entry.used ? 'unused' : resolved ? 'bound' : entry.output ? 'missing' : 'unassigned';
+    return {...entry, resolved, state, silent: Boolean(entry.used && routing && !resolved)};
   });
 }
 

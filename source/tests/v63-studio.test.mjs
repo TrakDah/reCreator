@@ -64,13 +64,16 @@ test('Ports A to F are always offered, with the used ones marked',()=>{
   assert.ok(ports.every(p=>p.note),'each says what it was');
 });
 
-test('A missing device falls back and says so, rather than going silent',()=>{
+test('A port whose device is missing is silent and says so once another port is connected',()=>{
   const song=createDemo();
   const used=portsInUse(song).find(p=>p.used).port;
   setPortOutput(song,used,'A synth that is not here');
   const gone=resolveOutputs(song,['loopMIDI Port']).find(p=>p.port===used);
   assert.equal(gone.state,'missing');
-  assert.equal(gone.resolved,'loopMIDI Port','it still sounds');
+  assert.equal(gone.resolved,null,'it never borrows the device of another port');
+  assert.equal(gone.silent,false,'no port is connected, so the built-in synth plays');
+  setPortOutput(song,'F','loopMIDI Port');
+  assert.equal(resolveOutputs(song,['loopMIDI Port']).find(p=>p.port===used).silent,true);
   assert.equal(portOutput(song,used),'A synth that is not here',
     'and the name is kept, so it binds again on the studio machine');
 
@@ -78,11 +81,12 @@ test('A missing device falls back and says so, rather than going silent',()=>{
   assert.equal(resolveOutputs(song,['loopMIDI Port']).find(p=>p.port===used).state,'bound');
 
   setPortOutput(song,used,'');
-  assert.equal(resolveOutputs(song,['loopMIDI Port']).find(p=>p.port===used).state,'unassigned',
-    'an unbound port is not silent either');
+  const unbound=resolveOutputs(song,['loopMIDI Port']).find(p=>p.port===used);
+  assert.equal(unbound.state,'unassigned');
+  assert.equal(unbound.silent,true);
 
   const nothing=resolveOutputs(song,[]).find(p=>p.port===used);
-  assert.equal(nothing.state,'silent','only with no device at all');
+  assert.equal(nothing.silent,false,'with no device at all the built-in synth plays');
   assert.equal(nothing.resolved,null);
 });
 
