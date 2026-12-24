@@ -21,6 +21,7 @@ import {exportMidi} from './modules/midi.js';
 import {isSysex,isHousekeeping,readSysex,showSysex,sysexInfo} from './modules/sysex.js';
 import {WORK,BEFORE,keptSongs,keepSong,keepBefore,takeSetup,onTheirOwn,bringPattern,patternAlone} from './modules/keep.js';
 import {readMidiFile,placeMidi} from './modules/midifile.js';
+import {OLD_SCREEN} from './modules/oldscreen.js';
 import {justShort,resizeHeld,eventBar,editEvent} from './modules/event-editor.js';
 
 const $=id=>document.getElementById(id);
@@ -3423,7 +3424,10 @@ function toggleEditor(){
   state.editor=!state.editor;showEditor();if(state.editor)renderEvents();
 }
 $('menuEditor').onclick=()=>{toggleEditor();if(state.editor)$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
-$('openEditor').onclick=()=>{
+// For those who were there. A click or Escape goes back to the present.
+$('oldScreen').onclick=()=>$('oldScreen').close();
+$('openEditor').onclick=e=>{
+  if(e.shiftKey){$('oldScreenPicture').src=OLD_SCREEN;return $('oldScreen').showModal();}
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
   state.editor=true;showEditor();$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};

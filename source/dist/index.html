@@ -12,7 +12,7 @@
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v111</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v112</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.bon,.BON,.mid,.midi,.MID,.bid,.BID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -184,6 +184,7 @@
 <div id="tfWork"><div id="tfChanges"></div><button id="tfAddChange" class="tf-add">+ CHANGE</button><div class="tf-line" id="tfIntoLine"><span>and turn them into</span><select id="tfInto" aria-label="Turn into"></select></div></div>
 <p id="tfNote" class="small-note" role="status"></p><ul id="tfSamples"></ul>
 <div class="confirm-actions"><button id="transformCancel">CANCEL</button><button id="transformGo" class="confirm-go">APPLY</button></div></dialog>
+<dialog id="oldScreen" aria-label="Notator on the Atari"><img id="oldScreenPicture" alt="The main page of Notator 3.0 on the Atari ST"></dialog>
 <dialog id="leaveDialog" aria-labelledby="leaveTitle"><div class="dialog-header"><h2 id="leaveTitle">SAVE THE SONG FIRST?</h2><button id="leaveClose" aria-label="Cancel">×</button></div>
 <div class="confirm-body"><p id="leaveText"></p>
 <div class="confirm-actions"><button id="leaveCancel">CANCEL</button><button id="leaveDrop">DON'T SAVE</button><button id="leaveSave" class="confirm-go">SAVE</button></div></div></dialog>
