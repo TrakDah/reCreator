@@ -2,7 +2,7 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {GROOVES,grooveOffered,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {GROOVES,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
@@ -2139,7 +2139,7 @@ const notesHeard=n=>`${n} note${n===1?'':'s'}`;
 function noteFunctionList(){
   const t=currentTrack(),ids=pickedNotes(),all=t.events.length;
   const none=ghostSource(state.song,t)?'A ghost has no notes of its own.':all?'':'This track has no notes.';
-  const settings=settingsInUse(t);
+  const settings=settingsInUse(state.song,t);
   const ghosted=state.song.patterns.some(p=>p.tracks.some(x=>x.ghostOf&&ghostSource(state.song,x)===t));
   const direct=(label,run,done,nothing)=>[label,'',none,()=>applyNotes(run,done,nothing)];
   const ask=([label,note,run])=>[label,note,none,run];
@@ -2159,12 +2159,12 @@ function noteFunctionList(){
     ask(['Delete short notes\u2026','',()=>askNotes({key:'delete',title:'Delete short notes',text:'Deletes notes that are shorter than this. Good for keys touched by mistake.',label:'SHORTER THAN',value:12,
       run:(track,x,value)=>deleteShort(track,x,value),done:n=>`${notesHeard(n)} deleted.`})]),
     direct('Delete duplicates',(track,x)=>deleteDuplicates(state.song,track,x),n=>`${n} duplicate${n===1?'':'s'} deleted.`,'There are no duplicates.'),
-    ask(['Humanize\u2026',trackTimed(t)?`fixes ${grooveOf(t)?'GROOVE':'QUANTIZE'} first`:'',()=>askNotes({key:'humanize',title:'Humanize',
-      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${trackTimed(t)?` ${grooveOf(t)?'GROOVE':'QUANTIZE'} is written into the notes first, or it would pull them back.`:''}`,
+    ask(['Humanize\u2026',trackTimed(state.song,t)?`fixes ${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} first`:'',()=>askNotes({key:'humanize',title:'Humanize',
+      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${trackTimed(state.song,t)?` ${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} is written into the notes first, or it would pull them back.`:''}`,
       label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
     ['Transform\u2026','Alt T, by rules','',()=>openTransform()],
     [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
-    [grooveOf(t)?'Fix GROOVE':'Fix QUANTIZE',grooveOf(t)?.label||(trackTimed(t)?quantizeLabel(trackQuantize(t)):''),none||(trackTimed(t)?'':'QUANTIZE is not in use.'),()=>change(`${grooveOf(t)?'GROOVE':'QUANTIZE'} is written into the notes.`,()=>fixQuantize(state.song,currentTrack()))],
+    [grooveOf(state.song,t)?'Fix GROOVE':'Fix QUANTIZE',grooveOf(state.song,t)?.label||(trackTimed(state.song,t)?quantizeLabel(trackQuantize(t)):''),none||(trackTimed(state.song,t)?'':'QUANTIZE is not in use.'),()=>change(`${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} is written into the notes.`,()=>fixQuantize(state.song,currentTrack()))],
     ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
       let gone=null;change('Settings written into the notes.',()=>{gone=fixSettings(state.song,currentTrack());});
       if(gone)message(`Settings written into the notes. ${notesHeard(gone)} outside LOWEST and HIGHEST went.`);}],
@@ -2601,7 +2601,7 @@ onWheel($('trackQuantize'),steps=>{
   if(to!==QUANTIZE_STEPS[now])wheelChange('quantize',timingLabel('quantize',to.ticks),()=>putTiming('quantize',to.ticks),true);
 });
 onWheel($('trackGroove'),steps=>{
-  const list=[null,...groovesFor(currentTrack()).map(g=>g.id)],now=Math.max(0,list.indexOf(grooveOf(currentTrack())?.id??null));
+  const list=[null,...groovesFor(currentTrack()).map(g=>g.id)],now=Math.max(0,list.indexOf(trackGroove(currentTrack())));
   const to=clamp(now+steps,0,list.length-1);
   if(to!==now)wheelChange('groove',timingLabel('groove',list[to]),()=>putTiming('groove',list[to]),true);
 });
@@ -2718,7 +2718,9 @@ zoneHandler('trackHighest','highest','Highest');
 let lastTiming={quantize:48,groove:'16 C'};
 function timingLabel(key,value){
   if(key==='quantize')return value>1?`Track quantized to ${quantizeLabel(value)}.`:'Track left unquantized.';
-  return value?`Groove ${GROOVES.find(g=>g.id===value).label.replace(/\s+/g,' ')}.`:'No groove.';
+  if(!value)return 'No groove.';
+  const own=GROOVES.find(g=>g.id===value);
+  return own?`Groove ${own.label.replace(/\s+/g,' ')}.`:`The notes follow the timing of track ${value.slice(5)}.`;
 }
 function putTiming(key,value){
   const track=currentTrack(),on=key==='quantize'?value>1:Boolean(value);
@@ -2729,11 +2731,17 @@ function putTiming(key,value){
 const setTiming=(key,value)=>change(timingLabel(key,value),()=>putTiming(key,value),false,true);
 function timingKey(key){
   const track=currentTrack();
+  if(key==='groove'&&!groovesFor(track).some(g=>g.id===lastTiming.groove))return message(`Track ${pad(track.id)} cannot follow track ${lastTiming.groove.slice(5)}.`);
   if(loopOwner(state.song,track)!==track)return message(`The source track dictates ${key.toUpperCase()} for a ghost.`);
-  const on=key==='quantize'?trackQuantize(track)===lastTiming.quantize&&!grooveOf(track):track.groove===lastTiming.groove;
+  const on=key==='quantize'?trackQuantize(track)===lastTiming.quantize&&!trackGroove(track):track.groove===lastTiming.groove;
   setTiming(key,on?key==='quantize'?1:null:lastTiming[key]);
 }
-const groovesFor=track=>GROOVES.filter(g=>grooveOffered(g)||g.id===trackGroove(track));
+// A followed track without notes stays in the list: it can be recorded again.
+function groovesFor(track){
+  const like=followable(state.song,track),gone=followedTrack(track);
+  if(gone&&!like.some(g=>g.id===trackGroove(track)))like.push({id:trackGroove(track),group:'LIKE TRACK',label:`${gone}  (no notes)`});
+  return [...GROOVES.filter(g=>grooveOffered(g)||g.id===trackGroove(track)),...like];
+}
 function drawGroove(track,ghost){
   const groups=new Map(),field=$('trackGroove');
   for(const g of groovesFor(track))groups.set(g.group,[...(groups.get(g.group)||[]),g]);
@@ -2741,8 +2749,8 @@ function drawGroove(track,ghost){
     `<optgroup label="${name}">${list.map(g=>`<option value="${g.id}">${esc(g.label)}</option>`).join('')}</optgroup>`).join('');
   // An open list would close if it were written anew.
   if(field.dataset.for!==html){field.innerHTML=html;field.dataset.for=html;}
-  field.value=grooveOf(track)?.id||'';field.disabled=ghost;
-  field.title=ghost?'The source track dictates GROOVE for a ghost.':'Swing and other feels. G puts the last one on, and takes it off again';
+  field.value=trackGroove(track)||'';field.disabled=ghost;
+  field.title=ghost?'The source track dictates GROOVE for a ghost.':'Swing and other feels, or the timing of another track. G puts the last one on, and takes it off again';
 }
 $('trackGroove').onchange=e=>setTiming('groove',e.target.value||null);
 $('trackQuantize').onchange=e=>setTiming('quantize',Number(e.target.value));

@@ -56,9 +56,9 @@ test('Humanize stays within its limit and the pattern, and fixes QUANTIZE first'
 test('Settings written into the notes leave the sound as it was',()=>{
   const m=made(n('a',3,10),n('b',45,10,40),n('c',99,10,72));
   Object.assign(m.track,{quantize:48,transpose:5,velocityOffset:-10,delay:7,lowest:50,compress:.5});
-  const before=m.heard();assert.equal(settingsInUse(m.track).length,6);
+  const before=m.heard();assert.equal(settingsInUse(m.song,m.track).length,6);
   assert.equal(fixSettings(m.song,m.track),1,'one note was outside LOWEST');
-  assert.deepEqual(m.heard(),before);assert.deepEqual(settingsInUse(m.track),[]);
+  assert.deepEqual(m.heard(),before);assert.deepEqual(settingsInUse(m.song,m.track),[]);
   const loop=made(n('a',0,10),n('b',300,10));Object.assign(loop.track,{loop:2,delay:100,transpose:2});
   const looped=loop.heard();fixSettings(loop.song,loop.track);assert.deepEqual(loop.heard(),looped);assert.equal(loop.track.delay,100);
   const early=made(n('a',0,10));early.track.delay=-5;assert.throws(()=>fixSettings(early.song,early.track),/DELAY/);

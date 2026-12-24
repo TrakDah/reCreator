@@ -143,10 +143,42 @@ export const GROOVES = [
 // A straight swing is the same as QUANTIZE, so it is not offered twice.
 export const grooveOffered = groove => !/ A$/.test(groove.id);
 export const trackGroove = track => (track && track.groove) || null;
-export const grooveOf = track => GROOVES.find(g => g.id === trackGroove(track)) || null;
+// A track can also follow another track of its pattern: that track's notes are then
+// the places. The value names the slot, so a copied pattern follows its own track.
+export const followedTrack = track => Number(/^like (\d+)$/.exec(trackGroove(track) || '')?.[1]) || null;
+export const homeOf = (song, track) => song.patterns.find(p => p.tracks.includes(track)) || null;
+// Closer than half a sixteenth, so that a thirty-second between two places is left
+// alone. Capture Quantize has a range of its own.
+const FOLLOW_RANGE = 20;
+function grooveLike(song, pattern, id, seen) {
+  const track = trackOf(pattern, id);
+  if (!track || seen.includes(track)) return null;
+  const period = trackLoopTicks(song, track) || patternTicks(song, pattern);
+  const heard = resolvedEvents(song, track, pattern, seen).map(n => n.tick).filter(t => t >= 0 && t < period);
+  const at = [...new Set(heard)].sort((a, b) => a - b);
+  return at.length ? {id: `like ${id}`, group: 'LIKE TRACK', label: `${id}  ${track.name || ''}`.trim(), period, at, within: FOLLOW_RANGE} : null;
+}
+export function grooveOf(song, track, pattern = null, seen = []) {
+  const id = followedTrack(track);
+  if (!id) return GROOVES.find(g => g.id === trackGroove(track)) || null;
+  return grooveLike(song, pattern || homeOf(song, track), id, [...seen, track]);
+}
+// The tracks this one can follow: those with notes that do not follow it themselves.
+export function followable(song, track) {
+  const pattern = homeOf(song, track);
+  const leadsBack = other => {
+    for (let at = other, steps = 0; at && steps <= pattern.tracks.length; steps += 1) {
+      if (at === track) return true;
+      at = trackOf(pattern, followedTrack(loopOwner(song, at)));
+    }
+    return false;
+  };
+  return (pattern?.tracks || []).filter(t => eventsOf(song, t).length && !leadsBack(t))
+    .map(t => grooveLike(song, pattern, t.id, [track])).filter(Boolean);
+}
 // Whether QUANTIZE or GROOVE moves the notes of this track. They are two ways to
 // the same thing, and a groove goes first.
-export const trackTimed = track => trackQuantize(track) > 1 || Boolean(grooveOf(track));
+export const trackTimed = (song, track) => trackQuantize(track) > 1 || Boolean(grooveOf(song, track));
 
 export function captureSettings(song, mode) {
   // The manual: full range at full strength is equivalent to Musical Quantize II.
@@ -171,7 +203,13 @@ export function quantizeTick(tick, step, {range = CAPTURE_MAX, strength = 100} =
 function groovePlace(tick, {period, at, free}) {
   const from = Math.floor(tick / period) * period, inside = tick - from;
   if (free && inside >= free[0] && inside <= free[1]) return tick;
-  return from + [...at, period].reduce((best, x) => Math.abs(x - inside) <= Math.abs(best - inside) ? x : best);
+  // The first place after it and the one before, which can be in the turn next to this.
+  let low = 0, high = at.length;
+  while (low < high) { const middle = (low + high) >> 1; if (at[middle] <= inside) low = middle + 1; else high = middle; }
+  const after = low < at.length ? at[low] : at[0] + period;
+  const before = low ? at[low - 1] : at[at.length - 1] - period;
+  const best = from + before < 0 || after - inside <= inside - before ? after : before;
+  return from + best;
 }
 
 // Returns fresh {tick,length} for each event. The originals are never touched.
@@ -205,12 +243,15 @@ export function quantizeEvents(events, {step = 1, mode = 'musical2', range, stre
 }
 
 // A ghost takes QUANTIZE, GROOVE and LOOP from the track it ghosts.
-export function resolvedEvents(song, track) {
+// `pattern` is for a track that is not in the song, such as a copy being merged.
+export function resolvedEvents(song, track, pattern = null, seen = []) {
   const owner = loopOwner(song, track);
-  if (!trackTimed(owner)) return eventsOf(song, track);
-  const step = grooveOf(owner) || trackQuantize(owner);
+  const step = grooveOf(song, owner, owner === track ? pattern : null, seen) || trackQuantize(owner);
+  if (step === 1) return eventsOf(song, track);
   const mode = (song && song.quantizeMode) || 'musical2';
-  return quantizeEvents(eventsOf(song, track), {step, mode, ...captureSettings(song, mode)});
+  const settings = captureSettings(song, mode);
+  if (step.within && mode !== 'capture') settings.range = step.within;
+  return quantizeEvents(eventsOf(song, track), {step, mode, ...settings});
 }
 
 
@@ -678,12 +719,15 @@ export function materialiseGhost(song, pattern, trackId) {
   // The manual (6-22): the source's events are copied in and the track keeps its
   // own parameters. Playback applies them just as it did for the ghost, so
   // nothing is written into the notes and the copy sounds the same.
-  track.events = source.events.map(event => ({...event, id: uid('note')}));
+  // A groove that follows a track of another pattern has nothing to follow here,
+  // so that timing is written into the copy.
+  const away = followedTrack(source) && homeOf(song, source) !== pattern;
+  track.events = (away ? resolvedEvents(song, track) : source.events).map(event => ({...event, id: uid('note')}));
   track.controls = controlsOf(song, track).map(event => ({...event, id: uid('event')}));
   // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
   track.quantize = trackQuantize(source);
-  track.groove = trackGroove(source);
+  track.groove = away ? null : trackGroove(source);
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -885,6 +929,10 @@ export function swapTracks(song, pattern, a, b) {
     const held = first[key];
     if (second[key] === undefined) delete first[key]; else first[key] = second[key];
     if (held === undefined) delete second[key]; else second[key] = held;
+  }
+  for (const t of pattern.tracks) {
+    if (followedTrack(t) === a) t.groove = `like ${b}`;
+    else if (followedTrack(t) === b) t.groove = `like ${a}`;
   }
   for (const entry of song.arrangement) {
     if (entry.patternId !== pattern.id) continue;

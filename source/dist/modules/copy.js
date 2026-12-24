@@ -1,4 +1,4 @@
-import {uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
+import {uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,followedTrack,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
 
 // Chapter 18 of the manual: copy, merge, insert, cut, delete, move, swap.
 // Everything here changes stored events. Ranges are ticks from the start of the
@@ -21,7 +21,7 @@ export function placeTrack(song, pattern, id, track) {
 }
 
 // Write playback parameters into the events, in the order playback applies them.
-function bakeTime(song, track, length) {
+function bakeTime(song, track, length, home) {
   const period = trackLoopTicks(song, track), delay = trackDelay(track);
   const turns = period ? Math.max(1, Math.ceil(length / period)) : 1;
   const spread = events => {
@@ -35,7 +35,7 @@ function bakeTime(song, track, length) {
     return out;
   };
   const controls = spread(track.controls || []);
-  track.events = spread(resolvedEvents(song, track));
+  track.events = spread(resolvedEvents(song, track, home));
   track.controls = controls;
   Object.assign(track, {quantize: 1, groove: null, loop: 0, delay: 0});
 }
@@ -54,17 +54,17 @@ function bakeVelocity(track) {
 // part goes on sounding as it did. Notes always play on their track's channel, so
 // the merged notes move to the destination's.
 export function mergeTrack(song, pattern, id, source) {
-  const target = trackOf(pattern, id), from = clone(source);
+  const target = trackOf(pattern, id), from = clone(source), home = homeOf(song, source) || pattern;
   const real = track => { if (track.ghostOf) materialiseGhost(song, {tracks: [track]}, track.id); };
   real(from); real(target);
   const length = Math.max(patternTicks(song, pattern), patternTicks(song, {tracks: [from]}));
   const differ = (...reads) => reads.some(read => read(from) !== read(target));
-  const time = differ(trackQuantize, trackGroove, trackLoopBeats, trackDelay);
+  const time = differ(trackQuantize, trackGroove, trackLoopBeats, trackDelay) || Boolean(followedTrack(from) && home !== pattern);
   const pitch = differ(t => t.transpose || 0, trackLowest, trackHighest);
   const velocity = differ(trackCompress, t => t.velocityOffset || 0);
   const unrolled = time && [from, target].some(track => trackLoopBeats(track) > 0);
   for (const track of [from, target]) {
-    if (time) bakeTime(song, track, length);
+    if (time) bakeTime(song, track, length, track === from ? home : pattern);
     if (pitch) bakePitch(track);
     if (velocity) bakeVelocity(track);
   }
@@ -85,7 +85,10 @@ export function dropTrack(song, pattern, from, to, how, keep = false) {
   if (how === 'merge') {
     const result = mergeTrack(song, pattern, to, source);
     const kept = keep || hasGhosts(song, pattern, from);
-    if (!kept) clearTrack(song, pattern, from);
+    if (!kept) {
+      clearTrack(song, pattern, from);
+      for (const t of pattern.tracks) if (followedTrack(t) === from) t.groove = t.id === to ? null : `like ${to}`;
+    }
     return {...result, kept: !keep && kept};
   }
   if (how === 'copy' || keep) { placeTrack(song, pattern, to, source); return {}; }

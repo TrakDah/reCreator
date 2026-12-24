@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createDemo} from '../dist/modules/demo.js';
 import {compile,patternOf,trackOf,orderedChain,beatTicks,
         QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,trackGroove,
-        quantizeTick,quantizeEvents,captureSettings,resolvedEvents} from '../dist/modules/model.js';
+        quantizeTick,quantizeEvents,captureSettings,resolvedEvents,followable,swapTracks,ensurePattern,materialiseGhost} from '../dist/modules/model.js';
+import {dropTrack,mergeTrack} from '../dist/modules/copy.js';
 
 const step = label => QUANTIZE_STEPS.find(s=>s.label===label).ticks;
 
@@ -113,4 +114,33 @@ test('GROOVE swings the off-beats, goes before QUANTIZE, and leaves what was pla
   track.quantize=192;assert.deepEqual(at('16 C',48),[56]);assert.equal(track.events[0].tick,48);
   song.quantizeMode='capture';song.capture={range:24,strength:50};assert.deepEqual(at('16 C',48),[52],'half of the way');
   assert.ok(QUANTIZE_MODES.some(m=>m.id==='musical2'));
+});
+
+test('a track can follow the timing of another track, live',()=>{
+  const song=createDemo(),pattern=song.patterns[0],[a,b,c]=pattern.tracks;
+  const put=(track,...ticks)=>{Object.assign(track,{groove:null,quantize:1,loop:0,delay:0});track.events=ticks.map((tick,i)=>({id:`${track.id}n${i}`,pitch:60+i,tick,length:10,velocity:90}));};
+  const heard=track=>resolvedEvents(song,track).map(n=>n.tick);
+  for(const track of pattern.tracks)put(track);
+  put(a,3,55,99,150);a.loop=1;put(b,0,48,78,96,240,383);b.groove='like 1';
+  assert.deepEqual(heard(b),[3,55,78,99,247,387],'the loop goes on, and a thirty-second is left alone');
+  assert.deepEqual(b.events.map(n=>n.tick),[0,48,78,96,240,383]);
+  a.events[1].tick=60;assert.equal(heard(b)[1],60,'it follows what is changed');
+  a.groove='16 C';assert.equal(heard(b)[1],56,'and the groove of the other track');
+  a.groove='like 2';assert.equal(heard(b)[1],60,'a circle does not hang');a.groove=null;
+  assert.ok(!followable(song,a).some(g=>g.id==='like 2'),'nor is it offered');
+  assert.ok(!followable(song,b).some(g=>g.id==='like 2'));assert.ok(followable(song,c).some(g=>g.id==='like 1'));
+  swapTracks(song,pattern,1,5);assert.equal(b.groove,'like 5');assert.equal(heard(b)[1],60);
+  dropTrack(song,pattern,5,6,'replace');assert.equal(b.groove,'like 6');assert.equal(heard(b)[1],60);
+  trackOf(pattern,6).events=[];assert.deepEqual(heard(b),b.events.map(n=>n.tick),'nothing to follow');
+});
+test('a ghost and a merge take the followed timing with them to another pattern',()=>{
+  const song=createDemo(),pattern=song.patterns[0],other=ensurePattern(song,77),[a,b]=pattern.tracks;
+  for(const track of pattern.tracks)Object.assign(track,{events:[],groove:null,quantize:1,loop:0,delay:0,ghostOf:undefined});
+  const note=(id,tick)=>({id,pitch:60,tick,length:10,velocity:90});
+  a.events=[note('x',55)];b.events=[note('y',48)];b.groove='like 1';
+  const ghost=other.tracks[0];ghost.ghostOf={patternId:pattern.id,trackId:2};
+  assert.equal(resolvedEvents(song,ghost)[0].tick,55);
+  materialiseGhost(song,other,1);assert.equal(resolvedEvents(song,ghost)[0].tick,55);assert.equal(ghost.groove,null);
+  other.tracks[1].events=[note('z',100)];mergeTrack(song,other,2,b);
+  assert.deepEqual(resolvedEvents(song,other.tracks[1]).map(n=>n.tick).sort((p,q)=>p-q),[55,100]);
 });
