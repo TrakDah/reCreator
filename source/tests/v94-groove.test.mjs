@@ -92,3 +92,10 @@ test('VEL takes the velocities of any track, whatever GROOVE is',()=>{
 test('1/12 and swung sixteenths in the same bass line',()=>{
   assert.deepEqual(by('1216C',[3,50,101,150, 189,262,317, 388,436]),[0,56,96,152,192,256,320,384,440]);
 });
+test('a player who falls behind the beat is still understood',()=>{
+  // A sloppy take of a bass line, up to 72 ms off. The last two bars drag.
+  const played=[0,89,183,251,364,524,662,758,823,888,950,1154,1212,1275,1339,1407,1469,1535,1634,1735,1804,1927,2078,2216,2308,2383,2455,2516,2697,2757,2823,2892,2961,3016];
+  const meant=[0,96,192,248,384,536,672,768,832,896,960,1152,1216,1280,1344,1408,1472,1536,1632,1728,1784,1920,2072,2208,2304,2368,2432,2496,2688,2752,2816,2880,2944,3008];
+  const wrong=by('1216C',played).flatMap((t,i)=>t===meant[i]?[]:[`${played[i]}: ${t}`]);
+  assert.ok(wrong.length<=1,wrong.join(', '));
+});

@@ -274,6 +274,9 @@ function groovePlace(tick, {period, at, free}) {
 // A finer grid is always nearer to the notes, so it has to earn its place: every note
 // costs the logarithm of the number of places it could have had, and what it is off by
 // against a spread of LOOSE ticks. Notes that would fall together cost extra.
+// How far around a note its lateness is looked for, the most of it that counts, how many
+// notes on the beat it is weighed against, and how many times it is worked out.
+const LEAN_SPAN = PPQ * 2, MOST_LEAN = 14, STEADY = 1, TURNS = 2;
 const LOOSE = 8, TOGETHER = 10, EARLY = 8, SQUEEZED = 6;
 function adaptivePlaces(ticks, grids) {
   // The notes of a chord count as one, and move as one.
@@ -286,11 +289,6 @@ function adaptivePlaces(ticks, grids) {
   const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
   // A swung grid is recognised by its own places, not by the straight ones.
   const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(Math.max(0, tick), grid.bend) : Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
-  const beats = new Map();
-  for (const at of chords.map(middle)) {
-    const beat = Math.floor((at + EARLY) / PPQ);
-    beats.set(beat, [...(beats.get(beat) || []), at]);
-  }
   const usual = grids.find(g => g.least === 1);
   const cost = (notes, grid) => {
     const places = notes.map(at => nearest(at, grid));
@@ -310,10 +308,35 @@ function adaptivePlaces(ticks, grids) {
     const second = cover(notes.filter(at => at + EARLY >= half), half, length / 2), price = first.price + second.price;
     return best && best.price <= price ? best : {price, segments: [...first.segments, ...second.segments]};
   };
-  const found = new Map([...beats].map(([beat, notes]) => [beat, cover(notes, beat * PPQ, PPQ).segments]));
+  const search = notes => {
+    const beats = new Map();
+    for (const at of notes) {
+      const beat = Math.floor((at + EARLY) / PPQ);
+      beats.set(beat, [...(beats.get(beat) || []), at]);
+    }
+    const found = new Map([...beats].map(([beat, own]) => [beat, cover(own, beat * PPQ, PPQ).segments]));
+    return at => found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual;
+  };
+  // Who plays behind the beat for a while is late with every note. So how late or early
+  // the notes around it are is taken off each one, and the search is made again.
+  const played = chords.map(middle);
+  let leans = played.map(() => 0), gridAt = search(played);
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const off = played.map((at, i) => at - nearest(at - leans[i], gridAt(at - leans[i])));
+    leans = played.map((at, i) => {
+      let sum = 0, weight = STEADY;
+      for (let j = Math.max(0, i - 8); j < Math.min(played.length, i + 9); j += 1) {
+        const near = j === i ? 0 : 1 - Math.abs(played[j] - at) / LEAN_SPAN;
+        if (near > 0) { sum += near * off[j]; weight += near; }
+      }
+      return Math.max(-MOST_LEAN, Math.min(MOST_LEAN, sum / weight));
+    });
+    gridAt = search(played.map((at, i) => at - leans[i]));
+  }
+  const leanOf = new Map(chords.map((list, i) => [list, leans[i]]));
   return tick => {
-    const at = chordOf.has(tick) ? middle(chordOf.get(tick)) : tick;
-    const grid = found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual, place = nearest(at, grid);
+    const own = chordOf.get(tick), at = own ? middle(own) - leanOf.get(own) : tick;
+    const grid = gridAt(at), place = nearest(at, grid);
     if (!grid.bend?.free) return place;
     const free = grid.bend.free, inside = ((tick % grid.bend.period) + grid.bend.period) % grid.bend.period;
     return inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
