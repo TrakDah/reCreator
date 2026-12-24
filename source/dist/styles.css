@@ -443,6 +443,8 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .transport-group .pair{margin:0;gap:5px}
 .transport-group.locators{flex-direction:column}
 .transport-group.locators label{margin:0}
+.transport-group.locators>.mode-switch{margin:0 0 4px;padding:0;border:0;background:none}
+.transport-group .mode-switch button{font-size:12px;font-weight:bold}
 .transport-message{min-height:58px;padding:9px;font-size:11.5px;line-height:1.4;overflow-wrap:anywhere}
 .event-window{scroll-margin-top:calc(var(--bar) + 14px)}
 @media(max-height:800px){

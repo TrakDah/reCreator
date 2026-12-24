@@ -44,7 +44,25 @@ const currentControl=(id=state.noteId)=>currentTrack()?.controls?.find(c=>c.id==
 const currentNote=()=>currentTrack()?.events.find(n=>n.id===state.noteId);
 let rec=null;   // the recording that is going on, see RECORD below
 const activeMutes=()=>currentEntry()?currentEntry().muted:[];
-const playbackOptions=()=>({scope:state.scope,...(state.scope==='pattern'?{bpm:patternTempo()}:{}),patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
+// Arrange and Pattern each have locators of their own; state.leftLocator and
+// rightLocator are those of the mode that is on. In Pattern they stand round the
+// longest track of the pattern and follow it, until they are set by hand.
+const songLocators=()=>state.scope==='pattern'?state.songLocators||{}:{left:state.leftLocator,right:state.rightLocator};
+function setSongLocators(left,right){
+  if(state.scope==='pattern'){state.songLocators={left,right};return;}
+  state.leftLocator=left;state.rightLocator=right;
+  // The engine only needs them when CYCLE is on: setCycleRange restarts playback,
+  // and a click should not stutter what is playing.
+  if(engine.loop)engine.setCycleRange(left,right);
+}
+const freshLocators={leftLocator:undefined,rightLocator:undefined,songLocators:undefined,patternLocators:undefined};
+function followPattern(){
+  if(state.scope!=='pattern'||rec)return;
+  const own=state.patternLocators?.[state.patternId];
+  state.leftLocator=own?.left??0;state.rightLocator=own?.right??patternTicks(state.song,currentPattern());
+}
+const keepPatternLocators=()=>{if(state.scope==='pattern')state.patternLocators={...state.patternLocators,[state.patternId]:{left:state.leftLocator??0,right:state.rightLocator}};};
+const playbackOptions=()=>(followPattern(),{scope:state.scope,...(state.scope==='pattern'?{bpm:patternTempo()}:{}),patternId:state.patternId,muted:activeMutes(),solo:state.solo?{trackId:state.trackId,chain:currentEntry()?.chain}:null,cycleStart:rec?.cycleStart??state.leftLocator??0,cycleEnd:state.rightLocator});
 function normalizeSelection(){
   if(!currentPattern())state.patternId=state.song.patterns[0].id;
   if(!currentTrack())state.trackId=1;
@@ -56,7 +74,7 @@ normalizeSelection();
 selection=new Set(state.noteId?[state.noteId]:[]);
 engine.setSong(state.song,playbackOptions());
 
-function snapshot(){return {file:state.file,scope:state.scope,leftLocator:state.leftLocator,rightLocator:state.rightLocator,song:clone(state.song),patternId:state.patternId,trackId:state.trackId,entryId:state.entryId,noteId:state.noteId};}
+function snapshot(){return {file:state.file,scope:state.scope,songLocators:state.songLocators,patternLocators:state.patternLocators,leftLocator:state.leftLocator,rightLocator:state.rightLocator,song:clone(state.song),patternId:state.patternId,trackId:state.trackId,entryId:state.entryId,noteId:state.noteId};}
 // Every number keeps the room of its largest value, so nothing moves sideways
 // as the numbers change.
 const room=(value,width)=>String(value).padStart(width,'\u00a0');
@@ -454,7 +472,15 @@ async function togglePlay(){
   try{await engine.play(state.song,playbackOptions());soundReady();message(playingText());}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 }
-function setScope(scope){if(state.scope===scope)return;engine.stop();state.scope=scope;engine.setSong(state.song,playbackOptions());renderTransport();message(scope==='pattern'?'Pattern playback selected.':'Arrange playback selected.');}
+function setScope(scope){if(state.scope===scope)return;
+  if(rec)return message('Stop recording first.');
+  $('leftLocator').blur();$('rightLocator').blur();
+  engine.stop();
+  if(scope==='pattern'){state.songLocators=songLocators();state.scope=scope;}
+  else{const {left,right}=songLocators();state.scope=scope;state.leftLocator=left;state.rightLocator=right;}
+  engine.setSong(state.song,playbackOptions());engine.seek(startPosition());render();
+  message(scope==='pattern'?'Pattern playback selected.':'Arrange playback selected.');
+}
 function createNote(pitch=null,tick=null){
   change('Note added to pattern.',()=>{
     const track=currentTrack(),p=currentPattern(),last=track.events.slice().sort((a,b)=>a.tick-b.tick).at(-1),end=editorTicks(state.song,p);
@@ -552,11 +578,7 @@ function pickEntry(id){
   const entry=entryOf(state.song,id);
   if(entry){
     // The locators follow the selection, so CYCLE loops the occurrence you clicked.
-    state.leftLocator=entryFrom(entry);
-    state.rightLocator=followOn(entry);
-    // Only push the range into the engine when CYCLE is on: setCycleRange
-    // restarts playback, and a click should not stutter what is playing.
-    if(engine.loop)engine.setCycleRange(state.leftLocator,state.rightLocator);
+    setSongLocators(entryFrom(entry),followOn(entry));
   }
   if(entry&&state.scope==='arrange'){engine.seek(entryFrom(entry));
     message(`Playback position: bar ${entryFrom(entry)/barTicks(state.song)+1}.`);}
@@ -631,7 +653,7 @@ function renderTimeline(){
 function drawTimeline(song,selected){
   // While dragging, the scale holds still under the pointer.
   timelineView=beamDrag?beamDrag.view:layout(song,prefs.timelineZoom);
-  $('timeline').innerHTML=timelineHTML(song,timelineView,{selected,left:state.leftLocator??null,right:state.rightLocator??null});
+  $('timeline').innerHTML=timelineHTML(song,timelineView,{selected,left:songLocators().left??null,right:songLocators().right??null});
   drawNow(engine.getPosition());
 }
 function drawNow(tick,active=null){
@@ -762,8 +784,7 @@ function finishBeamDrag(cancel=false){
     ['Put it before','','',()=>commit({clash:'push'})],['Replace it','','',()=>commit({clash:'replace'})],['Cancel','','',()=>{}]]);
 }
 function setLocators(left,right){
-  state.leftLocator=left;state.rightLocator=right;
-  if(engine.loop)engine.setCycleRange(left,right);
+  setSongLocators(left,right);
   message(`Locators at bars ${left/barTicks(state.song)+1} and ${right/barTicks(state.song)+1}.`);
 }
 $('timeline').addEventListener('pointermove',e=>{if(beamDrag?.pointer===e.pointerId)dragBeam(e);});
@@ -1292,7 +1313,7 @@ function recordPlace(){
   if(state.scope==='pattern')return {offset:0};
   const entry=currentEntry();
   if(entry?.patternId!==state.patternId)
-    return {error:`Pattern ${pad(pattern.number)} is not the selected Arrange entry. Select an entry that uses it, or switch MODE to Pattern.`};
+    return {error:`Pattern ${pad(pattern.number)} is not the selected Arrange entry. Select an entry that uses it, or switch to PATTERN above the locators.`};
   return {offset:entry.start};
 }
 const recTrack=()=>trackOf(patternOf(state.song,rec.patternId),rec.trackId);
@@ -1663,16 +1684,25 @@ function parseLocator(text){
   if(!n.length)return null;
   return (n[0]-1)*barTicks(state.song)+((n[1]||1)-1)*beatTicks(state.song);
 }
+// Emptied, a locator in Pattern goes back to following the longest track.
+function followAgain(field){
+  if(state.scope!=='pattern'||field.value.trim()||rec)return false;
+  const {[state.patternId]:gone,...kept}=state.patternLocators||{};state.patternLocators=kept;followPattern();
+  engine.setCycleRange(state.leftLocator,state.rightLocator);field.blur();render();
+  message('The locators follow the longest track of the pattern.');return true;
+}
 $('leftLocator').onchange=e=>{
+  if(followAgain(e.target))return;
   const tick=parseLocator(e.target.value);
   if(tick===null||tick<0){message('Enter bar and beat, for example 5 1.');return render();}
   if(tick>=(state.rightLocator??engine.timeline.end)){message('LEFT must be before RIGHT.');return render();}
-  state.leftLocator=tick;engine.setCycleRange(tick,state.rightLocator);engine.seek(tick);render();
+  state.leftLocator=tick;keepPatternLocators();engine.setCycleRange(tick,state.rightLocator);engine.seek(tick);render();
 };
 $('rightLocator').onchange=e=>{
+  if(followAgain(e.target))return;
   const tick=parseLocator(e.target.value);
   if(tick===null||tick<=(state.leftLocator||0)){message('RIGHT must be after LEFT.');return render();}
-  state.rightLocator=tick;engine.setCycleRange(state.leftLocator??0,tick);render();
+  state.rightLocator=tick;keepPatternLocators();engine.setCycleRange(state.leftLocator??0,tick);render();
 };
 $('forward').onclick=()=>engine.seek(engine.getPosition()+barTicks(state.song));
 $('cont').onclick=togglePlay;
@@ -2063,7 +2093,7 @@ function locatorRange(){
   let offset=0;
   if(state.scope==='arrange'){
     const entry=currentEntry();
-    if(entry?.patternId!==state.patternId)return {error:'Select an Arrange entry that uses this pattern, or switch MODE to Pattern.'};
+    if(entry?.patternId!==state.patternId)return {error:'Select an Arrange entry that uses this pattern, or switch to PATTERN above the locators.'};
     offset=entry.start;
   }
   const end=patternTicks(state.song,currentPattern());
@@ -2104,7 +2134,7 @@ function newSong(){
     const blank={...song,title:'',bpm:120,beatsPerBar:4,beatUnit:4,patterns:[],arrangement:[]};
     if(state.song.studio){blank.studio=clone(state.song.studio);}
     const first=ensurePattern(blank,1),entry=addEntry(blank,first.id,'A',0);
-    Object.assign(state,{file:{},song:blank,leftLocator:undefined,rightLocator:undefined,patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
+    Object.assign(state,{file:{},song:blank,...freshLocators,scope:'arrange',patternId:first.id,trackId:1,entryId:entry.id,noteId:null});
   });
   setSessionName('NEW SONG');
 }
@@ -2401,7 +2431,7 @@ function entryActions(){
   ];
 }
 function arrangeParts(){
-  const left=state.leftLocator??0,right=state.rightLocator??songTicks(state.song);
+  const {left=0,right=songTicks(state.song)}=songLocators();
   const bars=right>left?'':'The right locator must be after the left one.';
   const timed=(label,fn)=>()=>change(label,()=>{
     fn();if(!entryOf(state.song,state.entryId))state.entryId=null;});
@@ -2622,14 +2652,14 @@ function stepWithin(now,steps,size,allowed){
 onWheel($('leftLocator'),(steps,e)=>{
   const now=state.leftLocator??0,right=state.rightLocator??engine.timeline.end;
   const tick=stepWithin(now,steps,placeStep(e),t=>t>=0&&t<right);if(tick===now)return;
-  state.leftLocator=tick;engine.setCycleRange(tick,state.rightLocator);
+  state.leftLocator=tick;keepPatternLocators();engine.setCycleRange(tick,state.rightLocator);
   if(!engine.playing)engine.seek(tick);
   render();$('leftLocator').value=locatorText(tick);
 });
 onWheel($('rightLocator'),(steps,e)=>{
   const now=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
   const tick=stepWithin(now,steps,placeStep(e),t=>t>left&&t<999*barTicks(state.song));if(tick===now)return;
-  state.rightLocator=tick;engine.setCycleRange(left,tick);
+  state.rightLocator=tick;keepPatternLocators();engine.setCycleRange(left,tick);
   render();$('rightLocator').value=locatorText(tick);
 });
 for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
@@ -2775,7 +2805,7 @@ onWheel($('tempo'),(steps,e)=>{
   const t=rulingTempo(),bpm=cleanBpm((t?t.bpm:state.song.bpm)+steps*(e.altKey?.1:1));
   writeTempo(bpm,true);$('tempo').value=bpmText(playedTempo());
 });
-const tempoRange=()=>[state.leftLocator??0,state.rightLocator??songTicks(state.song)];
+const tempoRange=()=>{const {left=0,right=songTicks(state.song)}=songLocators();return [left,right];};
 function drawTempos(note=''){
   const song=state.song,focus=document.activeElement?.dataset?.tempo;
   const row=(t,i)=>`<div class="tempo-row"><input data-tempo="${i}.at" value="${esc(formatPosition(song,t.tick,state.grid))}" aria-label="Position of change ${i+1}">`+
@@ -2841,7 +2871,7 @@ $('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').oncli
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
-$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();state.leftLocator=undefined;state.rightLocator=undefined;state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
 $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
@@ -3348,7 +3378,7 @@ async function askWhere(suggestedName,types){
 async function writeFile(handle,data){const out=await handle.createWritable();await out.write(data);await out.close();}
 async function saveSong(elsewhere=false){
   let text;
-  try{text=saveRson(state.song,{localMutes:{},leftLocator:state.leftLocator,rightLocator:state.rightLocator});}
+  try{text=saveRson(state.song,{localMutes:{},leftLocator:songLocators().left,rightLocator:songLocators().right});}
   catch(error){return message('Save failed: '+error.message);}
   const file=state.file,name=`${songName()}.rson`;
   const handle=!elsewhere&&file.handle||await askWhere(name,RSON_TYPE);
@@ -3421,7 +3451,7 @@ $('sonOpen').onclick=()=>{
   engine.stop();engine.setLoop(false);
   change('SON file opened. Undo restores the previous project.',()=>{
     state.song=loaded.song;state.file={};
-    state.leftLocator=0;state.rightLocator=undefined;
+    Object.assign(state,freshLocators,{leftLocator:0});
     state.entryId=state.song.arrangement[0]?.id||null;
     state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
     state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
@@ -3447,7 +3477,7 @@ async function openSong(file,handle=null){
     engine.stop();engine.setLoop(false);
     change('RSON project opened. Undo restores the previous project.',()=>{
       state.song=loaded.song;state.file={handle};
-      state.leftLocator=loaded.session.leftLocator;state.rightLocator=loaded.session.rightLocator;
+      Object.assign(state,freshLocators);state.leftLocator=loaded.session.leftLocator;state.rightLocator=loaded.session.rightLocator;
       state.entryId=state.song.arrangement[0]?.id||null;
       state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
       state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
@@ -4054,12 +4084,12 @@ function setupOnly(song,pattern){
 function keepStart(whole){
   try{
     const song=whole?state.song:setupOnly(state.song,currentPattern());
-    localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:state.leftLocator,rightLocator:state.rightLocator}:{}));
+    localStorage.setItem(START_STORE,saveRson(song,whole?{leftLocator:songLocators().left,rightLocator:songLocators().right}:{}));
     message(whole?'reCreator and New start with this whole song from now on.':'reCreator and New start with this setup from now on.');
   }catch(error){message(`Not kept: ${error.name==='QuotaExceededError'?'the browser has no room for it.':error.message}`);}
 }
 function useStart(found){
-  Object.assign(state,{file:{},song:found.song,leftLocator:found.session.leftLocator,rightLocator:found.session.rightLocator,trackId:1,noteId:null,scope:'arrange'});
+  Object.assign(state,{file:{},song:found.song,...freshLocators,leftLocator:found.session.leftLocator,rightLocator:found.session.rightLocator,trackId:1,noteId:null,scope:'arrange'});
   state.entryId=state.song.arrangement[0]?.id||null;state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
   reserveSongIds(state.song);
 }

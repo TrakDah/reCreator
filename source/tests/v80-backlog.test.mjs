@@ -97,3 +97,17 @@ test('The wheel moves the locators by bars, or beats with Alt, and they never me
   assert.deepEqual(plain(wheel('leftLocator',-100)),[3,1]);
   assert.deepEqual(plain(wheel('leftLocator',900)),[1,1]);
 }));
+
+test('Arrange and Pattern have locators of their own, and in Pattern they follow the longest track',()=>app(null,async({$,wheel})=>{
+  const at=()=>[$('leftLocator').value,$('rightLocator').value].map(v=>Number(v.trim().split(/\s+/)[0])).join('-');
+  $('midiOut').click();const whole=at();
+  wheel('leftLocator',-200);const song=at();assert.notEqual(song,whole);
+  $('scopePattern').click();assert.equal(at(),'1-5','the four bars of the pattern');
+  assert.equal($('scopePattern').getAttribute('aria-pressed'),'true');
+  wheel('leftLocator',-100);assert.equal(at(),'2-5');
+  $('scopeArrange').click();assert.equal(at(),song,'as they were');
+  $('scopePattern').click();assert.equal(at(),'2-5','set by hand, they stay');
+  const left=$('leftLocator'),view=left.ownerDocument.defaultView;left.value='';left.dispatchEvent(new view.Event('change'));
+  assert.equal(at(),'1-5','emptied, they follow again');
+  $('scopeArrange').click();assert.equal(at(),song);
+}));
