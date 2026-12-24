@@ -729,7 +729,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v89</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v90</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -1077,6 +1077,7 @@ GROOVES.push(...[
   ['16C+', '1/16  58 % + triplets', bent([SIXTEENTHS, SIXTEENTHS3], '16 C')],
   ['1632', '1/16 + 1/32', [SIXTEENTHS, THIRTYSECONDS]],
   ['1216', '1/12 + 1/16', [EIGHTHS3, SIXTEENTHS]],
+  ['1216C', '1/12 + 1/16  58 %', bent([EIGHTHS3, SIXTEENTHS], '16 C')],
   ['1224', '1/12 + 1/24', [EIGHTHS3, {...EIGHTHS3, length: PPQ / 2, least: 1}, SIXTEENTHS3]],
   ['All', '1/12 to 1/32', EVERYTHING],
   ['Joha', '1/12 to 1/32, off-beats as played', bent(EVERYTHING, 'Free')],
@@ -1205,7 +1206,8 @@ function adaptivePlaces(ticks, grids) {
     chord.push(tick); chordOf.set(tick, chord);
   }
   const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
-  const nearest = (tick, grid) => Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
+  // A swung grid is recognised by its own places, not by the straight ones.
+  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(Math.max(0, tick), grid.bend) : Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
   const beats = new Map();
   for (const at of chords.map(middle)) {
     const beat = Math.floor((at + EARLY) / PPQ);
@@ -1234,9 +1236,9 @@ function adaptivePlaces(ticks, grids) {
   return tick => {
     const at = chordOf.has(tick) ? middle(chordOf.get(tick)) : tick;
     const grid = found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual, place = nearest(at, grid);
-    if (!grid.bend) return place;
+    if (!grid.bend?.free) return place;
     const free = grid.bend.free, inside = ((tick % grid.bend.period) + grid.bend.period) % grid.bend.period;
-    return free && inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
+    return inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
   };
 }
 

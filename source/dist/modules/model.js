@@ -155,6 +155,7 @@ GROOVES.push(...[
   ['16C+', '1/16  58 % + triplets', bent([SIXTEENTHS, SIXTEENTHS3], '16 C')],
   ['1632', '1/16 + 1/32', [SIXTEENTHS, THIRTYSECONDS]],
   ['1216', '1/12 + 1/16', [EIGHTHS3, SIXTEENTHS]],
+  ['1216C', '1/12 + 1/16  58 %', bent([EIGHTHS3, SIXTEENTHS], '16 C')],
   ['1224', '1/12 + 1/24', [EIGHTHS3, {...EIGHTHS3, length: PPQ / 2, least: 1}, SIXTEENTHS3]],
   ['All', '1/12 to 1/32', EVERYTHING],
   ['Joha', '1/12 to 1/32, off-beats as played', bent(EVERYTHING, 'Free')],
@@ -283,7 +284,8 @@ function adaptivePlaces(ticks, grids) {
     chord.push(tick); chordOf.set(tick, chord);
   }
   const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
-  const nearest = (tick, grid) => Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
+  // A swung grid is recognised by its own places, not by the straight ones.
+  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(Math.max(0, tick), grid.bend) : Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
   const beats = new Map();
   for (const at of chords.map(middle)) {
     const beat = Math.floor((at + EARLY) / PPQ);
@@ -312,9 +314,9 @@ function adaptivePlaces(ticks, grids) {
   return tick => {
     const at = chordOf.has(tick) ? middle(chordOf.get(tick)) : tick;
     const grid = found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual, place = nearest(at, grid);
-    if (!grid.bend) return place;
+    if (!grid.bend?.free) return place;
     const free = grid.bend.free, inside = ((tick % grid.bend.period) + grid.bend.period) % grid.bend.period;
-    return free && inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
+    return inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
   };
 }
 

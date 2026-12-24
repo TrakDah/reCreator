@@ -89,3 +89,6 @@ test('VEL takes the velocities of any track, whatever GROOVE is',()=>{
   assert.equal(p.tracks[2].accents,'like 1');assert.deepEqual(heard(p.tracks[2]),[[0,120],[50,40],[100,100]]);
   fixSettings(s,p.tracks[2]);assert.deepEqual(p.tracks[2].events.map(n=>n.velocity),[120,40,100]);
 });
+test('1/12 and swung sixteenths in the same bass line',()=>{
+  assert.deepEqual(by('1216C',[3,50,101,150, 189,262,317, 388,436]),[0,56,96,152,192,256,320,384,440]);
+});
