@@ -672,7 +672,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v81</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v82</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
@@ -738,7 +738,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
     <div class="transport-group">
       <div class="tape-keys" role="group" aria-label="Transport">
         <button id="play" aria-label="Play" title="Play from here (Space)"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="shows-play" d="M4 2.5 17 10 4 17.5z"/><path class="shows-pause" d="M4 3h4.5v14H4zM11.5 3H16v14h-4.5z"/></svg></button>
-        <button id="stop" aria-label="Stop" title="Stop, and go back to where play begins. Again: to 1 1 1 1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 3.5h13v13h-13z"/></svg></button>
+        <button id="stop" aria-label="Stop" title="Stop, silence every note, and go back to where play begins. Again: to 1 1 1 1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 3.5h13v13h-13z"/></svg></button>
         <button id="record" aria-label="Record" aria-pressed="false" title="Record. Click: replace this track (*). Right-click: add to this track (R)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/></svg></button>
       </div>
       <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
@@ -2451,6 +2451,10 @@ const PROGRAM_LEAD = 8; // ms
 // A note lets go this long before its end. Of a key struck again right there, the
 // Note Off could otherwise arrive after the new Note On, and silence it.
 const OFF_LEAD = 3; // ms
+// How long leaving the page may be held up, in milliseconds: at most for the queue to
+// run out, and then for the last messages to get through.
+const LONGEST_HOLD = 500, LAST_WORDS = 60;
+const holdFor = ms => { const end = performance.now() + ms; while (performance.now() < end); };
 // How late notes came back: the extremes, and how many at each tenth of a ms.
 const noFigures = () => ({ count: 0, least: Infinity, most: -Infinity, steps: new Map() });
 
@@ -2462,6 +2466,8 @@ class MidiOut {
     this.sent = {};            // 'A'..'F' -> notes sent since START
     this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
+    this.sounded = new Map();  // device -> every key played there, for silence
+    this.latest = 0;           // when the last note handed over begins
     this.onports = () => {};
   }
 
@@ -2525,6 +2531,7 @@ class MidiOut {
       if (device) this.routes.set(letter, device);
     }
     this.listen();
+    this.panic();   // whatever a page before this one left sounding
     return this.active;
   }
 
@@ -2601,6 +2608,8 @@ class MidiOut {
     const velocity = Math.max(1, Math.min(127, Math.round(note.velocity)));
     this.setProgram(device, channel, note, at);
     device.send([0x90 | channel, pitch, velocity], at);
+    this.latest = Math.max(this.latest, at);
+    this.remember(device, channel, pitch);
     this.sent[note.port || 'A'] = (this.sent[note.port || 'A'] || 0) + 1;
     const back = this.returns.get(device);
     if (back) {
@@ -2628,6 +2637,7 @@ class MidiOut {
     const channel = (note.channel || 0) & 15;
     this.setProgram(device, channel, note, performance.now());
     device.send([0x90 | channel, note.pitch, note.velocity]);
+    this.remember(device, channel, note.pitch);
     return () => device.send([0x80 | channel, note.pitch, 0]);
   }
 
@@ -2649,6 +2659,28 @@ class MidiOut {
           device.send(bytes);
   }
 
+  remember(device, channel, pitch) {
+    if (!this.sounded.has(device)) this.sounded.set(device, new Set());
+    this.sounded.get(device).add(channel << 7 | pitch);
+  }
+
+  // Everything quiet and at rest: what STOP does.
+  panic() {
+    this.allNotesOff();
+    this.resetControls();
+  }
+
+  // The page is about to go, and with it the Note Offs still in the queue. Not every
+  // browser can empty that queue, so notes already handed over must be let out before
+  // they can be ended. The page has to be held meanwhile: nothing runs once it is left.
+  leave(hold = holdFor) {
+    if (!this.active) return;
+    this.allNotesOff();
+    hold(Math.min(LONGEST_HOLD, Math.max(0, this.latest - performance.now()) + 5));
+    this.panic();
+    hold(LAST_WORDS);
+  }
+
   allNotesOff() {
     for (const device of this.devices()) this.silence(device);
   }
@@ -2660,6 +2692,8 @@ class MidiOut {
     if (typeof device.clear === 'function') device.clear();
     const back = this.returns.get(device);
     if (back) back.waiting.length = 0;
+    // Some synths heed no All Notes Off, so each key played gets a Note Off of its own.
+    for (const key of this.sounded.get(device) || []) device.send([0x80 | key >> 7, key & 127, 0]);
     for (let channel = 0; channel < 16; channel += 1) {
       device.send([0xb0 | channel, 123, 0]);
       device.send([0xb0 | channel, 120, 0]);
@@ -6034,9 +6068,10 @@ function startPosition(){
 let paused=false;
 function stopPlayback(){
   paused=false;
-  if(engine.playing){engine.pause();engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
-  // A second STOP is also the way out of a bend or a pedal that hangs.
-  engine.seek(0);midiOut.resetControls();
+  const playing=engine.playing;if(playing)engine.pause();
+  midiOut.panic();   // the way out of a note, a bend or a pedal that hangs
+  if(playing){engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
+  engine.seek(0);
   if(state.arrangeCatch&&state.scope==='arrange'){
     const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
       .sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
@@ -7210,6 +7245,7 @@ function report(s){
     `${String(i).padStart(2)}\u2013${i+1} ms  ${'\u2588'.repeat(Math.round(n/total*46))} ${n}`).join('\n');
 }
 // The permission prompt must come from a gesture, so ask when the list is opened.
+window.addEventListener('beforeunload',()=>{if(engine.playing)engine.pause();midiOut.leave();});
 window.addEventListener('pagehide',()=>midiOut.allNotesOff());
 $('soundGrid').addEventListener('click',e=>{
   const cell=e.target.closest('[data-program]');if(!cell)return;

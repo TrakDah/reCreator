@@ -13,6 +13,10 @@ const PROGRAM_LEAD = 8; // ms
 // A note lets go this long before its end. Of a key struck again right there, the
 // Note Off could otherwise arrive after the new Note On, and silence it.
 const OFF_LEAD = 3; // ms
+// How long leaving the page may be held up, in milliseconds: at most for the queue to
+// run out, and then for the last messages to get through.
+const LONGEST_HOLD = 500, LAST_WORDS = 60;
+const holdFor = ms => { const end = performance.now() + ms; while (performance.now() < end); };
 // How late notes came back: the extremes, and how many at each tenth of a ms.
 const noFigures = () => ({ count: 0, least: Infinity, most: -Infinity, steps: new Map() });
 
@@ -24,6 +28,8 @@ export class MidiOut {
     this.sent = {};            // 'A'..'F' -> notes sent since START
     this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
+    this.sounded = new Map();  // device -> every key played there, for silence
+    this.latest = 0;           // when the last note handed over begins
     this.onports = () => {};
   }
 
@@ -87,6 +93,7 @@ export class MidiOut {
       if (device) this.routes.set(letter, device);
     }
     this.listen();
+    this.panic();   // whatever a page before this one left sounding
     return this.active;
   }
 
@@ -163,6 +170,8 @@ export class MidiOut {
     const velocity = Math.max(1, Math.min(127, Math.round(note.velocity)));
     this.setProgram(device, channel, note, at);
     device.send([0x90 | channel, pitch, velocity], at);
+    this.latest = Math.max(this.latest, at);
+    this.remember(device, channel, pitch);
     this.sent[note.port || 'A'] = (this.sent[note.port || 'A'] || 0) + 1;
     const back = this.returns.get(device);
     if (back) {
@@ -190,6 +199,7 @@ export class MidiOut {
     const channel = (note.channel || 0) & 15;
     this.setProgram(device, channel, note, performance.now());
     device.send([0x90 | channel, note.pitch, note.velocity]);
+    this.remember(device, channel, note.pitch);
     return () => device.send([0x80 | channel, note.pitch, 0]);
   }
 
@@ -211,6 +221,28 @@ export class MidiOut {
           device.send(bytes);
   }
 
+  remember(device, channel, pitch) {
+    if (!this.sounded.has(device)) this.sounded.set(device, new Set());
+    this.sounded.get(device).add(channel << 7 | pitch);
+  }
+
+  // Everything quiet and at rest: what STOP does.
+  panic() {
+    this.allNotesOff();
+    this.resetControls();
+  }
+
+  // The page is about to go, and with it the Note Offs still in the queue. Not every
+  // browser can empty that queue, so notes already handed over must be let out before
+  // they can be ended. The page has to be held meanwhile: nothing runs once it is left.
+  leave(hold = holdFor) {
+    if (!this.active) return;
+    this.allNotesOff();
+    hold(Math.min(LONGEST_HOLD, Math.max(0, this.latest - performance.now()) + 5));
+    this.panic();
+    hold(LAST_WORDS);
+  }
+
   allNotesOff() {
     for (const device of this.devices()) this.silence(device);
   }
@@ -222,6 +254,8 @@ export class MidiOut {
     if (typeof device.clear === 'function') device.clear();
     const back = this.returns.get(device);
     if (back) back.waiting.length = 0;
+    // Some synths heed no All Notes Off, so each key played gets a Note Off of its own.
+    for (const key of this.sounded.get(device) || []) device.send([0x80 | key >> 7, key & 127, 0]);
     for (let channel = 0; channel < 16; channel += 1) {
       device.send([0xb0 | channel, 123, 0]);
       device.send([0xb0 | channel, 120, 0]);

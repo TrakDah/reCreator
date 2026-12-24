@@ -437,9 +437,10 @@ function startPosition(){
 let paused=false;
 function stopPlayback(){
   paused=false;
-  if(engine.playing){engine.pause();engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
-  // A second STOP is also the way out of a bend or a pedal that hangs.
-  engine.seek(0);midiOut.resetControls();
+  const playing=engine.playing;if(playing)engine.pause();
+  midiOut.panic();   // the way out of a note, a bend or a pedal that hangs
+  if(playing){engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
+  engine.seek(0);
   if(state.arrangeCatch&&state.scope==='arrange'){
     const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
       .sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
@@ -1613,6 +1614,7 @@ function report(s){
     `${String(i).padStart(2)}\u2013${i+1} ms  ${'\u2588'.repeat(Math.round(n/total*46))} ${n}`).join('\n');
 }
 // The permission prompt must come from a gesture, so ask when the list is opened.
+window.addEventListener('beforeunload',()=>{if(engine.playing)engine.pause();midiOut.leave();});
 window.addEventListener('pagehide',()=>midiOut.allNotesOff());
 $('soundGrid').addEventListener('click',e=>{
   const cell=e.target.closest('[data-program]');if(!cell)return;

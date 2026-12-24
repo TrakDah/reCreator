@@ -1,3 +1,4 @@
+import {MidiOut} from '../dist/modules/midiout.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -127,4 +128,23 @@ test('STOP at rest puts bend, modulation, sustain and pressure back, and leaves 
     assert.ok(has([0xb0,64,0])&&has([0xb0,1,0])&&has([0xe0,0,64])&&has([0xd0,0])&&has([0xef,0,64]));
     assert.ok(!sent.some(m=>(m[0]&0xf0)===0xb0&&[7,10,11].includes(m[1])));
   });
+});
+test('STOP ends every key that was played, and so does leaving the page, after the queue has run out',async()=>{
+  const access=cables('one');
+  await app(access,async({w,$,connect,openStudio})=>{
+    await openStudio();connect('A','one');const sent=access.outputs.get('one').sent;
+    const has=b=>sent.some(m=>String(m)===String(b)),run=async()=>{sent.length=0;$('play').click();await new Promise(r=>setTimeout(r,150));
+      const on=sent.filter(m=>(m[0]&0xf0)===0x90);assert.ok(on.length);sent.length=0;return on;};
+    const quiet=on=>{for(const [status,pitch] of on)assert.ok(has([0x80|status&15,pitch,0]));
+      assert.ok(has([0xb0,123,0])&&has([0xbf,120,0])&&has([0xb0,64,0])&&has([0xe0,0,64]));assert.equal($('play').getAttribute('aria-label'),'Play');};
+    let on=await run();$('stop').click();quiet(on);
+    on=await run();w.dispatchEvent(new w.Event('beforeunload'));quiet(on);
+  });
+});
+test('Leaving waits for the last note handed over before it is ended',()=>{
+  const out=new MidiOut(),log=[];out.port={send:(b,at)=>log.push(b[0]&0xf0)};
+  const at=performance.now()+200;out.play({pitch:60,velocity:90,channel:0,sendProgram:false},at,1000);log.length=0;
+  const held=[];out.leave(ms=>{held.push(ms);log.push('hold');});
+  assert.ok(held[0]>150&&held[0]<=205);assert.ok(log.indexOf('hold')<log.lastIndexOf(0x80));assert.equal(log.at(-1),'hold');
+  assert.equal(new MidiOut().leave(()=>assert.fail()),undefined,'without a cable nothing is held');
 });

@@ -32,6 +32,7 @@ test('Notes reach the device of their port, and programs are remembered per devi
   const x=make('x'),y=make('y'),out=new MidiOut();
   out.access={outputs:{values:()=>[x,y].values()}};
   assert.equal(out.route({A:'x',B:'y'}),true);
+  assert.ok(x.sent.length&&y.sent.length,'what an earlier page left sounding is ended');x.sent.length=y.sent.length=0;
   const note={channel:0,pitch:60,velocity:100,program:5};
   out.play({...note,port:'A'},0,100);
   out.play({...note,port:'B'},0,100);
@@ -39,7 +40,7 @@ test('Notes reach the device of their port, and programs are remembered per devi
   assert.deepEqual(y.sent.map(b=>b[0]),[0xc0,0x90,0x80],'the second synth is told its program too');
   x.sent.length=y.sent.length=0;
   out.allNotesOff();
-  assert.deepEqual([x.sent.length,y.sent.length],[32,32],'STOP reaches both');
+  assert.deepEqual([x.sent.length,y.sent.length],[33,33],'STOP reaches both');
   assert.equal(out.route(null),false);
 });
 

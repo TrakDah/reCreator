@@ -63,8 +63,9 @@ test('Values are clamped and all notes off covers every channel',()=>{
   assert.deepEqual(port.sent[1].bytes,[0x91,127,1],'pitch and velocity clamped');
   port.sent.length=0;
   out.allNotesOff();
-  assert.equal(port.sent.length,32,'two resets on each of sixteen channels');
-  assert.ok(port.sent.every(m=>(m.bytes[0]&0xf0)===0xb0));
+  assert.deepEqual(port.sent[0].bytes,[0x81,127,0],'the key that was played');
+  assert.equal(port.sent.length,33,'and two resets on each of sixteen channels');
+  assert.ok(port.sent.slice(1).every(m=>(m.bytes[0]&0xf0)===0xb0));
 });
 
 test('Without a selected port nothing is sent',()=>{
