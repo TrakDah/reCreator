@@ -12,7 +12,7 @@
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v64</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v65</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -125,6 +125,7 @@
 <label><input type="checkbox" id="recPush"> Move a note played just before the start onto the first beat.</label></div>
 </div>
 <h3 class="studio-heading">CHANNELS IN USE</h3>
+<button id="studioDrums" title="Choose which instrument each drum plays">DRUM SOUNDS…</button>
 <div id="studioChannels"></div>
 </div></dialog>
 <dialog id="quantizeDialog" aria-labelledby="quantizeTitle"><div class="dialog-header"><h2 id="quantizeTitle">QUANTIZE MODE</h2><button id="closeQuantize" aria-label="Close">×</button></div>
@@ -147,6 +148,11 @@
 <label class="tempo-line">Between the locators, <span id="tempoFitText"></span>, it lasts <input id="tempoFit" aria-label="Time between the locators" title="Write another time, and the tempo there is changed to fit"></label>
 <p id="tempoNote" class="small-note" role="status"></p>
 <div class="confirm-actions"><button id="tempoDone" class="confirm-go">DONE</button></div></dialog>
+<dialog id="drumsDialog" aria-labelledby="drumsTitle"><div class="dialog-header"><h2 id="drumsTitle">DRUM SOUNDS</h2><button id="drumsClose" aria-label="Close">×</button></div>
+<div class="confirm-body"><p>Lets each drum play any key on any port and channel, so every drum can have its own VST. The notes in the song stay as they are.</p>
+<div class="timing-row"><label>CHANNEL<select id="drumsFrom"></select></label><button id="drumsSuggest" title="Kick for BD, snare for SD, and so on">SUGGEST FROM NAMES</button></div>
+<div id="drumsKeys"></div>
+<p id="drumsNote" class="small-note" role="status"></p></div></dialog>
 <dialog id="lineDialog" aria-labelledby="lineTitle"><div class="dialog-header"><h2 id="lineTitle"></h2><button id="lineClose" aria-label="Close">×</button></div>
 <div class="confirm-body"><p id="lineText"></p><div class="timing-row"><label><span id="lineLabel"></span><input id="lineValue" size="18" maxlength="24"></label></div>
 <p id="lineError" class="small-note" role="alert"></p>

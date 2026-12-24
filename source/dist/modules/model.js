@@ -196,6 +196,8 @@ export function resolvedEvents(song, track) {
 //   outputs  which device on THIS machine a port is wired to. A hint: when the
 //            named device is absent the sound falls back, and the name is kept.
 export const PORTS = ['A', 'B', 'C', 'D', 'E', 'F'];
+// Where a key of an old drum channel plays now, or itself. See drums.js.
+export const playsAs = (song, port, channel, pitch) => ({port, channel, pitch, ...song.plays?.[channelKey(port, channel)]?.[pitch]});
 export const PORT_NOTES = {
   A: 'the machine\u2019s own MIDI out',
   B: 'expander', C: 'expander', D: 'expander',
@@ -270,6 +272,10 @@ export function studioRows(song) {
       row.tracks += 1;
       row.notes += track.events.length;
     }
+  for (const {port, channel} of Object.values(song.plays || {}).flatMap(Object.values)) {
+    const key = channelKey(port, channel);
+    if (!seen.has(key)) seen.set(key, {port, channel, key, tracks: 0, notes: 0});
+  }
   return Array.from(seen.values())
     .sort((a, b) => PORTS.indexOf(a.port) - PORTS.indexOf(b.port) || a.channel - b.channel)
     .map(row => ({...row,
@@ -298,6 +304,8 @@ export function repatchChannel(song, fromPort, channel, toPort) {
   if (!PORTS.includes(fromPort) || !PORTS.includes(toPort)) throw Error('Ports are A to F.');
   if (fromPort === toPort) return 0;
   let moved = 0;
+  for (const map of Object.values(song.plays || {})) for (const to of Object.values(map))
+    if (to.port === fromPort && to.channel === channel) { to.port = toPort; moved += 1; }
   for (const pattern of song.patterns)
     for (const track of pattern.tracks)
       if ((track.port || 'A') === fromPort && track.channel === channel) {
@@ -321,20 +329,27 @@ export function repatchChannel(song, fromPort, channel, toPort) {
     if (sounds[to] === undefined) sounds[to] = sounds[from];
     delete sounds[from];
   }
-  const lanes = song.lanes;   // HYPER EDIT: the names of its drums
-  if (lanes?.[from]) {
-    if (!lanes[to]) lanes[to] = lanes[from];
-    delete lanes[from];
+  // HYPER EDIT: the names of its drums. And where its drums play.
+  for (const kept of [song.lanes, song.plays]) if (kept?.[from]) {
+    if (!kept[to]) kept[to] = kept[from];
+    delete kept[from];
   }
   return moved;
 }
 
 // Which ports are in use, and what each would be bound to.
+// A track that sends every one of its notes to another place leaves its port alone.
+function playsElsewhere(song, source, track) {
+  const map = song.plays?.[channelKey(track.port, track.channel)];
+  return Boolean(map && source.events.length && !source.controls?.length &&
+    source.events.every(e => map[Math.max(0, Math.min(127, e.pitch + (track.transpose || 0)))]));
+}
 export function portsInUse(song) {
   const used = new Set();
   for (const pattern of song.patterns)
     for (const track of pattern.tracks)
-      if (trackHasEvents(track) || track.ghostOf) used.add(track.port || 'A');
+      if ((trackHasEvents(track) || track.ghostOf) && !playsElsewhere(song, ghostSource(song, track) || track, track)) used.add(track.port || 'A');
+  for (const to of Object.values(song.plays || {}).flatMap(Object.values)) used.add(to.port);
   return PORTS.map(port => ({port, used: used.has(port),
     output: portOutput(song, port), note: PORT_NOTES[port]}));
 }
@@ -722,12 +737,14 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
         if(tick<start||tick<from||tick>=until||duration<=0)continue;
         if(!inZone(tr,event.pitch))continue;
         const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
+        const to=song.plays&&playsAs(song,tr.port||'A',tr.channel,pitch),out=to&&(to.port!==(tr.port||'A')||to.channel!==tr.channel)?to:{...tr,port:tr.port||'A',pitch:to?.pitch??pitch};
+        const key=`${out.port}${out.channel}/${out.pitch}`;
         const velocity=compressVelocity(event.velocity,trackCompress(tr),tr.velocityOffset||0);
         const voice={id:`${entry.id}/${tr.id}/${event.id}${repeat?`/loop-${repeat}`:''}`,eventId:event.id,entryId:entry.id,patternId:p.id,trackId:tr.id,
-          trackName:tr.name,instrument:channelSound(song,tr),channel:tr.channel,port:tr.port||'A',program:channelProgram(song,tr.port,tr.channel),sendProgram:sendsProgram(song,tr),tick,length:duration,pitch,velocity,chain:entry.chain};
+          trackName:tr.name,instrument:channelSound(song,out),channel:out.channel,port:out.port,program:channelProgram(song,out.port,out.channel),sendProgram:sendsProgram(song,out),tick,length:duration,pitch:out.pitch,velocity,chain:entry.chain};
         notes.push(voice);
-        if(!sounding.has(pitch))sounding.set(pitch,[]);
-        sounding.get(pitch).push(voice);
+        if(!sounding.has(key))sounding.set(key,[]);
+        sounding.get(key).push(voice);
       }
       // One key cannot be down twice: the first Note Off would end the second note.
       // So a note ends where the next one of its pitch begins. Stored lengths stay.
