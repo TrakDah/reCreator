@@ -4458,7 +4458,9 @@ function endStroke(cancel=false){
   const s=stroke;stroke=null;
   if(cancel){s.leave();return true;}
   const track=currentTrack(),name=s.name||laneName(s.lane);
-  if(s.still&&s.mode==='paint'){selectNote(s.hit.id,!s.hit.type,false,true);return true;}
+  if(s.still&&s.mode==='paint'){
+    if(s.same?.length>1){selection=new Set(s.same);selectNote(s.hit.id,true,true,true);return true;}
+    selectNote(s.hit.id,!s.hit.type,false,true);return true;}
   // Something else may have changed the track meanwhile, such as an UNDO by key.
   if(!changedIn(s.start,s.held)||s.track!==track.events)s.leave();
   else{
@@ -4489,23 +4491,32 @@ const levelsName=lane=>lane.key==='note'?'Velocity':laneName(lane);
 // A bend goes to either side of its middle.
 const levelsRest=key=>key==='bend'?64:0;
 const levelsAt=value=>value/127*(levelsWide-6);
-// Where each bar stands. The notes of a chord share the room, the lowest first, so that
-// each has a bar of its own to see and to take hold of.
+// Where each bar stands. The notes of a chord share one bar, with a paler shade for every
+// louder note, so the softest lies on top. With a note of the chord selected, only what is
+// selected shows, and only that is changed.
 function levelBoxes(held,lane){
-  const {scale,tickEnd}=levelSpec,notes=lane.key==='note',rest=levelsRest(lane.key),step=laneGrid(lane)*scale;
-  const events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick),groups=[];
-  for(const n of events)if(notes&&groups.length&&n.tick-groups.at(-1)[0].tick<=CHORD)groups.at(-1).push(n);else groups.push([n]);
-  return groups.flatMap((group,i)=>{
-    const top=group[0].tick*scale,gap=(Math.min(groups.slice(i+1,i+13).find(g=>g[0].tick>group[0].tick)?.[0].tick??Infinity,tickEnd)-group[0].tick)*scale;
-    const wide=group.length>1?Math.max(4,Math.min(group.length*5,Math.max(step*2,9),gap)-1):Math.max(2,Math.min(clamp(step*.8,3,9),gap-1)),each=wide/group.length;
-    return group.sort((a,b)=>a.pitch-b.pitch).map((n,k)=>({n,group,gap,y:top+k*each,tall:group.length>1?Math.max(.8,each-Math.min(1,each*.25)):wide,
+  const {scale,tickEnd}=levelSpec,rest=levelsRest(lane.key),step=laneGrid(lane)*scale,groups=levelGroups(held,lane);
+  return groups.flatMap(({all,shown},i)=>{
+    const tick=all[0].tick,gap=(Math.min(groups.slice(i+1,i+13).find(g=>g.all[0].tick>tick)?.all[0].tick??Infinity,tickEnd)-tick)*scale;
+    const values=[...new Set(shown.map(valueOf))].sort((a,b)=>a-b);
+    return shown.slice().sort((a,b)=>valueOf(b)-valueOf(a)).map(n=>({n,all,shown,gap,y:tick*scale,tall:Math.max(2,Math.min(clamp(step*.8,3,9),gap-1)),
+      shade:values.length>1?values.indexOf(valueOf(n))/Math.max(2,values.length-1):null,
       from:levelsAt(Math.min(rest,valueOf(n))),long:Math.max(2,levelsAt(Math.abs(valueOf(n)-rest)))}));
   });
 }
+function levelGroups(held,lane){
+  const groups=[];
+  for(const n of inLane(held,lane.key).sort((a,b)=>a.tick-b.tick)){
+    const last=groups.at(-1);
+    if(lane.key==='note'&&last&&n.tick-last.all[0].tick<=CHORD)last.all.push(n);else groups.push({all:[n]});
+  }
+  for(const g of groups){const picked=g.all.filter(n=>selection.has(n.id));g.shown=lane.key==='note'&&picked.length?picked:g.all;}
+  return groups;
+}
 function levelBeams(held,lane){
-  return levelBoxes(held,lane).map(({n,gap,y,tall,from,long})=>
+  return levelBoxes(held,lane).map(({n,gap,y,tall,from,long,shade})=>
     (continuous(lane.key)?`<rect class="beam-hold" x="${from}" y="${y}" width="${long}" height="${Math.max(1,gap)}"/>`:'')+
-    `<rect class="beam${selection.has(n.id)?' selected':''}${elsewhere(n)}" data-beam="${n.id}" x="${from}" y="${y}" width="${long}" height="${tall}"><title>${n.type?'':`${noteName(n.pitch)} \u00b7 `}${esc(levelsName(lane))} ${valueOf(n)}</title></rect>`).join('');
+    `<rect class="beam${shade===null?'':' shaded'}${selection.has(n.id)?' selected':''}${elsewhere(n)}"${shade===null?'':` style="--shade:${Math.round(shade*100)}%"`} data-beam="${n.id}" x="${from}" y="${y}" width="${long}" height="${tall}"><title>${n.type?'':`${noteName(n.pitch)} \u00b7 `}${esc(levelsName(lane))} ${valueOf(n)}</title></rect>`).join('');
 }
 function renderLevels(events){
   const svg=$('levels');if(!state.levels){levelSpec=null;svg.innerHTML='';return;}
@@ -4525,10 +4536,13 @@ function levelsPoint(e){
   const x=(e.clientX-box.left)/box.width*levelsWide,y=(e.clientY-box.top)/box.height*height,raw=x/(levelsWide-6)*127;
   return {lane,x,y,raw,tick:clamp(y/scale,0,tickEnd-1),value:clamp(Math.round(raw),0,127)};
 }
-// The bar on the line of the pointer; `held` when the pointer is on the bar itself.
+// The shade under the pointer, or the loudest when the pointer is past the bar. `same` are
+// the notes that end there, since equal ones cannot be told apart in the bar.
 function levelUnder(point){
-  const off=b=>Math.max(b.y-point.y,point.y-b.y-b.tall,0),near=levelBoxes(heardContents(),point.lane).filter(b=>off(b)<=2).sort((a,b)=>off(a)-off(b))[0];
-  return near&&{...near,held:point.x<=near.from+near.long+6};
+  const off=b=>Math.max(b.y-point.y,point.y-b.y-b.tall,0),row=levelBoxes(heardContents(),point.lane).filter(b=>off(b)<=2).sort((a,b)=>off(a)-off(b));
+  if(!row.length)return null;
+  const here=row.filter(b=>b.all===row[0].all||b.y===row[0].y),box=here.findLast(b=>point.x<=b.from+b.long)||here[0];
+  return {...box,held:point.x<=box.from+box.long+6,same:box.shown.filter(n=>valueOf(n)===valueOf(box.n))};
 }
 function levelsReadout(point,s=null){
   const step=laneGrid(point.lane),name=levelsName(point.lane);
@@ -4546,15 +4560,17 @@ $('levels').addEventListener('pointerdown',e=>{
   const picked=e.button===0&&!all&&hit&&selection.has(hit.id),several=picked&&selection.size>1;
   stroke={track:currentTrack().events,pointer:e.pointerId,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
     mode:e.button===2?'wipe':all||several?'raise':'paint',chosen:several||picked&&notes?new Set(selection):null,
-    // One bar of a chord, taken hold of, leaves the others of the chord where they are.
-    apart:notes&&bar?.held&&!all?new Set(bar.group.filter(n=>n!==hit).map(n=>n.id)):null,draw:!notes&&!(picked&&several),
+    // One shade taken hold of leaves the others of the chord alone, and what does not show
+    // is never changed.
+    apart:notes&&!all?new Set([...levelGroups(start,lane).flatMap(g=>g.all.filter(n=>!g.shown.includes(n))),...(bar?.held?bar.all.filter(n=>!bar.same.some(x=>x.id===n.id)):[])].map(n=>n.id)):null,
+    same:notes?bar?.same.map(n=>n.id):null,draw:!notes&&!(picked&&several),
     phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*levelSpec.scale*.8,3,9)/levelSpec.scale,silence:[],name:levelsName(lane),still:Boolean(hit),end:levelSpec.tickEnd,
     leave:renderEvents,readout:levelsReadout,show:s=>{$('levels').querySelector('[data-beams]').innerHTML=levelBeams(s.held,lane);}};
   if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
 });
 $('levels').addEventListener('pointermove',e=>{
   if(!levelSpec)return;
-  if(!stroke){const point=levelsPoint(e);light(levelUnder(point)?.n.id);return levelsReadout(point);}
+  if(!stroke){const point=levelsPoint(e);light(...(levelUnder(point)?.same.map(n=>n.id)||[]));return levelsReadout(point);}
   if(stroke.pointer!==e.pointerId||stroke.readout!==levelsReadout)return;
   const point=levelsPoint(e);
   if(stroke.still){
@@ -4583,16 +4599,14 @@ dropDown($('levelsPick'),()=>{
     ['ANOTHER'],...laneChoices(showLevels,false).filter(([text])=>!own.some(key=>listKindName(key)===text))];
 });
 // A note and its bar belong together: with the pointer on one, both light up.
-let litId=null;
-function light(id=null){
-  if(id===litId&&(!id||$('matrix').querySelector('.lit')||$('levels').querySelector('.lit')))return;
-  litId=id;
-  for(const [area,name] of [['matrix','matrixNote'],['levels','beam']])for(const el of $(area).querySelectorAll('.matrix-note,.beam'))el.classList.toggle('lit',id!==null&&el.dataset[name]===id);
+function light(...ids){
+  for(const [area,name] of [['matrix','matrixNote'],['levels','beam']])for(const el of $(area).querySelectorAll('.matrix-note,.beam')){
+    const on=ids.includes(el.dataset[name]);if(on!==el.classList.contains('lit'))el.classList.toggle('lit',on);}
 }
 $('matrix').addEventListener('pointermove',e=>{
   if(isDragging())return;
   const on=e.target.closest('[data-matrix-note],[data-matrix-room],[data-matrix-resize]');
-  light(on?on.dataset.matrixNote||on.dataset.matrixRoom||on.dataset.matrixResize:null);
+  light(on?on.dataset.matrixNote||on.dataset.matrixRoom||on.dataset.matrixResize:'');
 });
 $('matrix').addEventListener('pointerleave',()=>light());
 // The edge between the strip and the matrix. While it moves the picture only stretches.

@@ -293,7 +293,7 @@ test('FILTER hides kinds of event from the list, and nothing unseen is deleted',
   row('Show all').click();assert.deepEqual(count(),[notes,1]);assert.ok(!$('eventFilter').classList.contains('on'));
 }));
 
-test('Each note of a chord has a bar of its own in the strip',()=>app(null,async({w,$})=>{
+test('A chord shares one bar in the strip, and a selected note is alone in it',()=>app(null,async({w,$})=>{
   const song=()=>[...$('levels').querySelectorAll('.beam')].map(b=>({id:b.dataset.beam,y:Number(b.getAttribute('y')),tall:Number(b.getAttribute('height')),value:Number(b.textContent.split(' ').at(-1))}));
   const row=()=>[...$('eventRows').querySelectorAll('[data-note]')];
   // The second note goes where the first is.
@@ -304,12 +304,19 @@ test('Each note of a chord has a bar of its own in the strip',()=>app(null,async
     const click=()=>cell().dispatchEvent(new w.MouseEvent('click',{bubbles:true}));if(!cell().closest('.selected'))click();click();
     const input=cell().querySelector('input');input.value=place[i-1];input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
   }
-  const [a,b]=song();assert.ok(b.y>=a.y+a.tall,'side by side');assert.ok(b.y<a.y+11);
+  const ids=row().slice(0,2).map(r=>r.dataset.note),y=5;
   $('levels').getBoundingClientRect=()=>({left:0,top:0,width:132,height:Number($('levels').getAttribute('height'))});
-  $('eventRows').querySelectorAll('[data-note]')[2].cells[5].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
-  const point=(type,x)=>{const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:b.y+b.tall/2});Object.defineProperty(e,'pointerId',{value:1});$('levels').dispatchEvent(e);};
-  point('pointerdown',20);point('pointermove',50);point('pointerup',50);
-  const now=song();assert.equal(now.find(n=>n.id===a.id).value,a.value);assert.equal(now.find(n=>n.id===b.id).value,50);
+  const pick=i=>$('eventRows').querySelectorAll('[data-note]')[i].cells[5].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const point=(type,x)=>{const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y});Object.defineProperty(e,'pointerId',{value:1});$('levels').dispatchEvent(e);};
+  const drag=(from,to)=>{point('pointerdown',from);point('pointermove',to);point('pointerup',to);};
+  const chord=()=>song().filter(n=>ids.includes(n.id)),value=id=>Number(row().find(r=>r.dataset.note===id).cells[8].textContent);
+  pick(1);assert.deepEqual(chord().map(n=>n.id),[ids[1]],'the selected note is alone');
+  const other=value(ids[0]);drag(20,50);assert.equal(value(ids[1]),50);assert.equal(value(ids[0]),other);
+  pick(2);const [loud,soft]=chord();assert.equal(loud.y,soft.y);assert.equal(soft.value,50,'the softest lies on top');
+  assert.equal($('levels').querySelectorAll('.shaded').length,2);
+  // Dragged by its shade, a note goes without the other. Equal notes go together.
+  drag(20,other/127*126);assert.equal(value(ids[1]),other);assert.equal(value(ids[0]),other);
+  drag(20,30);assert.equal(value(ids[0]),30);assert.equal(value(ids[1]),30);
   $('levelsSplit').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
   assert.match($('levels').getAttribute('viewBox'),/^0 0 152 /);
 }));

@@ -758,3 +758,9 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .with-levels .levels-split{display:block}
 .levels-split::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px}.levels-split:hover::after,.levels-split.dragging::after,.levels-split:focus-visible::after{background:var(--accent);width:4px;left:3px}.levels-split:focus-visible{outline:none}
 #matrix .matrix-note.lit,#levels .beam.lit{stroke:var(--amber);stroke-width:2;vector-effect:non-scaling-stroke}
+/* v106: a chord is one bar, with a paler shade for every louder note. */
+#levels{--shade-from:var(--accent);--shade-to:#78e0e4}
+#levels .elsewhere{--shade-from:#cf9f52;--shade-to:#f8e6c4}
+#eventWindow.of-ghost #levels .beam{--shade-from:#8fb5a9;--shade-to:#dcece5}
+#levels .beam.shaded.selected{--shade-from:#b48736;--shade-to:#f3d79c}
+#eventWindow #levels .beam.shaded{fill:color-mix(in srgb,var(--shade-to) var(--shade),var(--shade-from))}
