@@ -140,6 +140,25 @@ export const GROOVES = [
   // Off-beats played anywhere from straight to triplet stay as they were played.
   {id: 'Free', group: 'SWING 1/16', label: '1/16  as played', period: 96, at: [0, 48, 64], free: [48, 64]},
 ];
+// Adaptive Groove, 17-20. The music decides, a segment at a time, which of several
+// grids it was played in. `parts` are the notes in a beat, `length` is the segment and
+// `least` the notes there must be in it. `bias` goes to the simpler grid when the
+// playing leaves it open. `bend` gives the notes of that grid a groove of their own.
+const EIGHTHS3 = {parts: 3, length: PPQ, least: 3, bias: 0};
+const SIXTEENTHS = {parts: 4, length: PPQ / 2, least: 1, bias: 0};
+const SIXTEENTHS3 = {parts: 6, length: PPQ / 2, least: 3, bias: 1};
+const THIRTYSECONDS = {parts: 8, length: PPQ / 2, least: 2, bias: 1.5};
+const EVERYTHING = [EIGHTHS3, SIXTEENTHS, SIXTEENTHS3, THIRTYSECONDS];
+const bent = (grids, id) => grids.map(g => g === SIXTEENTHS ? {...g, bend: GROOVES.find(x => x.id === id)} : g);
+GROOVES.push(...[
+  ['1624', '1/16 + triplets', [SIXTEENTHS, SIXTEENTHS3]],
+  ['16C+', '1/16  58 % + triplets', bent([SIXTEENTHS, SIXTEENTHS3], '16 C')],
+  ['1632', '1/16 + 1/32', [SIXTEENTHS, THIRTYSECONDS]],
+  ['1216', '1/12 + 1/16', [EIGHTHS3, SIXTEENTHS]],
+  ['1224', '1/12 + 1/24', [EIGHTHS3, {...EIGHTHS3, length: PPQ / 2, least: 1}, SIXTEENTHS3]],
+  ['All', '1/12 to 1/32', EVERYTHING],
+  ['Joha', '1/12 to 1/32, off-beats as played', bent(EVERYTHING, 'Free')],
+].map(([id, label, adaptive]) => ({id: `adapt ${id}`, group: 'ADAPTIVE', label, adaptive})));
 // A straight swing is the same as QUANTIZE, so it is not offered twice.
 export const grooveOffered = groove => !/ A$/.test(groove.id);
 export const trackGroove = track => (track && track.groove) || null;
@@ -166,8 +185,32 @@ export function grooveOf(song, track, pattern = null, seen = []) {
   if (!id) return GROOVES.find(g => g.id === trackGroove(track)) || null;
   return grooveLike(song, pattern || homeOf(song, track), id, [...seen, track]);
 }
+// One note of a track can have a groove of its own, such as a hi-hat that swings over
+// a straight kick. It goes before what the track has. Kept as {pitch: groove}.
+export const laneGroove = (track, pitch) => GROOVES.find(g => g.id === track.laneGrooves?.[pitch]) || null;
+export const hasLaneGrooves = track => Object.keys(track.laneGrooves || {}).some(pitch => laneGroove(track, pitch));
+export function setLaneGroove(track, pitch, id) {
+  const all = {...track.laneGrooves};
+  if (id) all[pitch] = id; else delete all[pitch];
+  if (Object.keys(all).length) track.laneGrooves = all; else delete track.laneGrooves;
+}
+// Once the timing is written into the notes.
+export function clearTiming(track) {
+  if (beatAccents(track)) track.accents = false;
+  Object.assign(track, {quantize: 1, groove: null});
+  delete track.laneGrooves;
+}
+// The feel of a track in one value, to tell whether two tracks have the same.
+export const laneGroovesOf = track => JSON.stringify(Object.entries(track.laneGrooves || {}).sort());
 // Whether a track takes the velocities of the track it follows, besides its timing.
-export const takesAccents = track => Boolean(track && track.accents);
+export const takesAccents = track => track?.accents === true;
+// A track that follows nobody can be accented by the beat instead: what stands between
+// the beats is softer.
+export const beatAccents = track => track?.accents === 'beat' && !followedTrack(track);
+const byTheBeat = tick => {
+  const inside = ((tick % PPQ) + PPQ) % PPQ, near = place => Math.abs(inside - place) <= FOLLOW_RANGE;
+  return near(0) || near(PPQ) ? 1 : near(PPQ / 2) ? .85 : .7;
+};
 // The tracks this one can follow: those with notes that do not follow it themselves.
 export function followable(song, track) {
   const pattern = homeOf(song, track);
@@ -183,7 +226,7 @@ export function followable(song, track) {
 }
 // Whether QUANTIZE or GROOVE moves the notes of this track. They are two ways to
 // the same thing, and a groove goes first.
-export const trackTimed = (song, track) => trackQuantize(track) > 1 || Boolean(grooveOf(song, track));
+export const trackTimed = (song, track) => trackQuantize(track) > 1 || Boolean(grooveOf(song, track)) || hasLaneGrooves(track);
 
 export function captureSettings(song, mode) {
   // The manual: full range at full strength is equivalent to Musical Quantize II.
@@ -198,8 +241,8 @@ export function captureSettings(song, mode) {
 // One time position, moved towards the nearest step by at most `strength`, and
 // only if it started within `range` of it. `step` is a number of ticks or a groove.
 export function quantizeTick(tick, step, {range = CAPTURE_MAX, strength = 100} = {}) {
-  if (!step?.at && !(step > 1)) return tick;
-  const ideal = step.at ? groovePlace(tick, step) : Math.round(tick / step) * step;
+  if (!step?.at && !step?.place && !(step > 1)) return tick;
+  const ideal = step.place ? step.place(tick) : step.at ? groovePlace(tick, step) : Math.round(tick / step) * step;
   if (Math.abs(ideal - tick) > range) return tick;
   return Math.round(tick + (ideal - tick) * (strength / 100));
 }
@@ -217,10 +260,60 @@ function groovePlace(tick, {period, at, free}) {
   return from + best;
 }
 
+// Finds the grid each part of the music was played in, and returns the place of a tick.
+// A finer grid is always nearer to the notes, so it has to earn its place: every note
+// costs the logarithm of the number of places it could have had, and what it is off by
+// against a spread of LOOSE ticks. Notes that would fall together cost extra.
+const LOOSE = 8, TOGETHER = 10, EARLY = 8, SQUEEZED = 6;
+function adaptivePlaces(ticks, grids) {
+  // The notes of a chord count as one, and move as one.
+  const chordOf = new Map(), chords = [];
+  let chord = null;
+  for (const tick of [...new Set(ticks)].sort((a, b) => a - b)) {
+    if (!chord || tick - chord[0] > TOGETHER) chords.push(chord = []);
+    chord.push(tick); chordOf.set(tick, chord);
+  }
+  const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
+  const nearest = (tick, grid) => Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
+  const beats = new Map();
+  for (const at of chords.map(middle)) {
+    const beat = Math.floor((at + EARLY) / PPQ);
+    beats.set(beat, [...(beats.get(beat) || []), at]);
+  }
+  const usual = grids.find(g => g.least === 1);
+  const cost = (notes, grid) => {
+    const places = notes.map(at => nearest(at, grid));
+    return notes.reduce((sum, at, i) => sum + (at - places[i]) ** 2 / (2 * LOOSE ** 2) + Math.log(grid.parts), 0) +
+      SQUEEZED * (places.length - new Set(places).size) + (notes.length ? grid.bias : 0);
+  };
+  // The best way to cover a segment: one grid for all of it, or each half by itself.
+  const cover = (notes, from, length) => {
+    let best = null;
+    for (const grid of grids) {
+      if (grid.length !== length || notes.length < grid.least && (notes.length || grid !== usual)) continue;
+      const price = cost(notes, grid);
+      if (!best || price < best.price) best = {price, segments: [{to: from + length, grid}]};
+    }
+    if (length <= Math.min(...grids.map(g => g.length))) return best || {price: 0, segments: [{to: from + length, grid: usual}]};
+    const half = from + length / 2, first = cover(notes.filter(at => at + EARLY < half), from, length / 2);
+    const second = cover(notes.filter(at => at + EARLY >= half), half, length / 2), price = first.price + second.price;
+    return best && best.price <= price ? best : {price, segments: [...first.segments, ...second.segments]};
+  };
+  const found = new Map([...beats].map(([beat, notes]) => [beat, cover(notes, beat * PPQ, PPQ).segments]));
+  return tick => {
+    const at = chordOf.has(tick) ? middle(chordOf.get(tick)) : tick;
+    const grid = found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual, place = nearest(at, grid);
+    if (!grid.bend) return place;
+    const free = grid.bend.free, inside = ((tick % grid.bend.period) + grid.bend.period) % grid.bend.period;
+    return free && inside >= free[0] && inside <= free[1] ? tick : groovePlace(place, grid.bend);
+  };
+}
+
 // Returns fresh {tick,length} for each event. The originals are never touched.
 export function quantizeEvents(events, {step = 1, mode = 'musical2', range, strength} = {}) {
   const settings = {range: range ?? CAPTURE_MAX, strength: strength ?? 100};
-  if (!step?.at && !(step > 1)) return events.map(e => ({...e}));
+  if (!step?.at && !step?.adaptive && !(step > 1)) return events.map(e => ({...e}));
+  if (step.adaptive) step = {place: adaptivePlaces(events.map(e => e.tick), step.adaptive)};
   const moved = events.map(event => {
     const tick = quantizeTick(event.tick, step, settings);
     let length = event.length;
@@ -250,13 +343,29 @@ export function quantizeEvents(events, {step = 1, mode = 'musical2', range, stre
 // A ghost takes QUANTIZE, GROOVE and LOOP from the track it ghosts.
 // `pattern` is for a track that is not in the song, such as a copy being merged.
 export function resolvedEvents(song, track, pattern = null, seen = []) {
-  const owner = loopOwner(song, track);
+  const owner = loopOwner(song, track), events = eventsOf(song, track);
   const step = grooveOf(song, owner, owner === track ? pattern : null, seen) || trackQuantize(owner);
-  if (step === 1) return eventsOf(song, track);
+  let out = events;
+  if (hasLaneGrooves(owner)) {
+    // Quantizing looks at one pitch at a time when notes meet, so each can go by itself.
+    const lanes = new Map();
+    for (const note of events) {
+      const own = laneGroove(owner, note.pitch), key = own ? note.pitch : null;
+      if (!lanes.has(key)) lanes.set(key, {step: own || step, notes: []});
+      lanes.get(key).notes.push(note);
+    }
+    const moved = new Map([...lanes.values()].flatMap(lane => timed(song, owner, lane.notes, lane.step)).map(n => [n.id, n]));
+    out = events.map(n => moved.get(n.id));
+  } else if (step !== 1) out = timed(song, owner, events, step);
+  if (beatAccents(owner)) out = out.map((note, i) => ({...note, velocity: Math.max(1, Math.round(note.velocity * byTheBeat(events[i].tick)))}));
+  return out;
+}
+function timed(song, owner, events, step) {
+  if (step === 1) return events;
   const mode = (song && song.quantizeMode) || 'musical2';
   const settings = captureSettings(song, mode);
   if (step.within && mode !== 'capture') settings.range = step.within;
-  const events = eventsOf(song, track), moved = quantizeEvents(events, {step, mode, ...settings});
+  const moved = quantizeEvents(events, {step, mode, ...settings});
   if (step.accents && takesAccents(owner)) moved.forEach((note, i) => {
     const place = groovePlace(events[i].tick, step);
     if (Math.abs(place - events[i].tick) <= settings.range) note.velocity = step.accents.get(place % step.period);
@@ -741,7 +850,8 @@ export function materialiseGhost(song, pattern, trackId) {
   track.loop = trackLoopBeats(source);
   track.quantize = trackQuantize(source);
   track.groove = away ? null : trackGroove(source);
-  track.accents = takesAccents(source);
+  track.accents = source.accents || false;
+  if (source.laneGrooves && !away) track.laneGrooves = {...source.laneGrooves}; else delete track.laneGrooves;
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;

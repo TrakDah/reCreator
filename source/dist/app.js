@@ -2,7 +2,7 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {GROOVES,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,beatAccents,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
@@ -2193,7 +2193,7 @@ const notesHeard=n=>`${n} note${n===1?'':'s'}`;
 function noteFunctionList(){
   const t=currentTrack(),ids=pickedNotes(),all=t.events.length;
   const none=ghostSource(state.song,t)?'A ghost has no notes of its own.':all?'':'This track has no notes.';
-  const settings=settingsInUse(state.song,t);
+  const settings=settingsInUse(state.song,t),timing=grooveOf(state.song,t)||hasLaneGrooves(t)?'GROOVE':'QUANTIZE';
   const ghosted=state.song.patterns.some(p=>p.tracks.some(x=>x.ghostOf&&ghostSource(state.song,x)===t));
   const direct=(label,run,done,nothing)=>[label,'',none,()=>applyNotes(run,done,nothing)];
   const ask=([label,note,run])=>[label,note,none,run];
@@ -2213,12 +2213,12 @@ function noteFunctionList(){
     ask(['Delete short notes\u2026','',()=>askNotes({key:'delete',title:'Delete short notes',text:'Deletes notes that are shorter than this. Good for keys touched by mistake.',label:'SHORTER THAN',value:12,
       run:(track,x,value)=>deleteShort(track,x,value),done:n=>`${notesHeard(n)} deleted.`})]),
     direct('Delete duplicates',(track,x)=>deleteDuplicates(state.song,track,x),n=>`${n} duplicate${n===1?'':'s'} deleted.`,'There are no duplicates.'),
-    ask(['Humanize\u2026',trackTimed(state.song,t)?`fixes ${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} first`:'',()=>askNotes({key:'humanize',title:'Humanize',
-      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${trackTimed(state.song,t)?` ${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} is written into the notes first, or it would pull them back.`:''}`,
+    ask(['Humanize\u2026',trackTimed(state.song,t)?`fixes ${timing} first`:'',()=>askNotes({key:'humanize',title:'Humanize',
+      text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${trackTimed(state.song,t)?` ${timing} is written into the notes first, or it would pull them back.`:''}`,
       label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
     ['Transform\u2026','Alt T, by rules','',()=>openTransform()],
     [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
-    [grooveOf(state.song,t)?'Fix GROOVE':'Fix QUANTIZE',grooveOf(state.song,t)?.label||(trackTimed(state.song,t)?quantizeLabel(trackQuantize(t)):''),none||(trackTimed(state.song,t)?'':'QUANTIZE is not in use.'),()=>change(`${grooveOf(state.song,t)?'GROOVE':'QUANTIZE'} is written into the notes.`,()=>fixQuantize(state.song,currentTrack()))],
+    [`Fix ${timing}`,grooveOf(state.song,t)?.label||(hasLaneGrooves(t)?'of its lanes':trackTimed(state.song,t)?quantizeLabel(trackQuantize(t)):''),none||(trackTimed(state.song,t)?'':'QUANTIZE is not in use.'),()=>change(`${timing} is written into the notes.`,()=>fixQuantize(state.song,currentTrack()))],
     ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
       let gone=null;change('Settings written into the notes.',()=>{gone=fixSettings(state.song,currentTrack());});
       if(gone)message(`Settings written into the notes. ${notesHeard(gone)} outside LOWEST and HIGHEST went.`);}],
@@ -2825,16 +2825,17 @@ function drawGroove(track,ghost){
   // An open list would close if it were written anew.
   if(field.dataset.for!==html){field.innerHTML=html;field.dataset.for=html;}
   field.value=trackGroove(track)||'';field.disabled=ghost;
-  $('trackAccents').disabled=ghost||!followedTrack(track);
-  $('trackAccents').setAttribute('aria-pressed',String(Boolean(followedTrack(track))&&takesAccents(track)));
+  const id=followedTrack(track);
+  $('trackAccents').disabled=ghost;
+  $('trackAccents').setAttribute('aria-pressed',String(id?takesAccents(track):beatAccents(track)));
+  $('trackAccents').title=id?`Takes the velocities of track ${id} too, not only its timing (V)`:'Accents the beat: the notes between the beats play softer (V)';
   field.title=ghost?'The source track dictates GROOVE for a ghost.':'Swing and other feels, or the timing of another track. G puts the last one on, and takes it off again';
 }
 $('trackAccents').onclick=()=>{
   const track=currentTrack(),id=followedTrack(track);
   if(ghostSource(state.song,track))return message('The source track dictates GROOVE for a ghost.');
-  if(!id)return message('Choose a track under LIKE TRACK in GROOVE first.');
-  const on=!takesAccents(track);
-  change(on?`The notes take the velocities of track ${id} too.`:'The notes have their own velocities again.',()=>{currentTrack().accents=on;},false,true);
+  const on=!(id?takesAccents(track):beatAccents(track));
+  change(!on?'The notes have their own velocities again.':id?`The notes take the velocities of track ${id} too.`:'The notes between the beats play softer.',()=>{currentTrack().accents=on&&(id?true:'beat');},false,true);
 };
 $('trackGroove').onchange=e=>setTiming('groove',e.target.value||null);
 $('trackQuantize').onchange=e=>setTiming('quantize',Number(e.target.value));
@@ -4015,7 +4016,7 @@ function renderHyper(){
     const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
     return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
       `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
-      `<span class="lane-note" title="${esc(note+lanePlays(track,lane))}">${name===note?'':esc(note)}${lanePlays(track,lane)}</span>`+
+      `<span class="lane-note" title="${esc(note+lanePlays(track,lane)+laneFeel(track,lane))}">${name===note?'':esc(note)}${lanePlays(track,lane)}${laneFeel(track,lane).slice(0,2)}</span>`+
       `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select><span class="lane-size" title="Drag for the height of the lanes, or Ctrl and the wheel here. Double-click: as usual"></span></div>`;
   }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
   const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
@@ -4040,6 +4041,19 @@ function renderHyper(){
 function lanePlays(track,lane){
   const pitch=lanePitch(lane.key),to=pitch===null?null:state.song.plays?.[channelKey(track.port,track.channel)]?.[clamp(pitch+(track.transpose||0),0,127)];
   return to?` \u2192 ${`${noteName(to.pitch)} ${placeName(to)}`}`:'';
+}
+// A lane with a groove of its own says which.
+const laneFeel=(track,lane)=>{
+  const own=laneGroove(loopOwner(state.song,track),lanePitch(lane.key));
+  return own?` \u223f ${own.label.replace(/\s+/g,' ')}`:'';
+};
+function laneGrooveRows(lane){
+  const track=currentTrack(),pitch=lanePitch(lane.key),now=laneGroove(track,pitch);
+  const row=(id,label)=>[`${(now?.id||null)===id?'\u2713 ':''}${label}`,'','',()=>change(id?`${laneName(lane)} has a groove of its own.`:`${laneName(lane)} follows the track.`,()=>setLaneGroove(currentTrack(),pitch,id))];
+  const rows=[row(null,'As the track'),row('16 A','1/16  straight'),row('8 A','1/8  straight')];
+  const offered=GROOVES.filter(grooveOffered);
+  for(const group of new Set(offered.map(g=>g.group)))rows.push([group],...offered.filter(g=>g.group===group).map(g=>row(g.id,g.label)));
+  return rows;
 }
 const quantizeText=ticks=>QUANTIZE_STEPS.find(s=>s.ticks===ticks)?.label||String(ticks);
 function moveHyperPlayhead(local){
@@ -4277,6 +4291,7 @@ rightClick($('hyperNames'),e=>{
       read:parseLength,hint:LENGTH_HELP,run:length=>change('New notes get this length.',()=>setLane(state.song,currentTrack(),lane.key,{length}))})],
     [lane.tied?`May sound with ${below?laneName(below):''}`:`Never sounds with ${below?laneName(below):''}`,'the lane below',single&&below&&lanePitch(below.key)!==null?'':'not notes',
       ()=>change(lane.tied?'They may sound together.':'Drawing one now takes away the other.',()=>setLane(state.song,currentTrack(),lane.key,{tied:!lane.tied}))],
+    more('Groove',laneFeel(currentTrack(),lane).slice(3)||'as the track',()=>laneGrooveRows(lane)).map((x,i)=>i===2?single?ghostSource(state.song,currentTrack())?'ghost':'':'not one note':x),
     ['Drum mapper\u2026','which channel and note it plays',single?'':'no note',()=>{
       const t=currentTrack(),port=t.port||'A';
       if(!isDrumChannel(state.song,port,t.channel))change(`${port} ${t.channel+1} is a drum channel.`,()=>setChannelFixed(state.song,port,t.channel,true));
@@ -4287,7 +4302,7 @@ rightClick($('hyperNames'),e=>{
     more('Turn into','the events, not the lane',()=>laneChoices(key=>{
       if(key===lane.key)return;
       change(`${count} turned into ${laneTitle(key,hasUsualDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
-    ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>removeLane(state.song,currentTrack(),lane.key))],
+    ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>{removeLane(state.song,currentTrack(),lane.key);if(single)setLaneGroove(currentTrack(),lanePitch(lane.key),null);})],
   ];
 });
 

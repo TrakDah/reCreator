@@ -54,14 +54,13 @@ test('Per-occurrence mutes come across, which is the whole point',{skip:!existsS
 test('It reports what it could not read, rather than inventing it',{skip:!existsSync(FILE)},()=>{
   const {song,report}=inspectSon(bytes(),'CYBER.SON');
   assert.deepEqual(report.unmapped,['DELAY','LOWEST','HIGHEST','GHOST OF']);
-  assert.deepEqual(report.unread,['QUANTIZE','COMPRESS']);
+  assert.deepEqual(report.unread,['COMPRESS']);
   for(const pattern of song.patterns)for(const track of pattern.tracks){
     assert.equal(track.delay,0,'unmapped parameters arrive neutral');
     assert.equal(track.lowest,null);
     assert.equal(track.highest,null);
     assert.equal(track.ghostOf,undefined);
-    assert.equal(track.quantize,1,'and unread ones are left off rather than guessed');
-    assert.equal(track.compress,1);
+    assert.equal(track.compress,1,'and unread ones are left off rather than guessed');
   }
 });
 

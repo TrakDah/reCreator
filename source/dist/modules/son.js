@@ -344,7 +344,7 @@ function readSong(bytes, filename) {
     warnings: warn.items.map(({ severity, area, message, count }) => ({ severity, area, message, count })),
     limitations: [
       'No verified decoding of all sixteen arrangement mute bits.',
-      'Track quantization, groove, compression, filters and fine timing are not implemented.',
+      'Track groove, compression, filters and fine timing are not implemented.',
       'MIDI conversion uses stored timestamps; channel, transpose and velocity offset are inferred.',
       'Source offsets and note releases at chain transitions need comparison with original playback.',
       'Original hardware sounds and sampler contents are not present as audio.',
@@ -740,6 +740,15 @@ function emptyTrack(id) {
     delay: 0, lowest: null, highest: null, hidden: false, events: [], controls: []};
 }
 
+// The header holds QUANTIZE as a place in the list from 1/4 to 1/96, and 10 for none.
+// The stored notes have been moved already, so the value is only taken over where it
+// leaves every note alone. A 0 stands on tracks that are plainly not in quarters.
+const QUANTIZE_CODES = [1, 128, 96, 64, 48, 32, 24, 16, 12, 8];
+function readQuantize(from, events) {
+  const step = QUANTIZE_CODES[from.quantize_code_unverified] || 1;
+  return events.length && events.every(n => n.tick % step === 0) ? step : 1;
+}
+
 export function sonToSong(decoded, warn) {
   const barTicks = decoded.ticks_per_bar_header || 768;
   const song = {
@@ -771,6 +780,7 @@ export function sonToSong(decoded, warn) {
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
         track.controls = readControls(from, track.channel);
+        track.quantize = readQuantize(from, track.events);
       }
       if (!trackHasEvents(track)) track.name = '';
       tracks.push(track);
@@ -910,7 +920,8 @@ export function inspectSon(bytes, name) {
       warnings: decoded.warnings,
       // Parameters the format profile never resolved, so they arrive neutral.
       unmapped: ['DELAY', 'LOWEST', 'HIGHEST', 'GHOST OF'],
-      unread: ['QUANTIZE', 'COMPRESS'],
+      // QUANTIZE comes over where the notes lie on it; the rest of its codes are unknown.
+      unread: ['COMPRESS'],
     },
   };
 }

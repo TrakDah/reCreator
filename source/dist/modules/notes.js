@@ -1,4 +1,4 @@
-import {PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
+import {clearTiming,hasLaneGrooves,beatAccents,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -98,7 +98,8 @@ export function deleteDuplicates(song, track, ids) {
 export function fixQuantize(song, track) {
   const before = new Map(track.events.map(n => [n.id, n]));
   const events = resolvedEvents(song, track).map(n => ({...n}));
-  Object.assign(track, {events, quantize: 1, groove: null});
+  track.events = events;
+  clearTiming(track);
   return events.filter(n => n.tick !== before.get(n.id).tick || n.length !== before.get(n.id).length).length;
 }
 // Every note is moved by chance, at most `most` ticks either way. QUANTIZE would
@@ -113,7 +114,7 @@ export function humanize(song, track, ids, most, end, random = Math.random) {
   return count;
 }
 const SETTINGS = {
-  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
+  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => beatAccents(t), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
   TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
   COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
 };

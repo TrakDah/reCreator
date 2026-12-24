@@ -1,4 +1,4 @@
-import {uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,takesAccents,followedTrack,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
+import {clearTiming,beatAccents,laneGroovesOf,uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,takesAccents,followedTrack,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
 
 // Chapter 18 of the manual: copy, merge, insert, cut, delete, move, swap.
 // Everything here changes stored events. Ranges are ticks from the start of the
@@ -37,7 +37,8 @@ function bakeTime(song, track, length, home) {
   const controls = spread(track.controls || []);
   track.events = spread(resolvedEvents(song, track, home));
   track.controls = controls;
-  Object.assign(track, {quantize: 1, groove: null, loop: 0, delay: 0});
+  clearTiming(track);
+  Object.assign(track, {loop: 0, delay: 0});
 }
 function bakePitch(track) {
   track.events = track.events.filter(n => inZone(track, n.pitch))
@@ -59,7 +60,7 @@ export function mergeTrack(song, pattern, id, source) {
   real(from); real(target);
   const length = Math.max(patternTicks(song, pattern), patternTicks(song, {tracks: [from]}));
   const differ = (...reads) => reads.some(read => read(from) !== read(target));
-  const time = differ(trackQuantize, trackGroove, trackLoopBeats, trackDelay) || Boolean(followedTrack(from) && (home !== pattern || takesAccents(from) !== takesAccents(target)));
+  const time = differ(trackQuantize, trackGroove, laneGroovesOf, beatAccents, trackLoopBeats, trackDelay) || Boolean(followedTrack(from) && (home !== pattern || takesAccents(from) !== takesAccents(target)));
   const pitch = differ(t => t.transpose || 0, trackLowest, trackHighest);
   const velocity = differ(trackCompress, t => t.velocityOffset || 0);
   const unrolled = time && [from, target].some(track => trackLoopBeats(track) > 0);
