@@ -53,15 +53,12 @@ test('Per-occurrence mutes come across, which is the whole point',{skip:!existsS
 
 test('It reports what it could not read, rather than inventing it',{skip:!existsSync(FILE)},()=>{
   const {song,report}=inspectSon(bytes(),'CYBER.SON');
-  assert.deepEqual(report.unmapped,['DELAY','LOWEST','HIGHEST','GHOST OF']);
-  assert.deepEqual(report.unread,['COMPRESS']);
-  for(const pattern of song.patterns)for(const track of pattern.tracks){
-    assert.equal(track.delay,0,'unmapped parameters arrive neutral');
-    assert.equal(track.lowest,null);
-    assert.equal(track.highest,null);
-    assert.equal(track.ghostOf,undefined);
-    assert.equal(track.compress,1,'and unread ones are left off rather than guessed');
-  }
+  assert.deepEqual(report.unmapped,['GROOVE']);
+  // Eight bass tracks have COMPRESS 1:2, and the track they were taken from is hidden.
+  const all=song.patterns.flatMap(p=>p.tracks);
+  assert.equal(all.filter(t=>t.compress===.5).length,8);assert.ok(all.every(t=>t.compress===1||t.compress===.5));
+  assert.deepEqual(all.filter(t=>t.hidden).map(t=>t.name),['Bas"#80"']);
+  for(const track of all){assert.equal(track.delay,0);assert.equal(track.lowest,null);assert.equal(track.highest,null);assert.equal(track.ghostOf,undefined);}
 });
 
 test('A file that is not a Notator song is refused or flagged',()=>{
@@ -157,4 +154,36 @@ test('TRANSPOSE and VELOCITY stay settings of the track, and a ghost has its own
   const ghost=p.tracks[12];ghost.ghostOf={patternId:p.id,trackId:2};
   const heard=id=>compile(song,{scope:'pattern',patternId:p.id}).notes.filter(n=>n.trackId===id).map(n=>n.pitch);
   assert.deepEqual(heard(13).map(n=>n+24),heard(2));
+});
+
+test('Ghosts, DELAY, LOWEST and HIGHEST come over from the track header',{skip:!existsSync(FILE)},()=>{
+  // As in a song with an echo: a ghost of the track before, softer and a sixteenth later.
+  const data=bytes(),at=0x440+3*64+4,header=((data[at]<<24)|(data[at+1]<<16)|(data[at+2]<<8)|data[at+3])>>>0;
+  data.set([0xec,0xff,0,30,48],header+6);data.set([0,48],header+16);data.set([0,(3+1)*16+0],header+20);
+  data.set([0x7f,0xff,0xff,0xff],header+44);                  // no events of its own
+  const {song,report}=inspectSon(data,'ECHO.SON'),track=patternOf(song,'p3').tracks[1];
+  assert.deepEqual(track.ghostOf,{patternId:'p3',trackId:1});
+  assert.equal(track.velocityOffset,-20);assert.equal(track.compress,2);assert.equal(track.delay,48);
+  assert.equal(track.lowest,30);assert.equal(track.highest,48);assert.equal(report.ghosts,1);
+  assert.doesNotThrow(()=>validateSong(song));assert.deepEqual(openRson(saveRson(song)).song.patterns.find(p=>p.id==='p3').tracks[1].ghostOf,track.ghostOf);
+  data.set([0,(90+1)*16+0],header+20);
+  assert.equal(patternOf(inspectSon(data,'X.SON').song,'p3').tracks[1].ghostOf,undefined,'a ghost of nothing is dropped');
+});
+
+test('The tempo is the one the song was saved with',{skip:!existsSync(FILE)},()=>{
+  assert.equal(inspectSon(bytes(),'CYBER.SON').song.bpm,110,'not the 120 that stands in every file');
+  const data=bytes();data.set([0,0x13,0xda,0x08],0x3f0);
+  assert.equal(inspectSon(data,'X.SON').song.bpm,130.1);
+});
+
+test('Notes from the count-in open, and sound once when the entry has an UPBEAT',{skip:!existsSync(FILE)},()=>{
+  const {song}=inspectSon(bytes(),'CYBER.SON'),pattern=song.patterns.find(p=>p.tracks[0].events.length),track=pattern.tracks[0];
+  Object.assign(track,{events:[{id:'early',tick:-90,length:20,pitch:36,velocity:100},{id:'one',tick:0,length:20,pitch:40,velocity:100}],controls:[],loop:4,quantize:16,delay:0,hidden:false,groove:null});
+  song.arrangement=[{id:'x',chain:'A',patternId:pattern.id,start:1536,muted:pattern.tracks.slice(1).map(t=>t.id)}];
+  const played=()=>compile(song).notes.map(n=>n.tick-1536);
+  assert.ok(!played().some(t=>t<0),'without one it is not heard');
+  song.arrangement[0].offset=-192;
+  assert.equal(played().filter(t=>t===-96).length,1,'on its grid');
+  assert.equal(compile(song).notes.filter(n=>n.eventId==='early').length,1,'and not again when the track loops');
+  assert.equal(openRson(saveRson(song)).song.patterns.find(p=>p.id===pattern.id).tracks[0].events[0].tick,-90);
 });

@@ -5,7 +5,7 @@
 // Nothing here writes to a project; sonToSong builds a fresh one and inspectSon
 // says what was understood and what was not.
 
-import {controlName, trackHasEvents} from './model.js';
+import {controlName, trackHasEvents, COMPRESS_STEPS} from './model.js';
 import {isLaneKey, layHyperSets} from './hyper.js';
 
 const PPQ = 192;
@@ -38,6 +38,7 @@ const CHANNEL_NAMES = 0x64;
 const CHANNEL_NAME_SIZE = 9;
 const PATTERN_NAMES = FRONT_BLOCK_USUAL + PATTERN_NAMES_AFTER;
 const ARRANGE_POINTER = 0x40c;
+const TEMPO = 0x3f0;
 const MIN_TRACK_POINTER = 0x1d40;
 const MAX_PATTERNS = 100;
 const TRACKS_PER_PATTERN = 16;
@@ -169,6 +170,9 @@ function readTrack(data, pointer, warn) {
   }
   const code = header[3];
   const loopBeats = u16(header, 18);
+  const ghost = u16(header, 20);
+  if (header[8])
+    warn.add('caution', 'track settings', 'A track has a setting that is not understood yet. It was left off.');
   const markers = records
     .filter((r) => !r.continuation && r.kind === 0x40 && (parseInt(r.raw.slice(10, 12), 16) & 15) === 0)
     .map((r) => r.tick);
@@ -186,7 +190,17 @@ function readTrack(data, pointer, warn) {
     channel_override: (code & 31) ? (code & 31) - 1 : null,
     transpose: signed(header[5]),
     velocity_offset: signed(header[6]),
-    compression_code_unverified: header[7],
+    // Counted from 1:1 in the steps of the COMPRESS list, to either side.
+    compress_steps: signed(header[7]),
+    // LOWEST and HIGHEST. Left empty they are 0.
+    lowest: header[9] || null,
+    highest: header[10] || null,
+    // In 1/768, later when positive.
+    delay: (u16(header, 16) << 16) >> 16,
+    hidden: header[0] === 1,
+    // Tracks are numbered on from pattern 0, with sixteen to a pattern and one pattern
+    // to spare, so that 0 can mean that the track is no ghost.
+    ghost_of: ghost ? { pattern: (ghost >> 4) - 1, track: (ghost & 15) + 1 } : null,
     quantize_code_unverified: header[4],
     loop_beats: loopBeats,
     records,
@@ -244,7 +258,7 @@ function readSong(bytes, filename) {
       if (!cache.has(pointer)) cache.set(pointer, readTrack(data, pointer, warn));
       const source = cache.get(pointer);
       if (source === null) { if (pointer !== 0) badPointers += 1; continue; }
-      if (source.records.length) tracks.push(Object.assign({}, source, { number: t + 1 }));
+      if (source.records.length || source.ghost_of) tracks.push(Object.assign({}, source, { number: t + 1 }));
     }
     if (tracks.length) {
       patterns.push({
@@ -312,7 +326,8 @@ function readSong(bytes, filename) {
       'No explicit stop marker was found. The song end was assumed to be one bar after the last arrangement entry, which is a guess.');
   }
 
-  const bpm = u16(data, 6);
+  // BPM in ten-thousandths. The 120 near the start of the file is the same in every song.
+  const bpm = u32(data, TEMPO) / 10000;
   if (bpm < 20 || bpm > 400) {
     warn.add('caution', 'tempo',
       'The stored tempo reads as ' + bpm + ' BPM, which is outside the plausible range. Exports use 120 BPM instead.');
@@ -344,7 +359,7 @@ function readSong(bytes, filename) {
     warnings: warn.items.map(({ severity, area, message, count }) => ({ severity, area, message, count })),
     limitations: [
       'No verified decoding of all sixteen arrangement mute bits.',
-      'Track groove, compression, filters and fine timing are not implemented.',
+      'Track groove is not decoded.',
       'MIDI conversion uses stored timestamps; channel, transpose and velocity offset are inferred.',
       'Source offsets and note releases at chain transitions need comparison with original playback.',
       'Original hardware sounds and sampler contents are not present as audio.',
@@ -368,7 +383,8 @@ function trackEvents(track, warn) {
       continue;
     }
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) {
-      if (warn && !CONTROL_KINDS[kind]) {
+      if (warn && kind === 0xf0) warn.add('caution', 'system exclusive', 'A SysEx message was left out. reCreator has no SysEx yet.');
+      else if (warn && !CONTROL_KINDS[kind]) {
         warn.add('caution', 'event types',
           'Event type 0x' + kind.toString(16) + ' is not understood and was left out of the MIDI. Nothing was guessed in its place.');
       }
@@ -745,6 +761,12 @@ function readQuantize(from, events) {
   return events.length && events.every(n => n.tick % step === 0) ? step : 1;
 }
 
+const ghostSourceOf = (decoded, {pattern, track}) =>
+  decoded.patterns.find(p => p.number === pattern)?.tracks.find(t => t.number === track && t.records.length && !t.ghost_of);
+// The same list that COMPRESS shows on screen, from -1:4 by way of 1:1 to fix.
+const COMPRESS_FROM = COMPRESS_STEPS.findIndex(x => x.scale === 1);
+const readCompress = steps => COMPRESS_STEPS[COMPRESS_FROM + steps]?.scale ?? 1;
+
 export function sonToSong(decoded, warn) {
   const barTicks = decoded.ticks_per_bar_header || 768;
   const song = {
@@ -777,8 +799,16 @@ export function sonToSong(decoded, warn) {
         track.events = pairNotes(from, warn);
         track.controls = readControls(from, track.channel);
         track.quantize = readQuantize(from, track.events);
+        track.compress = readCompress(from.compress_steps);
+        track.lowest = from.lowest;track.highest = from.highest;
+        track.delay = from.delay;track.hidden = from.hidden;
+        const ghost = from.ghost_of && ghostSourceOf(decoded, from.ghost_of);
+        if (ghost) {
+          track.ghostOf = {patternId: `p${from.ghost_of.pattern}`, trackId: from.ghost_of.track};
+          if (from.channel_override === null) track.channel = channelOf(ghost);
+        } else if (from.ghost_of) warn?.add('caution', 'ghost tracks', 'A ghost track points at a track that is empty. It was left empty too.');
       }
-      if (!trackHasEvents(track)) track.name = '';
+      if (!trackHasEvents(track) && !track.ghostOf) track.name = '';
       tracks.push(track);
     }
     song.patterns.push({id: `p${number}`, number,
@@ -819,7 +849,7 @@ export function planPorts(song) {
   const pairs = new Map();                       // "A:0" -> {port, channel, drumWeight}
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
-      if (!track.events.length) continue;
+      if (!track.events.length && !track.ghostOf) continue;
       const key = `${track.port}:${track.channel}`;
       if (!pairs.has(key)) pairs.set(key, {port: track.port, channel: track.channel, drums: 0});
       if (DRUMMY.test(track.name || '')) pairs.get(key).drums += track.events.length;
@@ -884,6 +914,14 @@ function countControls(song) {
   return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
 }
 
+function countSettings(song) {
+  const tracks = song.patterns.flatMap(p => p.tracks), count = test => tracks.filter(test).length;
+  return {ghosts: count(t => t.ghostOf), hidden: count(t => t.hidden),
+    settings: [['TRANSPOSE', t => t.transpose], ['VELOCITY', t => t.velocityOffset], ['COMPRESS', t => t.compress !== 1],
+      ['DELAY', t => t.delay], ['LOWEST/HIGHEST', t => t.lowest !== null || t.highest !== null]]
+      .map(([name, test]) => ({name, count: count(test)})).filter(x => x.count)};
+}
+
 // What the decoder understood, and what it could not.
 export function inspectSon(bytes, name) {
   const warn = new Warnings();
@@ -913,11 +951,11 @@ export function inspectSon(bytes, name) {
       channelNames: Object.keys(song.studio.labels).length, notepad: Boolean(song.notes),
       stopMarker: Boolean(stop && song.arrangement.some(e => e.patternId === stop.id)),
       mutes: evidence,
-      warnings: decoded.warnings,
-      // Parameters the format profile never resolved, so they arrive neutral.
-      unmapped: ['DELAY', 'LOWEST', 'HIGHEST', 'GHOST OF'],
-      // QUANTIZE comes over where the notes lie on it; the rest of its codes are unknown.
-      unread: ['COMPRESS'],
+      warnings: warn.items.concat(decoded.warnings).map(({severity, area, message, count}) => ({severity, area, message, count})),
+      ...countSettings(song),
+      // What the format profile never resolved, so it arrives neutral. QUANTIZE comes over
+      // where the notes lie on it; the rest of its codes are unknown.
+      unmapped: ['GROOVE'],
     },
   };
 }

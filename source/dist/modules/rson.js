@@ -1,6 +1,6 @@
 import {cleanMix} from './mixer.js';
 import {isLaneKey} from './hyper.js';
-import {PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
+import {MIN_START_BARS,barTicks,PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
 // `spot` follows the check through the song, so a refusal says where the fault is.
@@ -33,7 +33,7 @@ function validate(project){
       (t.loop!==undefined&&!(Number.isInteger(t.loop)&&t.loop>=0)&&typeof t.loop!=='boolean')||(t.delay!==undefined&&!Number.isInteger(t.delay))||(t.quantize!==undefined&&!(Number.isInteger(t.quantize)&&t.quantize>=1))||(t.groove!==undefined&&t.groove!==null&&typeof t.groove!=='string')||(t.accents!==undefined&&typeof t.accents!=='boolean'&&!/^(beat|like \d+)$/.test(t.accents))||(t.laneGrooves!==undefined&&!(object(t.laneGrooves)&&Object.entries(t.laneGrooves).every(([k,g])=>/^\d+$/.test(k)&&Number(k)<128&&typeof g==='string')))||(t.compress!==undefined&&!Number.isFinite(t.compress))||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.lowest!==undefined&&t.lowest!==null&&!Number.isInteger(t.lowest))||(t.highest!==undefined&&t.highest!==null&&!Number.isInteger(t.highest))||!Array.isArray(t.events))fail();
    slots.add(t.id);
    for(const n of t.events){
-    if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,0)||!integer(n.length,1)||
+    if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,MIN_START_BARS*barTicks(s))||!integer(n.length,1)||
        !Number.isSafeInteger(n.tick+n.length)||!integer(n.pitch,0,127)||!integer(n.velocity,1,127))fail();
     eventIds.add(n.id);
    }

@@ -3373,7 +3373,7 @@ dropDown($('eventFilter'),()=>{
 // A typed place moves the whole selection as far as this event goes.
 function moveHeld(event,tick){
   const end=editorTicks(state.song,currentPattern()),held=heldEvents(event.id),ticks=held.map(n=>n.tick);
-  const by=clamp(tick-held.find(n=>n.id===event.id).tick,-Math.min(...ticks),end-1-Math.max(...ticks));
+  const by=clamp(tick-held.find(n=>n.id===event.id).tick,-Math.max(0,Math.min(...ticks)),end-1-Math.max(...ticks));
   commitEvents(held.length>1?`${held.length} events moved.`:event.type?'Event moved.':'Note start changed.',held,
     held.map(n=>n.type?{...n,tick:n.tick+by}:{...n,tick:n.tick+by,length:Math.min(n.length,end-n.tick-by)}));
 }
@@ -3499,7 +3499,7 @@ window.addEventListener('pointermove',e=>{
   const to=still?d.original:editEvent({length:1,...d.original},delta,d.mode,barTicks(state.song),editorTicks(state.song,currentPattern()),step);
   if(d.mode==='resize')d.pending=resizeHeld(d.held,d.original,to.length,step,editorTicks(state.song,currentPattern()));
   else{
-    const dt=Math.max(to.tick-d.original.tick,-Math.min(...d.held.map(n=>n.tick)));
+    const dt=Math.max(to.tick-d.original.tick,-Math.max(0,Math.min(...d.held.map(n=>n.tick))));
     d.pending=d.held.map(n=>({...n,tick:n.tick+dt}));
   }
   previewEvents(d.pending);
@@ -3613,7 +3613,7 @@ function dragInMatrix(e){
   // The note under the pointer stays on show; the others only have to be notes.
   const dp=clamp(clamp(Math.round(dx/matrixSpec.cell),Math.min(0,matrixSpec.min-dragNote.pitch),Math.max(0,matrixSpec.max-dragNote.pitch)),
     -Math.min(...pitches),127-Math.max(...pitches));
-  const dt=clamp(snapMove(dragNote.tick,dy/matrixSpec.scale,state.snap?state.grid:1),-Math.min(...ticks),matrixSpec.tickEnd-1-Math.max(...ticks));
+  const dt=clamp(snapMove(dragNote.tick,dy/matrixSpec.scale,state.snap?state.grid:1),-Math.max(0,Math.min(...ticks)),matrixSpec.tickEnd-1-Math.max(...ticks));
   dragNote.pending=held.map(n=>n.type?{...n,tick:n.tick+dt}
     :{...n,pitch:n.pitch+dp,tick:n.tick+dt,length:Math.min(n.length,matrixSpec.tickEnd-n.tick-dt)});
   if(dragNote.pitch+dp!==dragNote.sounded){dragNote.sounded=dragNote.pitch+dp;
@@ -3798,6 +3798,7 @@ async function openSonFile(file){
     line('Tracks with notes',r.tracks,''),
     line('Notes',r.notes,''),
     line('Other events',r.otherTotal||'none',r.otherTotal?`${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
+    line('Track settings',r.settings.length||r.ghosts||r.hidden?'yes':'none',[r.ghosts&&`${r.ghosts} ghost${r.ghosts===1?'':'s'}`,r.hidden&&`${r.hidden} hidden`,...r.settings.map(x=>`${x.name} on ${x.count}`)].filter(Boolean).join(', ')),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
@@ -3816,9 +3817,8 @@ async function openSonFile(file){
   if(r.confidence!=='high')
     notes.push('This file does not carry the bytes the reference song starts with, so every offset below is a guess.');
   if(r.warnings.length)
-    notes.push(`${r.warnings.length} structural warning(s): `+r.warnings.map(w=>w.message).join(' '));
-  notes.push(`Not recovered, because the format profile never resolved them: ${r.unmapped.join(', ')}. `+
-    `Read but not understood, so left off: ${r.unread.join(', ')}.`);
+    notes.push(`${r.warnings.length} structural warning(s): `+r.warnings.map(w=>w.count>1?`${w.message} (${w.count} times)`:w.message).join(' '));
+  notes.push(`Not read from the file yet: ${r.unmapped.join(', ')}.`);
   notes.push('The mute reading is corroborated by the music it produces but has never been checked against original hardware. Listen before trusting it.');
   $('sonReport').innerHTML=`<p><b>${esc(r.name)}</b></p><table id="timingTable"><tbody>${rows.join('')}</tbody></table>`+
     (r.portPlan.fits&&r.ports.some(p=>p!=='A')

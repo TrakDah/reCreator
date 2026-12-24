@@ -266,7 +266,7 @@ function groovePlace(tick, {period, at, free}) {
   while (low < high) { const middle = (low + high) >> 1; if (at[middle] <= inside) low = middle + 1; else high = middle; }
   const after = low < at.length ? at[low] : at[0] + period;
   const before = low ? at[low - 1] : at[at.length - 1] - period;
-  const best = from + before < 0 || after - inside <= inside - before ? after : before;
+  const best = tick >= 0 && from + before < 0 || after - inside <= inside - before ? after : before;
   return from + best;
 }
 
@@ -293,7 +293,7 @@ function adaptivePlaces(ticks, grids) {
   }
   const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
   // A swung grid is recognised by its own places, not by the straight ones.
-  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(Math.max(0, tick), grid.bend) : Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
+  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(tick, grid.bend) : Math.round(tick * grid.parts / PPQ) * PPQ / grid.parts;
   const usual = grids.find(g => g.least === 1);
   const cost = (notes, grid) => {
     const places = notes.map(at => nearest(at, grid));
@@ -415,7 +415,7 @@ export function resolvedEvents(song, track, pattern = null, seen = []) {
   const leader = accentTrack(owner) && grooveLike(song, (owner === track && pattern) || homeOf(song, owner), accentTrack(owner), [...seen, owner]);
   if (leader) out = out.map(note => {
     const place = groovePlace(note.tick, leader);
-    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get(place % leader.period)} : note;
+    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get((place % leader.period + leader.period) % leader.period)} : note;
   });
   return out;
 }
@@ -981,7 +981,7 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
           trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
-        if(period&&event.tick>=period)continue;
+        if(period&&(event.tick>=period||repeat&&event.tick<0))continue;
         const tick=entry.start+repeat*period+event.tick+delay;
         const duration=Math.min(event.length,until-tick);
         // Advancing past the beginning pushes a note before playback starts, and
@@ -1020,7 +1020,8 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
 export function validateSong(song){
   if(!song||!Number.isFinite(song.bpm)||!song.patterns?.length||!Array.isArray(song.arrangement))throw Error('Invalid song model.');
   for(const p of song.patterns)for(const t of p.tracks)for(const n of t.events){
-    if(!Number.isFinite(n.tick)||n.tick<0||!Number.isFinite(n.length)||n.length<=0||n.pitch<0||n.pitch>127)throw Error('Invalid note.');
+    // Notes from the count-in lie before bar 1. An UPBEAT on the entry lets them sound.
+    if(!Number.isFinite(n.tick)||n.tick<MIN_START_BARS*barTicks(song)||!Number.isFinite(n.length)||n.length<=0||n.pitch<0||n.pitch>127)throw Error('Invalid note.');
   }
   return song;
 }

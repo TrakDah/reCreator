@@ -15,7 +15,7 @@ test('Locators never stop a song from being saved',()=>{
   }
 });
 test('A refusal says where the fault is',()=>{
-  const song=createDemo();song.patterns[0].tracks[1].events[0].tick=-4;
+  const song=createDemo();song.patterns[0].tracks[1].events[0].tick=-4.5;
   assert.throws(()=>saveRson(song),/pattern 1, track 2/);
 });
 test('A .SON can be opened and saved straight away',async()=>{

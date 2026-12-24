@@ -778,7 +778,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v106</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v107</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -1237,7 +1237,7 @@ function groovePlace(tick, {period, at, free}) {
   while (low < high) { const middle = (low + high) >> 1; if (at[middle] <= inside) low = middle + 1; else high = middle; }
   const after = low < at.length ? at[low] : at[0] + period;
   const before = low ? at[low - 1] : at[at.length - 1] - period;
-  const best = from + before < 0 || after - inside <= inside - before ? after : before;
+  const best = tick >= 0 && from + before < 0 || after - inside <= inside - before ? after : before;
   return from + best;
 }
 
@@ -1264,7 +1264,7 @@ function adaptivePlaces(ticks, grids) {
   }
   const middle = list => list.reduce((sum, x) => sum + x, 0) / list.length;
   // A swung grid is recognised by its own places, not by the straight ones.
-  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(Math.max(0, tick), grid.bend) : Math.round(Math.max(0, tick) * grid.parts / PPQ) * PPQ / grid.parts;
+  const nearest = (tick, grid) => grid.bend && !grid.bend.free ? groovePlace(tick, grid.bend) : Math.round(tick * grid.parts / PPQ) * PPQ / grid.parts;
   const usual = grids.find(g => g.least === 1);
   const cost = (notes, grid) => {
     const places = notes.map(at => nearest(at, grid));
@@ -1386,7 +1386,7 @@ function resolvedEvents(song, track, pattern = null, seen = []) {
   const leader = accentTrack(owner) && grooveLike(song, (owner === track && pattern) || homeOf(song, owner), accentTrack(owner), [...seen, owner]);
   if (leader) out = out.map(note => {
     const place = groovePlace(note.tick, leader);
-    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get(place % leader.period)} : note;
+    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get((place % leader.period + leader.period) % leader.period)} : note;
   });
   return out;
 }
@@ -1952,7 +1952,7 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
           trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
-        if(period&&event.tick>=period)continue;
+        if(period&&(event.tick>=period||repeat&&event.tick<0))continue;
         const tick=entry.start+repeat*period+event.tick+delay;
         const duration=Math.min(event.length,until-tick);
         // Advancing past the beginning pushes a note before playback starts, and
@@ -1991,7 +1991,8 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
 function validateSong(song){
   if(!song||!Number.isFinite(song.bpm)||!song.patterns?.length||!Array.isArray(song.arrangement))throw Error('Invalid song model.');
   for(const p of song.patterns)for(const t of p.tracks)for(const n of t.events){
-    if(!Number.isFinite(n.tick)||n.tick<0||!Number.isFinite(n.length)||n.length<=0||n.pitch<0||n.pitch>127)throw Error('Invalid note.');
+    // Notes from the count-in lie before bar 1. An UPBEAT on the entry lets them sound.
+    if(!Number.isFinite(n.tick)||n.tick<MIN_START_BARS*barTicks(song)||!Number.isFinite(n.length)||n.length<=0||n.pitch<0||n.pitch>127)throw Error('Invalid note.');
   }
   return song;
 }
@@ -2646,7 +2647,7 @@ return {MIN_BPM,cleanBpm,bpmText,tempoMap,bpmAt,tempoRuling,setTempo,removeTempo
 modules["rson"] = (()=>{
 const {cleanMix} = modules["mixer"];
 const {isLaneKey} = modules["hyper"];
-const {PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
+const {MIN_START_BARS,barTicks,PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
 // `spot` follows the check through the song, so a refusal says where the fault is.
@@ -2679,7 +2680,7 @@ function validate(project){
       (t.loop!==undefined&&!(Number.isInteger(t.loop)&&t.loop>=0)&&typeof t.loop!=='boolean')||(t.delay!==undefined&&!Number.isInteger(t.delay))||(t.quantize!==undefined&&!(Number.isInteger(t.quantize)&&t.quantize>=1))||(t.groove!==undefined&&t.groove!==null&&typeof t.groove!=='string')||(t.accents!==undefined&&typeof t.accents!=='boolean'&&!/^(beat|like \d+)$/.test(t.accents))||(t.laneGrooves!==undefined&&!(object(t.laneGrooves)&&Object.entries(t.laneGrooves).every(([k,g])=>/^\d+$/.test(k)&&Number(k)<128&&typeof g==='string')))||(t.compress!==undefined&&!Number.isFinite(t.compress))||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.lowest!==undefined&&t.lowest!==null&&!Number.isInteger(t.lowest))||(t.highest!==undefined&&t.highest!==null&&!Number.isInteger(t.highest))||!Array.isArray(t.events))fail();
    slots.add(t.id);
    for(const n of t.events){
-    if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,0)||!integer(n.length,1)||
+    if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,MIN_START_BARS*barTicks(s))||!integer(n.length,1)||
        !Number.isSafeInteger(n.tick+n.length)||!integer(n.pitch,0,127)||!integer(n.velocity,1,127))fail();
     eventIds.add(n.id);
    }
@@ -3299,7 +3300,7 @@ modules["son"] = (()=>{
 // Nothing here writes to a project; sonToSong builds a fresh one and inspectSon
 // says what was understood and what was not.
 
-const {controlName, trackHasEvents} = modules["model"];
+const {controlName, trackHasEvents, COMPRESS_STEPS} = modules["model"];
 const {isLaneKey, layHyperSets} = modules["hyper"];
 
 const PPQ = 192;
@@ -3332,6 +3333,7 @@ const CHANNEL_NAMES = 0x64;
 const CHANNEL_NAME_SIZE = 9;
 const PATTERN_NAMES = FRONT_BLOCK_USUAL + PATTERN_NAMES_AFTER;
 const ARRANGE_POINTER = 0x40c;
+const TEMPO = 0x3f0;
 const MIN_TRACK_POINTER = 0x1d40;
 const MAX_PATTERNS = 100;
 const TRACKS_PER_PATTERN = 16;
@@ -3463,6 +3465,9 @@ function readTrack(data, pointer, warn) {
   }
   const code = header[3];
   const loopBeats = u16(header, 18);
+  const ghost = u16(header, 20);
+  if (header[8])
+    warn.add('caution', 'track settings', 'A track has a setting that is not understood yet. It was left off.');
   const markers = records
     .filter((r) => !r.continuation && r.kind === 0x40 && (parseInt(r.raw.slice(10, 12), 16) & 15) === 0)
     .map((r) => r.tick);
@@ -3480,7 +3485,17 @@ function readTrack(data, pointer, warn) {
     channel_override: (code & 31) ? (code & 31) - 1 : null,
     transpose: signed(header[5]),
     velocity_offset: signed(header[6]),
-    compression_code_unverified: header[7],
+    // Counted from 1:1 in the steps of the COMPRESS list, to either side.
+    compress_steps: signed(header[7]),
+    // LOWEST and HIGHEST. Left empty they are 0.
+    lowest: header[9] || null,
+    highest: header[10] || null,
+    // In 1/768, later when positive.
+    delay: (u16(header, 16) << 16) >> 16,
+    hidden: header[0] === 1,
+    // Tracks are numbered on from pattern 0, with sixteen to a pattern and one pattern
+    // to spare, so that 0 can mean that the track is no ghost.
+    ghost_of: ghost ? { pattern: (ghost >> 4) - 1, track: (ghost & 15) + 1 } : null,
     quantize_code_unverified: header[4],
     loop_beats: loopBeats,
     records,
@@ -3538,7 +3553,7 @@ function readSong(bytes, filename) {
       if (!cache.has(pointer)) cache.set(pointer, readTrack(data, pointer, warn));
       const source = cache.get(pointer);
       if (source === null) { if (pointer !== 0) badPointers += 1; continue; }
-      if (source.records.length) tracks.push(Object.assign({}, source, { number: t + 1 }));
+      if (source.records.length || source.ghost_of) tracks.push(Object.assign({}, source, { number: t + 1 }));
     }
     if (tracks.length) {
       patterns.push({
@@ -3606,7 +3621,8 @@ function readSong(bytes, filename) {
       'No explicit stop marker was found. The song end was assumed to be one bar after the last arrangement entry, which is a guess.');
   }
 
-  const bpm = u16(data, 6);
+  // BPM in ten-thousandths. The 120 near the start of the file is the same in every song.
+  const bpm = u32(data, TEMPO) / 10000;
   if (bpm < 20 || bpm > 400) {
     warn.add('caution', 'tempo',
       'The stored tempo reads as ' + bpm + ' BPM, which is outside the plausible range. Exports use 120 BPM instead.');
@@ -3638,7 +3654,7 @@ function readSong(bytes, filename) {
     warnings: warn.items.map(({ severity, area, message, count }) => ({ severity, area, message, count })),
     limitations: [
       'No verified decoding of all sixteen arrangement mute bits.',
-      'Track groove, compression, filters and fine timing are not implemented.',
+      'Track groove is not decoded.',
       'MIDI conversion uses stored timestamps; channel, transpose and velocity offset are inferred.',
       'Source offsets and note releases at chain transitions need comparison with original playback.',
       'Original hardware sounds and sampler contents are not present as audio.',
@@ -3662,7 +3678,8 @@ function trackEvents(track, warn) {
       continue;
     }
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) {
-      if (warn && !CONTROL_KINDS[kind]) {
+      if (warn && kind === 0xf0) warn.add('caution', 'system exclusive', 'A SysEx message was left out. reCreator has no SysEx yet.');
+      else if (warn && !CONTROL_KINDS[kind]) {
         warn.add('caution', 'event types',
           'Event type 0x' + kind.toString(16) + ' is not understood and was left out of the MIDI. Nothing was guessed in its place.');
       }
@@ -4039,6 +4056,12 @@ function readQuantize(from, events) {
   return events.length && events.every(n => n.tick % step === 0) ? step : 1;
 }
 
+const ghostSourceOf = (decoded, {pattern, track}) =>
+  decoded.patterns.find(p => p.number === pattern)?.tracks.find(t => t.number === track && t.records.length && !t.ghost_of);
+// The same list that COMPRESS shows on screen, from -1:4 by way of 1:1 to fix.
+const COMPRESS_FROM = COMPRESS_STEPS.findIndex(x => x.scale === 1);
+const readCompress = steps => COMPRESS_STEPS[COMPRESS_FROM + steps]?.scale ?? 1;
+
 function sonToSong(decoded, warn) {
   const barTicks = decoded.ticks_per_bar_header || 768;
   const song = {
@@ -4071,8 +4094,16 @@ function sonToSong(decoded, warn) {
         track.events = pairNotes(from, warn);
         track.controls = readControls(from, track.channel);
         track.quantize = readQuantize(from, track.events);
+        track.compress = readCompress(from.compress_steps);
+        track.lowest = from.lowest;track.highest = from.highest;
+        track.delay = from.delay;track.hidden = from.hidden;
+        const ghost = from.ghost_of && ghostSourceOf(decoded, from.ghost_of);
+        if (ghost) {
+          track.ghostOf = {patternId: `p${from.ghost_of.pattern}`, trackId: from.ghost_of.track};
+          if (from.channel_override === null) track.channel = channelOf(ghost);
+        } else if (from.ghost_of) warn?.add('caution', 'ghost tracks', 'A ghost track points at a track that is empty. It was left empty too.');
       }
-      if (!trackHasEvents(track)) track.name = '';
+      if (!trackHasEvents(track) && !track.ghostOf) track.name = '';
       tracks.push(track);
     }
     song.patterns.push({id: `p${number}`, number,
@@ -4113,7 +4144,7 @@ function planPorts(song) {
   const pairs = new Map();                       // "A:0" -> {port, channel, drumWeight}
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
-      if (!track.events.length) continue;
+      if (!track.events.length && !track.ghostOf) continue;
       const key = `${track.port}:${track.channel}`;
       if (!pairs.has(key)) pairs.set(key, {port: track.port, channel: track.channel, drums: 0});
       if (DRUMMY.test(track.name || '')) pairs.get(key).drums += track.events.length;
@@ -4178,6 +4209,14 @@ function countControls(song) {
   return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
 }
 
+function countSettings(song) {
+  const tracks = song.patterns.flatMap(p => p.tracks), count = test => tracks.filter(test).length;
+  return {ghosts: count(t => t.ghostOf), hidden: count(t => t.hidden),
+    settings: [['TRANSPOSE', t => t.transpose], ['VELOCITY', t => t.velocityOffset], ['COMPRESS', t => t.compress !== 1],
+      ['DELAY', t => t.delay], ['LOWEST/HIGHEST', t => t.lowest !== null || t.highest !== null]]
+      .map(([name, test]) => ({name, count: count(test)})).filter(x => x.count)};
+}
+
 // What the decoder understood, and what it could not.
 function inspectSon(bytes, name) {
   const warn = new Warnings();
@@ -4207,11 +4246,11 @@ function inspectSon(bytes, name) {
       channelNames: Object.keys(song.studio.labels).length, notepad: Boolean(song.notes),
       stopMarker: Boolean(stop && song.arrangement.some(e => e.patternId === stop.id)),
       mutes: evidence,
-      warnings: decoded.warnings,
-      // Parameters the format profile never resolved, so they arrive neutral.
-      unmapped: ['DELAY', 'LOWEST', 'HIGHEST', 'GHOST OF'],
-      // QUANTIZE comes over where the notes lie on it; the rest of its codes are unknown.
-      unread: ['COMPRESS'],
+      warnings: warn.items.concat(decoded.warnings).map(({severity, area, message, count}) => ({severity, area, message, count})),
+      ...countSettings(song),
+      // What the format profile never resolved, so it arrives neutral. QUANTIZE comes over
+      // where the notes lie on it; the rest of its codes are unknown.
+      unmapped: ['GROOVE'],
     },
   };
 }
@@ -9712,7 +9751,7 @@ dropDown($('eventFilter'),()=>{
 // A typed place moves the whole selection as far as this event goes.
 function moveHeld(event,tick){
   const end=editorTicks(state.song,currentPattern()),held=heldEvents(event.id),ticks=held.map(n=>n.tick);
-  const by=clamp(tick-held.find(n=>n.id===event.id).tick,-Math.min(...ticks),end-1-Math.max(...ticks));
+  const by=clamp(tick-held.find(n=>n.id===event.id).tick,-Math.max(0,Math.min(...ticks)),end-1-Math.max(...ticks));
   commitEvents(held.length>1?`${held.length} events moved.`:event.type?'Event moved.':'Note start changed.',held,
     held.map(n=>n.type?{...n,tick:n.tick+by}:{...n,tick:n.tick+by,length:Math.min(n.length,end-n.tick-by)}));
 }
@@ -9838,7 +9877,7 @@ window.addEventListener('pointermove',e=>{
   const to=still?d.original:editEvent({length:1,...d.original},delta,d.mode,barTicks(state.song),editorTicks(state.song,currentPattern()),step);
   if(d.mode==='resize')d.pending=resizeHeld(d.held,d.original,to.length,step,editorTicks(state.song,currentPattern()));
   else{
-    const dt=Math.max(to.tick-d.original.tick,-Math.min(...d.held.map(n=>n.tick)));
+    const dt=Math.max(to.tick-d.original.tick,-Math.max(0,Math.min(...d.held.map(n=>n.tick))));
     d.pending=d.held.map(n=>({...n,tick:n.tick+dt}));
   }
   previewEvents(d.pending);
@@ -9952,7 +9991,7 @@ function dragInMatrix(e){
   // The note under the pointer stays on show; the others only have to be notes.
   const dp=clamp(clamp(Math.round(dx/matrixSpec.cell),Math.min(0,matrixSpec.min-dragNote.pitch),Math.max(0,matrixSpec.max-dragNote.pitch)),
     -Math.min(...pitches),127-Math.max(...pitches));
-  const dt=clamp(snapMove(dragNote.tick,dy/matrixSpec.scale,state.snap?state.grid:1),-Math.min(...ticks),matrixSpec.tickEnd-1-Math.max(...ticks));
+  const dt=clamp(snapMove(dragNote.tick,dy/matrixSpec.scale,state.snap?state.grid:1),-Math.max(0,Math.min(...ticks)),matrixSpec.tickEnd-1-Math.max(...ticks));
   dragNote.pending=held.map(n=>n.type?{...n,tick:n.tick+dt}
     :{...n,pitch:n.pitch+dp,tick:n.tick+dt,length:Math.min(n.length,matrixSpec.tickEnd-n.tick-dt)});
   if(dragNote.pitch+dp!==dragNote.sounded){dragNote.sounded=dragNote.pitch+dp;
@@ -10137,6 +10176,7 @@ async function openSonFile(file){
     line('Tracks with notes',r.tracks,''),
     line('Notes',r.notes,''),
     line('Other events',r.otherTotal||'none',r.otherTotal?`${r.otherEvents.map(o=>`${o.count} ${o.name}`).join(', ')}`:''),
+    line('Track settings',r.settings.length||r.ghosts||r.hidden?'yes':'none',[r.ghosts&&`${r.ghosts} ghost${r.ghosts===1?'':'s'}`,r.hidden&&`${r.hidden} hidden`,...r.settings.map(x=>`${x.name} on ${x.count}`)].filter(Boolean).join(', ')),
     line('Arrange entries',r.entries,`chains ${r.chains.join(', ')}`),
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
@@ -10155,9 +10195,8 @@ async function openSonFile(file){
   if(r.confidence!=='high')
     notes.push('This file does not carry the bytes the reference song starts with, so every offset below is a guess.');
   if(r.warnings.length)
-    notes.push(`${r.warnings.length} structural warning(s): `+r.warnings.map(w=>w.message).join(' '));
-  notes.push(`Not recovered, because the format profile never resolved them: ${r.unmapped.join(', ')}. `+
-    `Read but not understood, so left off: ${r.unread.join(', ')}.`);
+    notes.push(`${r.warnings.length} structural warning(s): `+r.warnings.map(w=>w.count>1?`${w.message} (${w.count} times)`:w.message).join(' '));
+  notes.push(`Not read from the file yet: ${r.unmapped.join(', ')}.`);
   notes.push('The mute reading is corroborated by the music it produces but has never been checked against original hardware. Listen before trusting it.');
   $('sonReport').innerHTML=`<p><b>${esc(r.name)}</b></p><table id="timingTable"><tbody>${rows.join('')}</tbody></table>`+
     (r.portPlan.fits&&r.ports.some(p=>p!=='A')
