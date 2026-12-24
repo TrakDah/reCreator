@@ -220,3 +220,25 @@ test('FORMAT and Grid have the triplets, and the beats keep their lines',()=>app
   pick('grid','128');assert.equal($('format').value,'128');
   assert.equal(marks(),'bar div beat div beat div'.replace('beat div beat div','beat div beat div'),'1/6 goes across the beats');
 }));
+
+test('The editor shows notes where QUANTIZE and GROOVE put them, and a ghost what it plays',()=>app(null,async({w,$})=>{
+  const cells=n=>[...$('eventRows').querySelectorAll('[data-note]')][n].querySelectorAll('td');
+  const place=n=>[1,2,3,4].map(i=>cells(n)[i].textContent).join(' ');
+  const pick=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
+  const type=(n,i,text)=>{const click=()=>cells(n)[i].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));if(!cells(n)[i].closest('.selected'))click();click();const cell=cells(n)[i],input=cell.querySelector('input');input.value=text;input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));};
+  type(1,4,'31');const raw=place(1);assert.match(raw,/ 31$/);
+  pick('trackGroove','16 F');const heard=place(1);assert.notEqual(heard,raw);
+  assert.match(cells(1)[0].closest('tr').title,/Played at/);
+  // A new pitch leaves the time alone, so without the groove the note is where it was.
+  type(1,7,'C4');assert.equal(place(1),heard);pick('trackGroove','');assert.equal(place(1),raw);
+  // A new place is a new place.
+  pick('trackGroove','16 F');type(1,1,'2');pick('trackGroove','');assert.ok(![...$('eventRows').querySelectorAll('[data-note]')].some((r,i)=>place(i)===raw));
+  // The ghost.
+  const all=$('eventRows').querySelectorAll('[data-note]').length;
+  $('trackList').querySelector('[data-track="9"]').click();$('ghostOf').click();
+  [...$('ghostGrid').querySelectorAll('[data-ghost]')].find(b=>b.dataset.ghost==='p1:1').click();
+  assert.equal($('eventRows').querySelectorAll('[data-note]').length,all);assert.ok($('eventWindow').classList.contains('of-ghost'));
+  cells(0)[7].dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+  assert.ok(!$('eventRows').querySelector('input'));assert.match($('transportMessage').textContent,/EDIT makes it a real track/);
+  $('trackList').querySelector('[data-track="1"]').click();assert.ok(!$('eventWindow').classList.contains('of-ghost'));
+}));

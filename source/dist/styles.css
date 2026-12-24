@@ -724,3 +724,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 
 /* v99: a song with changes that are in no file yet. The room for the mark is always there. */
 #sessionName::after{content:' \25CF';color:var(--amber,#b8860b);visibility:hidden}#sessionName.unsaved::after{visibility:visible}
+
+/* v100: the notes a ghost plays can be seen and not touched */
+.of-ghost #eventRows tr{color:#8a9188}.of-ghost #eventRows td{cursor:default}.of-ghost .event-time-bar,.of-ghost .event-blip{background:#a3aaa0;border-color:#858c82}
+.of-ghost #matrix .matrix-note{fill:#a3aaa0;stroke:#858c82;cursor:default}.of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{fill:transparent;cursor:default}.of-ghost #hyperLanes .beam,.of-ghost #hyperLanes .beam-hold{fill:#a3aaa0}
