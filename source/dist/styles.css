@@ -568,3 +568,22 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .note-values button{min-height:28px;font-size:12px}
 .note-values[hidden]{display:none}
 #noteValue{font-size:14px;color:var(--ink)}
+
+/* v57: TRANSFORM */
+#transformDialog{max-width:620px;font-size:13px}
+#transformDialog h3{margin:16px 0 8px;font-size:12px}
+#transformDialog select,#transformDialog input:not([type=checkbox]){height:30px;font-size:13px;color:var(--ink)}
+#transformDialog button{font-size:12px}
+.tf-top,.tf-line,.tf-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tf-top>select{flex:1;min-width:180px}
+.tf-top>span:not([hidden]){display:flex;gap:7px;flex-basis:100%}#tfName{flex:1}
+.tf-line{margin:6px 0}.tf-line select{flex:0 1 auto}
+.tf-ticks{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0;font-size:12px}
+.tf-ticks label{display:flex;align-items:center;gap:6px}.tf-ticks label[hidden]{display:none}.tf-ticks input{height:auto}
+.tf-row{margin:6px 0}.tf-row input{width:92px}.tf-row .tf-off{margin-left:auto;padding:2px 8px;box-shadow:none}
+.tf-map{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:5px 12px;max-height:190px;overflow-y:auto;padding:3px}
+.tf-map label{display:grid;grid-template-columns:42px 34px 12px 1fr;align-items:center;gap:3px;font-size:12px}.tf-map input{width:100%}.tf-map small{color:var(--dim)}
+.tf-add{min-height:26px;padding:3px 8px}
+#tfAction button{font-size:12px}#tfWork{margin-top:10px}
+#tfNote{margin-top:14px;font-weight:600}
+#tfSamples{list-style:none;margin:6px 0 0;padding:0;font-size:12px;min-height:76px}#tfSamples li{margin:0;padding:0;line-height:19px;white-space:pre-wrap}

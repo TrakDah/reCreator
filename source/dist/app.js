@@ -7,6 +7,7 @@ import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
+import {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
 import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
@@ -1848,6 +1849,7 @@ function trackMenu(){
     [state.solo?'Solo off':'Solo','O',empty,()=>$('soloTrack').click()],
     [trackHidden(t)?'Show':'Hide','H',empty,()=>toggleHide()],
     ['Copy bars\u2026','one or more tracks',empty,openSegment],
+    ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
     ['Clear','Delete',empty,clearSelectedTrack],
     [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,rangeText(range)],
@@ -1982,6 +1984,7 @@ function patternMenuRows(){
       ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
     ['Cut and close the gap',rangeText(range),stop||range.error,()=>tally(n=>`${eventsText(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
     ['Insert empty space',rangeText(range),stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
+    ['Transform\u2026','by rules',stop,()=>openTransform('pattern')],
     ['Clear the pattern','',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
       ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
   ];
@@ -2040,6 +2043,7 @@ function noteFunctionList(){
     ask(['Humanize\u2026',step>1?'fixes QUANTIZE first':'',()=>askNotes({key:'humanize',title:'Humanize',
       text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${step>1?' QUANTIZE is written into the notes first, or it would pull them back.':''}`,
       label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
+    ['Transform\u2026','Alt T, by rules','',()=>openTransform()],
     [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
     ['Fix QUANTIZE',step>1?quantizeLabel(step):'',none||(step>1?'':'QUANTIZE is not in use.'),()=>change('QUANTIZE is written into the notes.',()=>fixQuantize(state.song,currentTrack()))],
     ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
@@ -2087,6 +2091,188 @@ $('noteGo').onclick=()=>{
   noteAnswers[ask.key]=value;$('noteDialog').close();
   applyNotes((track,ids)=>ask.run(track,ids,value),ask.done);
 };
+
+// TRANSFORM, chapter 24 of the manual. The window shows a rule set as sentences, and
+// says all the time how many events it fits and what would become of the first few.
+let tf=blank(),tfRandom=[];
+const TF_STORE='recreator.transforms';
+function savedTransforms(){
+  try{
+    return (JSON.parse(localStorage.getItem(TF_STORE))||[]).map(x=>({name:String(x?.name||'').slice(0,32),spec:cleanSpec(x?.spec)})).filter(x=>x.name&&x.spec);
+  }catch{return [];}
+}
+function storeTransforms(list){
+  try{localStorage.setItem(TF_STORE,JSON.stringify(list));return true;}catch{$('tfNote').textContent='This browser does not let the page store anything.';return false;}
+}
+function drawReady(chosen=''){
+  const option=(value,name)=>`<option value="${esc(value)}"${value===chosen?' selected':''}>${esc(name)}</option>`,own=savedTransforms();
+  $('tfReady').innerHTML=option('','Begin with\u2026')+option('blank','Empty')+
+    `<optgroup label="Ready-made">${READY.map((r,i)=>option(`ready:${i}`,r.name)).join('')}</optgroup>`+
+    (own.length?`<optgroup label="Saved">${own.map(r=>option(`own:${r.name}`,r.name)).join('')}</optgroup>`:'');
+  $('tfForget').hidden=!chosen.startsWith('own:');
+}
+function openTransform(scope=null){
+  if(rec)return message('Stop recording first.');
+  const many=selection.size>1,first=currentControl()||currentNote();
+  const options=[...(many?[['selected',`the ${selection.size} selected events`]]:[]),['track',`track ${pad(state.trackId)}`],['pattern',`pattern ${pad(currentPattern().number)}, all tracks`],['song','the whole song']];
+  $('tfScope').innerHTML=options.map(([value,name])=>`<option value="${value}">${esc(name)}</option>`).join('');
+  $('tfScope').value=scope||(many?'selected':'track');
+  // It opens with what is there: controllers when only those are selected.
+  const kinds=new Set([...selection].map(id=>currentControl(id)).filter(Boolean).map(kindOf));
+  const picked=currentTrack().events.some(n=>selection.has(n.id));
+  if(!scope&&kinds.size===1&&!picked&&first)tf=blank([...kinds][0]);
+  $('tfRange').checked=false;$('tfNaming').hidden=true;
+  $('tfSameText').textContent=`channel ${currentTrack().port||'A'}${currentTrack().channel+1}, as in track ${pad(state.trackId)}`;
+  drawReady();drawTransform();$('transformDialog').showModal();
+}
+// What the window says at the moment, as places to look in and limits.
+function transformPlace(song=state.song){
+  const scope=$('tfScope').value,pattern=patternOf(song,state.patternId),track=trackOf(pattern,state.trackId),wide=scope==='pattern'||scope==='song';
+  const range=$('tfRange').checked&&scope!=='song'?locatorRange():null;
+  if(range?.error)throw Error(range.error);
+  return {places:placesFor(song,scope,pattern,track,{sameChannel:wide&&$('tfSame').checked,skipHidden:wide&&$('tfHidden').checked}),
+    options:{ids:scope==='selected'?selection:null,range}};
+}
+function drawTransform(){
+  const wide=['pattern','song'].includes($('tfScope').value),range=locatorRange();
+  for(const el of $('transformDialog').querySelectorAll('.tf-wide'))el.hidden=!wide;
+  $('tfRangeLabel').hidden=$('tfScope').value==='song'||Boolean(range.error);
+  if($('tfRangeLabel').hidden)$('tfRange').checked=false;
+  $('tfRangeText').textContent=rangeText(range);
+  // Controllers are offered by name when the song has them.
+  const used=new Set(state.song.patterns.flatMap(p=>p.tracks.flatMap(t=>(t.controls||[]).map(kindOf))));
+  const numbered=[...used].filter(k=>k.startsWith('control:')).sort((a,b)=>a.split(':')[1]-b.split(':')[1]);
+  const kinds=[...new Set(['note',...numbered,...(numbered.length?['control']:[]),...[...used].filter(k=>!k.startsWith('control:')),tf.kind,'any'])];
+  const list=(names,chosen)=>names.map(([value,name])=>`<option value="${value}"${value===chosen?' selected':''}>${esc(name)}</option>`).join('');
+  $('tfKind').innerHTML=list(kinds.map(k=>[k,kindName(k)]),tf.kind);
+  const box=(part,i,key,label,hintText='')=>`<input data-tf="${part}.${i}.${key}" value="${esc(tf[part][i][key]??'')}" aria-label="${esc(label)}" placeholder="${esc(hintText)}">`;
+  const off=(part,i)=>`<button class="tf-off" data-tf-off="${part}.${i}" aria-label="Remove this line" title="Remove">\u00d7</button>`;
+  $('tfRules').innerHTML=tf.rules.map((r,i)=>`<div class="tf-row"><span>${i?'and':'where'}</span>`+
+    `<select data-tf="rules.${i}.field" aria-label="Value">${list(ruleFields(tf.kind).map(f=>[f,FIELD_NAMES[f].toLowerCase()]),r.field)}</select>`+
+    `<select data-tf="rules.${i}.is" aria-label="Condition">${list(Object.entries(TESTS),r.is)}</select>`+
+    box('rules',i,'a','Value',r.field==='pitch'&&(r.is==='is'||r.is==='not')?'C1, D1':'')+
+    (r.is==='from'||r.is==='outside'?`<span>to</span>${box('rules',i,'b','Second value')}`:'')+off('rules',i)+'</div>').join('');
+  $('tfAddRule').disabled=tf.rules.length>=8;
+  for(const b of $('tfAction').children)b.setAttribute('aria-pressed',String(b.dataset.action===tf.action));
+  $('tfWork').hidden=tf.action==='delete'||tf.action==='keep';
+  $('tfChanges').innerHTML=tf.changes.map((c,i)=>`<div class="tf-row"><span>${i?'then':''}</span>`+
+    `<select data-tf="changes.${i}.field" aria-label="Value to change">${list(changeFields(tf.kind).map(f=>[f,FIELD_NAMES[f].toLowerCase()]),c.field)}</select>`+
+    `<select data-tf="changes.${i}.op" aria-label="How">${list(opsFor(c.field,tf.kind).map(op=>[op,opName(op)]),c.op)}</select>`+
+    (c.op==='take'?`<select data-tf="changes.${i}.a" aria-label="Taken from">${list(takeFrom(c.field,tf.kind).map(f=>[f,FIELD_NAMES[f].toLowerCase()]),c.a)}</select>`:'')+
+    opBoxes(c.op).map((label,n)=>(n?'<span>to</span>':'')+box('changes',i,n?'b':'a',label)).join('')+off('changes',i)+
+    (c.op==='map'?`<div class="tf-map" data-tf-map="${i}"></div>`:'')+'</div>').join('');
+  $('tfAddChange').disabled=tf.changes.length>=8;
+  $('tfIntoLine').hidden=tf.kind==='any';
+  const into=[...new Set([...intoKinds,...(tf.into?[tf.into]:[])])].filter(k=>k!==tf.kind);
+  $('tfInto').innerHTML=list([['','nothing else, keep the kind'],...into.map(k=>[k,kindName(k)])],tf.into);
+  for(const input of $('transformDialog').querySelectorAll('input[data-tf]'))onWheel(input,(steps,e)=>{
+    const [part,i,key]=input.dataset.tf.split('.'),row=tf[part][i],op=part==='rules'?row.is:row.op;
+    const now=readValue(row.field,tf.kind,op,input.value),size=valueStep(row.field,op)>40&&e.altKey?1:valueStep(row.field,op);
+    if(now===null&&input.value.trim())return;
+    const text=writeValue(row.field,tf.kind,op,(now??0)+steps*size);
+    if(readValue(row.field,tf.kind,op,text)===null)return;
+    input.value=row[key]=text;tellTransform();
+  });
+  tellTransform(true);
+}
+// The pitches there are to map, each with a field for its new one. Only drawn anew
+// when the events differ, or it would take the field away from under the typing.
+function drawMaps(matched,anew){
+  for(const area of $('tfChanges').querySelectorAll('[data-tf-map]')){
+    const i=Number(area.dataset.tfMap),change=tf.changes[i],counts=new Map();
+    for(const {event} of matched){const n=change.field==='pitch'?event.pitch:event.data1;counts.set(n,(counts.get(n)||0)+1);}
+    const from=[...counts].sort((a,b)=>a[0]-b[0]),key=JSON.stringify(from);
+    if(!anew&&area.dataset.key===key)continue;
+    area.dataset.key=key;
+    area.innerHTML=from.map(([n,count])=>{const name=writeValue(change.field,tf.kind,'set',n);
+      return `<label><b>${esc(name)}</b><small>\u00d7${count}</small>\u2192<input data-tf-to="${i}.${n}" value="${esc(change.map?.[n]??'')}" placeholder="${esc(name)}" aria-label="${esc(name)} becomes"></label>`;}).join('')||'<small>Nothing fits yet.</small>';
+  }
+}
+const eventText=e=>e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
+  :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
+const placeOf=e=>formatPosition(state.song,e.tick,state.grid);
+function tellTransform(anew=false){
+  let note='',samples=[],able=false;
+  try{
+    const {places,options}=transformPlace(),{matched,others}=pick(state.song,tf,places,options);
+    const all=matched.length+others.length,what=n=>`${n} event${n===1?'':'s'}`;
+    drawMaps(matched,anew);
+    const start=!all?`There ${tf.kind==='note'?'are no notes':'is nothing of this kind'} here.`:tf.rules.length?`${matched.length} of ${what(all)} fit.`:`${what(all)}.`;
+    if(tf.action==='delete'||tf.action==='keep'){
+      const gone=tf.action==='keep'?others:matched;
+      note=`${start}${all?` ${gone.length} will be deleted.`:''}`;able=gone.length>0;
+      samples=gone.slice(0,4).map(({event})=>`${placeOf(event)}   ${eventText(event)}`);
+    }else{
+      // The preview throws the dice once, and APPLY uses the same throw.
+      let throws=0;
+      const random=()=>tfRandom[throws++]??=Math.random();
+      const made=results(tf,matched,{...options,random});
+      const changed=made.map((m,i)=>[matched[i].event,m]).filter(([a,b])=>eventText(a)!==eventText(b)||a.tick!==b.tick);
+      note=`${start}${matched.length?` ${changed.length===matched.length?'All':changed.length} will ${tf.action==='copy'?'be copied and changed':'change'}.`:''}`;able=changed.length>0;
+      samples=changed.slice(0,4).map(([a,b])=>`${placeOf(a)}   ${eventText(a)}  \u2192  ${a.tick!==b.tick?`${placeOf(b)}   `:''}${eventText(b)}`);
+    }
+  }catch(error){note=error.message;}
+  $('tfNote').textContent=note;$('transformGo').disabled=!able;
+  $('tfSamples').innerHTML=samples.map(s=>`<li>${esc(s)}</li>`).join('');
+}
+$('transformDialog').addEventListener('input',e=>{
+  const to=e.target.dataset?.tfTo;
+  if(to){const [i,n]=to.split('.');(tf.changes[i].map??={})[n]=e.target.value;return tellTransform();}
+  if(e.target.matches('input[data-tf]')){const [part,i,key]=e.target.dataset.tf.split('.');tf[part][i][key]=e.target.value;tellTransform();}
+});
+$('transformDialog').addEventListener('change',e=>{
+  const el=e.target;
+  if(el.matches('select[data-tf]')){
+    const [part,i,key]=el.dataset.tf.split('.'),row=tf[part][i];
+    row[key]=el.value;
+    if(key==='field'){row.a=row.b='';if(part==='changes'&&!opsFor(row.field,tf.kind).includes(row.op))row.op=opsFor(row.field,tf.kind)[0];}
+    if(key==='op'){row.a=row.b='';if(row.op==='take')row.a=takeFrom(row.field,tf.kind)[0];}
+    if(key==='op'||key==='field')tfRandom=[];
+  }else if(el===$('tfKind')){
+    // Lines about a value that the new kind does not have go.
+    const kept=cleanSpec({...tf,kind:el.value,into:tf.into===el.value?'':tf.into});
+    tf=kept.changes.length||!tf.changes.length?kept:{...kept,changes:blank(el.value).changes};
+  }else if(el===$('tfInto'))tf.into=el.value;
+  else if(el===$('tfReady')){
+    const [from,name]=[el.value.split(':')[0],el.value.slice(el.value.indexOf(':')+1)];
+    const found=from==='ready'?READY[Number(name)]?.spec:from==='own'?savedTransforms().find(x=>x.name===name)?.spec:from==='blank'?blank():null;
+    if(!found)return;
+    tf=clone(found);tfRandom=[];$('tfForget').hidden=from!=='own';
+  }else if(!['tfScope','tfRange','tfSame','tfHidden'].includes(el.id))return;
+  const focus=el.dataset?.tf;drawTransform();
+  if(focus)$('transformDialog').querySelector(`[data-tf="${focus}"]`)?.focus();
+});
+$('transformDialog').addEventListener('click',e=>{
+  const off=e.target.closest('[data-tf-off]')?.dataset.tfOff,action=e.target.closest('[data-action]')?.dataset.action;
+  if(off){const [part,i]=off.split('.');tf[part].splice(Number(i),1);drawTransform();}
+  if(action){tf.action=action;drawTransform();}
+});
+$('tfAddRule').onclick=()=>{
+  tf.rules.push({field:ruleFields(tf.kind)[0],is:'is',a:'',b:''});drawTransform();$('tfRules').lastElementChild.querySelector('input').focus();};
+$('tfAddChange').onclick=()=>{const [field]=changeFields(tf.kind);
+  tf.changes.push({field,op:opsFor(field,tf.kind)[0],a:'',b:''});drawTransform();$('tfChanges').lastElementChild.querySelector('input')?.focus();};
+$('tfSave').onclick=()=>{$('tfNaming').hidden=false;const own=$('tfReady').value;$('tfName').value=own.startsWith('own:')?own.slice(4):'';$('tfName').focus();};
+$('tfNameGo').onclick=()=>{
+  const name=$('tfName').value.trim();if(!name)return $('tfName').focus();
+  if(!storeTransforms([...savedTransforms().filter(x=>x.name!==name),{name,spec:tf}].sort((a,b)=>a.name.localeCompare(b.name))))return;
+  $('tfNaming').hidden=true;drawReady(`own:${name}`);
+};
+$('tfName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('tfNameGo').click();}};
+$('tfForget').onclick=()=>{const name=$('tfReady').value.slice(4);if(storeTransforms(savedTransforms().filter(x=>x.name!==name)))drawReady();};
+$('transformClose').onclick=$('transformCancel').onclick=()=>$('transformDialog').close();
+$('transformGo').onclick=()=>{
+  let count=0;const done={change:'changed',copy:'copied and changed',delete:'deleted',keep:'deleted'}[tf.action];
+  change('Transformed.',()=>{
+    const {places,options}=transformPlace(state.song);let throws=0;
+    count=transform(state.song,tf,places,{...options,random:()=>tfRandom[throws++]??Math.random()});
+  });
+  tfRandom=[];$('transformDialog').close();
+  message(`${count} event${count===1?'':'s'} ${done}.`);
+};
+document.addEventListener('keydown',e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.code!=='KeyT'||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea'))return;
+  e.preventDefault();openTransform();
+});
 
 // ARRANGE FUNCTIONS, chapter 20 of the manual.
 const entryPlace=e=>`P${pad(patternOf(state.song,e.patternId).number)} at bar ${Number((entryFrom(e)/barTicks(state.song)+1).toFixed(3))}, chain ${e.chain.toLowerCase()}`;
