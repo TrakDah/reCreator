@@ -37,8 +37,8 @@ test('one track goes to the chosen slot and plays on its channel; a blank song t
   assert.equal(t.events[0].length,96);assert.deepEqual(t.controls,[],'the program is a choice of sound, not music');
   assert.equal(s.bpm,96);assert.equal(s.beatsPerBar,3);assert.deepEqual(s.tempos,[{tick:192,bpm:120}]);
   openRson(saveRson(s));
-  const again=placeMidi(s,p.id,5,readMidiFile(bytes),'take');
-  assert.equal(again.blank,false);assert.deepEqual(again.tracks,[6],'the next free one, as this is taken');assert.equal(p.tracks[5].name,'take');
+  const again=(p.tracks[5].channel=9,placeMidi(s,p.id,5,readMidiFile(bytes),'take'));
+  assert.equal(again.blank,false);assert.deepEqual(again.tracks,[7],'the next free one that is not for drums');assert.equal(p.tracks[6].name,'take');
 });
 test('several channels become several tracks, and what does not fit gets an empty pattern',()=>{
   const s=createDemo(),p=s.patterns.find(x=>x.number===1),before=s.bpm;

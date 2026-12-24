@@ -3,10 +3,9 @@ import {cleanBpm} from './tempo.js';
 
 // Reads a Standard MIDI File, format 0 or 1, and lays it out in a pattern: chapter 28,
 // section 6. Each channel of each track in the file becomes a track of its own.
-const latin = new TextDecoder('windows-1252');
 const plain = bytes => {
   let text;
-  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = latin.decode(bytes); }
+  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
   return text.replace(/[\u0000-\u001f]+/g, ' ').trim();
 };
 const KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};

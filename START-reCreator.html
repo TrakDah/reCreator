@@ -707,24 +707,38 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 @media(max-width:1250px){.menu-group{padding:0 6px;gap:3px}}
 @media(min-width:1200px){.menubar #sessionName{display:inline}}
 #recTransform{margin-bottom:6px}#recInputNote{margin-bottom:10px}
+
+/* Two rows on top, with the buttons to the right in both. The clocks stand in TRANSPORT. */
+.menubar .menu-actions{flex:1 0 auto}
+.menu-group[aria-label=Song]{margin-left:auto;border-left:0;padding-right:0}
+.statusbar{align-items:stretch}
+.statusbar .menu-group.windows{margin-left:auto;align-items:center;border-left:0;padding:0 14px 0 10px}
+.statusbar .menu-group.windows button{white-space:nowrap}
+.clocks{display:grid;justify-items:center;gap:1px;margin:2px 0 6px;padding:7px 2px 5px;background:var(--soft);border:1px solid var(--line)}
+.clocks output{font-size:18px;font-weight:bold;line-height:1.2;font-variant-numeric:tabular-nums;white-space:pre}
+.clocks .eyebrow{font-size:8.5px;margin:0;line-height:1.2}
+.clocks #position{margin-top:5px}
+.clocks{border-style:solid}
+@media(max-width:1380px){.menubar button{padding:6px 9px;font-size:13px}}
+@media(max-width:1200px){.menubar button,.statusbar .menu-group.windows button{padding:0 6px;font-size:12px}
+  .statusbar .menu-group.windows{padding:0 8px}.statusbar .menu-group.windows button{letter-spacing:0}.statusbar .status-cell{padding-inline:8px}
+  .settings .delay-wrap{min-width:0}#trackGroove{width:78px!important}#trackAccents{width:48px!important}}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v88</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v89</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
-      <div class="menu-group windows" role="group" aria-label="Windows"><button id="openStudio" title="Ports, devices, channel names and recording">MIDI STUDIO</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button><button id="menuEditor" aria-pressed="false" title="The Event Editor (E)">EDIT</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">NOTES</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help" title="Shortcuts and help">?</button></div>
     </div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><strong class="fixed-value" id="studioSummary">BUILT-IN SYNTH</strong><span class="eyebrow">MIDI OUT</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
       <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
-      <div class="status-cell clock-cell"><span class="eyebrow">MIN SEC MS</span><output id="smpte">00 00.000</output></div>
-      <div class="status-cell clock-cell"><span class="eyebrow" id="positionLegend">BAR / 3 / 12 / 576</span><output id="position">001 1 1 1</output></div>
+      <div class="menu-group windows" role="group" aria-label="Windows"><button id="openStudio" title="Ports, devices, channel names and recording">MIDI STUDIO</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button><button id="menuEditor" aria-pressed="false" title="The Event Editor (E)">EDIT</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">NOTES</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help" title="Shortcuts and help">?</button></div>
     </div>
   </header>
   <div class="deck">
@@ -794,6 +808,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
     </div>
     <div class="transport-group locators">
       <div class="segmented mode-switch" role="group" aria-label="What plays"><button id="scopeArrange" class="active" aria-pressed="true" title="Play the song. It has its own locators">ARRANGE</button><button id="scopePattern" aria-pressed="false" title="Play the selected pattern alone. The locators follow its longest track, until you set them. Empty one to follow again">PATTERN</button></div>
+      <div class="clocks"><output id="smpte">00 00.000</output><span class="eyebrow">MIN SEC MS</span><output id="position">001 1 1 1</output><span class="eyebrow" id="positionLegend">BAR / 3 / 12 / 576</span></div>
       <label><span>LEFT LOCATOR</span><input id="leftLocator" value="001 1" aria-label="Left locator"></label>
       <label><span>RIGHT LOCATOR</span><input id="rightLocator" value="017 1" aria-label="Right locator"></label>
       <button id="cycle" aria-pressed="false">CYCLE</button>
@@ -4726,10 +4741,9 @@ const {cleanBpm} = modules["tempo"];
 
 // Reads a Standard MIDI File, format 0 or 1, and lays it out in a pattern: chapter 28,
 // section 6. Each channel of each track in the file becomes a track of its own.
-const latin = new TextDecoder('windows-1252');
 const plain = bytes => {
   let text;
-  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = latin.decode(bytes); }
+  try { text = new TextDecoder('utf-8', {fatal: true}).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
   return text.replace(/[\u0000-\u001f]+/g, ' ').trim();
 };
 const KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
