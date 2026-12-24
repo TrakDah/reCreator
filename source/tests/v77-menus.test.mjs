@@ -43,8 +43,8 @@ test('Delete, Insert and the clipboard follow the panel that was used last',()=>
 }));
 test('Right-click on a track and on the mutes',()=>app(h=>{
   h.right(h.track(1));assert.ok(h.track(1).classList.contains('selected'));for(const row of ['Rename','Solo','Hide','Clear track'])assert.ok(!h.menu().includes(row),row+' has its own place');
-  h.pick('Empty this part');assert.equal(h.notes(),0);h.$('undo').click();
-  h.right(h.track(9));assert.ok(!h.menu().includes('Copy bars\u2026'),'an empty track has nothing to copy');h.pick('Pattern 01');assert.ok(h.menu().includes('Clear pattern'));
+  h.pick('Cut Inside Locators');assert.equal(h.notes(),0);h.$('undo').click();
+  h.right(h.track(9));assert.ok(!h.menu().includes('Segment Copy\u2026'),'an empty track has nothing to copy');h.pick('Pattern 01');assert.ok(h.menu().includes('Clear pattern'));
   h.key('Escape');h.right(h.$('patternNumber').parentElement);assert.ok(!h.menu().includes('Rename'),'beside the tracks: the pattern alone');assert.ok(h.menu().includes('Clear pattern'));
   h.click(h.rows()[0]);h.right(h.d.querySelector('[data-mute="3"]'));h.pick('Only track 03');
   assert.deepEqual([...h.d.querySelectorAll('#muteStrip [aria-pressed=false]')].map(x=>x.dataset.mute),['3']);
@@ -52,7 +52,7 @@ test('Right-click on a track and on the mutes',()=>app(h=>{
 test('A menu is about one thing: no row stands twice, and the pattern is not in that of a track',()=>app(h=>{
   for(const at of [()=>h.track(1),()=>h.$('patternNumber').parentElement,()=>h.rows()[1]]){
     h.right(at());assert.equal(new Set(h.menu()).size,h.menu().length);
-    const verbs=h.menu().map(t=>t.split(' ')[0]).filter(t=>['Copy','Cut','Clear','Transform\u2026'].includes(t));
+    const verbs=h.menu().map(t=>t.split(' ')[0]).filter(t=>['Copy','Clear','Transform\u2026'].includes(t));
     assert.equal(new Set(verbs).size,verbs.length,verbs.join());
   }
 }));
@@ -71,6 +71,6 @@ test('The buttons the menus replace are gone',()=>app(h=>{
   for(const id of ['addTrack','removeTrack','moveUp','moveDown','deleteEntry','functionsOpen','entryFunctionsOpen'])assert.equal(h.$(id),null);
 }));
 test('FUNCTIONS in the Event Editor drops the same menu, and a second click closes it',()=>app(h=>{
-  h.click(h.$('noteFunctionsOpen'));assert.ok(h.menu().includes('Legato'));
+  h.click(h.$('noteFunctionsOpen'));assert.ok(h.menu().includes('Force Legato'));
   h.click(h.$('noteFunctionsOpen'));assert.equal(h.d.querySelector('.ask-menu'),null);
 }));

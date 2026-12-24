@@ -2390,7 +2390,7 @@ function trackMenu(){
   const own=()=>currentTrack();
   return [
     [`TRACK ${pad(t.id)}`,t.name||(free?'empty':'')],
-    ['Copy bars\u2026','one or more tracks',empty,openSegment],
+    ['Segment Copy\u2026','one or more tracks',empty,openSegment],
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
     ['Layer on a new track','a ghost, also as you play',ghost?'a ghost':layerSlot()?'':'no empty track',layerTrack],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
@@ -2398,13 +2398,13 @@ function trackMenu(){
     ...(layersIn(t).length>1?[['RECORDED IN CYCLE'],['Each layer to its own track',`${layersIn(t).length} layers`,'',layersToTracks]]:[]),
     ['BETWEEN LOCATORS',rangeText(range)],
     ...(range.error||none?[]:[more('Quantize this part','',()=>partTimings(range))]),
-    ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
-    ['Keep only this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
-    ['Reverse this part','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
+    ['Cut Inside Locators','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
+    ['Cut Outside Locators','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
+    ['Reverse Inside Locators','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
     ['SPLIT CHORDS'],
     ['Highest notes to a new track','',none,()=>splitLine('highest')],
     ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
-    ['Each voice to its own track','',none,()=>{
+    ['Extract All Lines','each voice to its own track',none,()=>{
       let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
       if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
     ['WHOLE PATTERN'],
@@ -2549,8 +2549,8 @@ function patternMenuRows(){
     [`PATTERN ${pad(p.number)}, ALL 16 TRACKS`],
     [`Duplicate as pattern ${free===null?'\u2014':pad(free)}`,'',stop||(free===null?'All 99 patterns are in use.':''),
       ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
-    ['Remove part, close the gap',rangeText(range),stop||range.error,()=>tally(n=>`${eventsText(n)} deleted, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
-    ['Insert empty space',rangeText(range),stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
+    ['Cut and Move',range.error?'':`${rangeText(range)}, closes the gap`,stop||range.error,()=>tally(n=>`${eventsText(n)} deleted, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
+    ['Insert and Move',range.error?'':`${rangeText(range)}, empty bars`,stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
     ['Transform\u2026','by rules',stop,()=>openTransform('pattern')],
     ['Clear pattern','',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
       ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
@@ -2605,14 +2605,14 @@ function noteFunctionList(){
   const ask=([label,note,run])=>[label,note,none,run];
   return [
     [ids?`${ids.size} SELECTED NOTES`:`TRACK ${pad(t.id)}, ALL NOTES`,ids?'':'or select some first'],
-    ask(lengthFunction('fixed','Same length','Gives every note this length.',n=>`${notesHeard(n)} set to one length.`)),
-    ask(lengthFunction('round','Round lengths','Rounds every length to a multiple of this value, and never to nothing.',n=>`${notesHeard(n)} rounded.`)),
-    ask(lengthFunction('shortest','Shortest length','Shorter notes are made this long.',n=>`${notesHeard(n)} made longer.`)),
-    ask(lengthFunction('longest','Longest length','Longer notes are cut to this length.',n=>`${notesHeard(n)} made shorter.`)),
-    ask(lengthFunction('longer','Longer by','Added to every length.',n=>`${notesHeard(n)} made longer.`)),
-    ask(lengthFunction('shorter','Shorter by','Taken off every length.',n=>`${notesHeard(n)} made shorter.`)),
+    ask(lengthFunction('fixed','Fixed Length','Gives every note this length.',n=>`${notesHeard(n)} set to one length.`)),
+    ask(lengthFunction('round','Length Quantize','Rounds every length to a multiple of this value, and never to nothing.',n=>`${notesHeard(n)} rounded.`)),
+    ask(lengthFunction('shortest','Minimum Length','Shorter notes are made this long.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('longest','Maximum Length','Longer notes are cut to this length.',n=>`${notesHeard(n)} made shorter.`)),
+    ask(lengthFunction('longer','Length Add','Added to every length.',n=>`${notesHeard(n)} made longer.`)),
+    ask(lengthFunction('shorter','Length Subtract','Taken off every length.',n=>`${notesHeard(n)} made shorter.`)),
     ['CONNECT'],
-    direct('Legato',(track,x)=>forceLegato(state.song,track,x),n=>`${notesHeard(n)} reach to the next one now.`,'These notes are legato already.'),
+    direct('Force Legato',(track,x)=>forceLegato(state.song,track,x),n=>`${notesHeard(n)} reach to the next one now.`,'These notes are legato already.'),
     direct('Remove overlaps, keep chords',(track,x)=>removeOverlaps(state.song,track,x),n=>`${notesHeard(n)} shortened.`,'No notes overlap.'),
     direct('One note at a time',(track,x)=>removeOverlaps(state.song,track,x,true),n=>`${notesHeard(n)} shortened or removed. Of a chord, the highest note stays.`,'There is one note at a time already.'),
     ['TIDY UP'],
@@ -2903,15 +2903,15 @@ function arrangeParts(){
   return [
     ['BETWEEN LOCATORS, ALL CHAINS',bars?'':`${placeText(left)} to ${placeText(right)}`],
     ['Repeat this part','the rest moves back',bars,timed('Part repeated.',()=>repeatTime(state.song,left,right))],
-    ['Insert empty space','the rest moves back',bars,timed('Empty space inserted.',()=>insertTime(state.song,left,right))],
-    ['Remove part, close the gap','',bars,timed('Part taken out, and the gap closed.',()=>cutTime(state.song,left,right))],
+    ['Insert and Move','empty bars, the rest moves back',bars,timed('Empty space inserted.',()=>insertTime(state.song,left,right))],
+    ['Cut and Move','closes the gap',bars,timed('Part taken out, and the gap closed.',()=>cutTime(state.song,left,right))],
   ];
 }
 function chainParts(){
   const song=state.song,chain=currentEntry()?.chain||'A',free=freePatternNumber();
   return [
     [`CHAIN ${chain}`],
-    [`Write as one pattern, ${free===null?'\u2014':pad(free)}`,'',free===null?'All 99 patterns are in use.':'',()=>{
+    [`Arrange to Pattern ${free===null?'\u2014':pad(free)}`,'',free===null?'All 99 patterns are in use.':'',()=>{
       let made=null;
       change(`Chain ${chain.toLowerCase()} written as pattern ${pad(free)}.`,()=>{
         made=chainToPattern(state.song,chain,free);state.patternId=made.pattern.id;state.entryId=null;});

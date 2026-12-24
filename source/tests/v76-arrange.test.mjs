@@ -159,7 +159,7 @@ test('The menus act on the arrangement, each with one UNDO',()=>app(h=>{
   h.mute('Mute all');assert.equal(h.muted(),16);h.mute('Only track 01');assert.equal(h.muted(),15);h.mute('Invert');assert.equal(h.muted(),1);h.mute('Unmute all');assert.equal(h.muted(),0);
   h.fn('Duplicate');assert.equal(h.rows().length,count+1);h.$('undo').click();assert.equal(h.rows().length,count);
   h.rows()[0].click();h.fn('Repeat');assert.ok(h.rows().length>count,h.said());h.$('undo').click();
-  h.rows()[0].click();h.fn('Remove part, close');h.$('undo').click();assert.equal(h.rows().length,count);
-  h.rows()[0].click();h.fn('Write as one pattern');assert.match(h.said(),/written as pattern/);
+  h.rows()[0].click();h.fn('Cut and Move');h.$('undo').click();assert.equal(h.rows().length,count);
+  h.rows()[0].click();h.fn('Arrange to Pattern');assert.match(h.said(),/written as pattern/);
   h.fn('Clear the whole list');assert.equal(h.rows().length,0);h.$('undo').click();assert.equal(h.rows().length,count);
 }));

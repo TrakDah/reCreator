@@ -83,7 +83,7 @@ test('A note function asks for a value, counts first, and makes one UNDO',()=>{
   const pick=text=>open().find(b=>b.textContent.startsWith(text)).click();
   try{
     const before=lengths();
-    pick('Same length');assert.ok($('noteDialog').open);
+    pick('Fixed Length');assert.ok($('noteDialog').open);
     $('noteValue').value='x';$('noteValue').oninput();assert.ok($('noteGo').disabled);
     d.querySelector('[data-ticks="96"]').click();assert.match($('noteCount').textContent,/of 24 notes will change/);
     $('noteGo').click();assert.ok(!$('noteDialog').open);assert.deepEqual([...new Set(lengths())],['2 0']);

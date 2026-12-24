@@ -136,18 +136,18 @@ test('Dragging a track: move, Ctrl to copy, a choice on a track in use',()=>app(
   h.drop(7,8);assert.equal(h.d.querySelectorAll('.ask-menu button').length,4);h.choose('Merge');
   assert.equal(h.notes(),2*count);h.row(7).click();assert.equal(h.notes(),0);
 }));
-test('Copy bars, pattern functions and New song work, each with one UNDO',()=>app(h=>{
+test('Segment Copy, pattern functions and New song work, each with one UNDO',()=>app(h=>{
   const count=h.notes(),set=(id,v)=>{h.$(id).value=v;};
-  h.run('Copy bars');assert.ok(h.$('segmentDialog').open);
+  h.run('Segment Copy');assert.ok(h.$('segmentDialog').open);
   assert.equal(h.$('segmentTo').value,h.$('segmentRight').value);
   set('segmentCopies','3');h.$('segmentGo').click();
   assert.equal(h.$('segmentDialog').open,false);assert.equal(h.notes(),4*count);
   h.$('undo').click();assert.equal(h.notes(),count);
-  h.run('Copy bars');set('segmentRight',h.$('segmentLeft').value);h.$('segmentGo').click();
+  h.run('Segment Copy');set('segmentRight',h.$('segmentLeft').value);h.$('segmentGo').click();
   assert.ok(h.$('segmentDialog').open);assert.match(h.$('segmentNote').textContent,/right limit/);h.$('segmentCancel').click();
   h.run('Duplicate as pattern 05');assert.equal(h.$('patternNumber').value,'05');assert.equal(h.notes(),count);
   h.$('undo').click();
-  h.run('Empty this part');assert.equal(h.notes(),0);h.$('undo').click();
+  h.run('Cut Inside Locators');assert.equal(h.notes(),0);h.$('undo').click();
   h.$('newSong').click();assert.equal(h.notes(),0);assert.equal(h.$('patternNumber').value,'01');
   h.$('undo').click();assert.equal(h.notes(),count);
 }));
