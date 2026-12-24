@@ -56,5 +56,9 @@ test('Right-click on notes in the list; Escape closes the menu',()=>app(h=>{
   assert.equal(h.d.querySelector('.ask-menu'),null);
 }));
 test('The buttons the menus replace are gone',()=>app(h=>{
-  for(const id of ['addTrack','removeTrack','moveUp','moveDown','deleteEntry','functionsOpen','entryFunctionsOpen','noteFunctionsOpen'])assert.equal(h.$(id),null);
+  for(const id of ['addTrack','removeTrack','moveUp','moveDown','deleteEntry','functionsOpen','entryFunctionsOpen'])assert.equal(h.$(id),null);
+}));
+test('FUNCTIONS in the Event Editor drops the same menu, and a second click closes it',()=>app(h=>{
+  h.click(h.$('noteFunctionsOpen'));assert.ok(h.menu().includes('Legato'));
+  h.click(h.$('noteFunctionsOpen'));assert.equal(h.d.querySelector('.ask-menu'),null);
 }));

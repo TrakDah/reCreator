@@ -582,7 +582,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v54</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v55</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -626,7 +626,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
-    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
+    <div class="event-toolbar"><span class="type-tag">NOTE</span><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true">FUNCTIONS ▼</button><label>Grid <select id="grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label></div>
     <div class="event-body">
       <aside class="event-controls" aria-label="Event display">
         <strong>EVENT</strong><span class="type-tag">NOTE</span>
@@ -6025,7 +6025,7 @@ const mergeNotes=({rerouted,kept,unrolled},id)=>{
 };
 // A small choice at the pointer. Escape or a click elsewhere changes nothing.
 let asking=null;
-function popup(x,y,label,rows){
+function popup(x,y,label,rows,tallest=null){
   asking?.remove();
   const box=asking=document.createElement('div'),back=document.activeElement;
   box.className='pattern-menu ask-menu';box.setAttribute('role','group');box.setAttribute('aria-label',label);
@@ -6045,6 +6045,7 @@ function popup(x,y,label,rows){
     buttons[(buttons.indexOf(document.activeElement)+step+buttons.length)%buttons.length].focus();
   });
   document.body.append(box);
+  if(tallest)box.style.maxHeight=`${tallest}px`;
   box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
   box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
   buttons[0]?.focus({preventScroll:true});
@@ -6086,11 +6087,20 @@ rightClick($('trackList').closest('.tracks-panel'),e=>{
   if(id&&id!==state.trackId)selectTrack(id);
   return [...(id?trackMenu():[]),...patternMenuRows()];
 });
-$('muteFunctionsOpen').onclick=()=>{
-  if(rec)return message('Stop recording first.');
-  const at=$('muteFunctionsOpen').getBoundingClientRect();
-  popup(at.left,at.bottom,'Mutes',doable(muteFunctionList()));
-};
+// The same menu from a button drops down under it, and a second click closes it.
+function dropDown(button,rowsFor){
+  button.onclick=()=>{
+    if(asking?.opener===button){asking.remove();asking=null;return;}
+    if(rec)return message('Stop recording first.');
+    const at=button.getBoundingClientRect(),room=innerHeight-at.bottom-8;
+    // A long menu scrolls, or opens upwards, instead of covering its button.
+    popup(at.left,at.bottom,button.textContent,doable(rowsFor()),room>=220?room:at.top-8);
+    if(room<220)asking.style.top=`${at.top-asking.offsetHeight}px`;
+    asking.opener=button;
+  };
+}
+dropDown($('muteFunctionsOpen'),()=>muteFunctionList());
+dropDown($('noteFunctionsOpen'),()=>noteFunctionList());
 for(const id of ['muteStrip','muteFunctionsOpen'])rightClick($(id),e=>muteFunctionList(Number(e.target.closest('[data-mute]')?.dataset.mute)||undefined));
 rightClick($('eventRows'),e=>{
   const id=e.target.closest('[data-note]')?.dataset.note;
@@ -6148,7 +6158,7 @@ function noteMenu(id,place=null){
     ...noteFunctionList(),
   ];
 }
-document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)){asking.remove();asking=null;}},true);
+document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)&&!asking.opener?.contains(e.target)){asking.remove();asking=null;}},true);
 
 // CLIPBOARD. It works on the selected track, or on the selected events while the
 // Event Editor has the keys.

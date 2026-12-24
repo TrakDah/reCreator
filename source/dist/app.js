@@ -1741,7 +1741,7 @@ const mergeNotes=({rerouted,kept,unrolled},id)=>{
 };
 // A small choice at the pointer. Escape or a click elsewhere changes nothing.
 let asking=null;
-function popup(x,y,label,rows){
+function popup(x,y,label,rows,tallest=null){
   asking?.remove();
   const box=asking=document.createElement('div'),back=document.activeElement;
   box.className='pattern-menu ask-menu';box.setAttribute('role','group');box.setAttribute('aria-label',label);
@@ -1761,6 +1761,7 @@ function popup(x,y,label,rows){
     buttons[(buttons.indexOf(document.activeElement)+step+buttons.length)%buttons.length].focus();
   });
   document.body.append(box);
+  if(tallest)box.style.maxHeight=`${tallest}px`;
   box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
   box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
   buttons[0]?.focus({preventScroll:true});
@@ -1802,11 +1803,20 @@ rightClick($('trackList').closest('.tracks-panel'),e=>{
   if(id&&id!==state.trackId)selectTrack(id);
   return [...(id?trackMenu():[]),...patternMenuRows()];
 });
-$('muteFunctionsOpen').onclick=()=>{
-  if(rec)return message('Stop recording first.');
-  const at=$('muteFunctionsOpen').getBoundingClientRect();
-  popup(at.left,at.bottom,'Mutes',doable(muteFunctionList()));
-};
+// The same menu from a button drops down under it, and a second click closes it.
+function dropDown(button,rowsFor){
+  button.onclick=()=>{
+    if(asking?.opener===button){asking.remove();asking=null;return;}
+    if(rec)return message('Stop recording first.');
+    const at=button.getBoundingClientRect(),room=innerHeight-at.bottom-8;
+    // A long menu scrolls, or opens upwards, instead of covering its button.
+    popup(at.left,at.bottom,button.textContent,doable(rowsFor()),room>=220?room:at.top-8);
+    if(room<220)asking.style.top=`${at.top-asking.offsetHeight}px`;
+    asking.opener=button;
+  };
+}
+dropDown($('muteFunctionsOpen'),()=>muteFunctionList());
+dropDown($('noteFunctionsOpen'),()=>noteFunctionList());
 for(const id of ['muteStrip','muteFunctionsOpen'])rightClick($(id),e=>muteFunctionList(Number(e.target.closest('[data-mute]')?.dataset.mute)||undefined));
 rightClick($('eventRows'),e=>{
   const id=e.target.closest('[data-note]')?.dataset.note;
@@ -1864,7 +1874,7 @@ function noteMenu(id,place=null){
     ...noteFunctionList(),
   ];
 }
-document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)){asking.remove();asking=null;}},true);
+document.addEventListener('pointerdown',e=>{if(asking&&!asking.contains(e.target)&&!asking.opener?.contains(e.target)){asking.remove();asking=null;}},true);
 
 // CLIPBOARD. It works on the selected track, or on the selected events while the
 // Event Editor has the keys.
