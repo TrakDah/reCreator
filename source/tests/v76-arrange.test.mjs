@@ -127,7 +127,7 @@ async function app(run){
   const dom=new JSDOM(HTML,{runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.structuredClone=structuredClone;w.HTMLDialogElement.prototype.showModal??=function(){this.open=true;};w.HTMLDialogElement.prototype.close??=function(){this.open=false;};w.HTMLElement.prototype.scrollIntoView??=function(){};}}),{window:w}=dom,d=w.document,$=id=>d.getElementById(id);
   $('midiOut').click();
   const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
-  const run_=(el,text)=>{el.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const b=[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));assert.ok(b,text);b.click();};
+  const run_=(el,text)=>{el.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const find=()=>[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));let b=find();if(!b){[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.includes('\u25b8'))?.click();b=find();}assert.ok(b,text);b.click();};
   try{run({w,d,$,set,said:()=>$('transportMessage').textContent,rows:()=>[...d.querySelectorAll('#arrangeGrid [data-entry]')],
     fn:t=>run_(d.querySelector('.arr-row.selected')||d.querySelector('#arrangeGrid [data-entry]')||$('arrangeGrid'),t),mute:t=>run_($('muteFunctionsOpen'),t),
     muted:()=>d.querySelectorAll('#muteStrip [aria-pressed=true]').length});}
@@ -159,7 +159,7 @@ test('The menus act on the arrangement, each with one UNDO',()=>app(h=>{
   h.mute('Mute all');assert.equal(h.muted(),16);h.mute('Only track 01');assert.equal(h.muted(),15);h.mute('Invert');assert.equal(h.muted(),1);h.mute('Unmute all');assert.equal(h.muted(),0);
   h.fn('Duplicate');assert.equal(h.rows().length,count+1);h.$('undo').click();assert.equal(h.rows().length,count);
   h.rows()[0].click();h.fn('Repeat');assert.ok(h.rows().length>count,h.said());h.$('undo').click();
-  h.rows()[0].click();h.fn('Cut and close');h.$('undo').click();assert.equal(h.rows().length,count);
+  h.rows()[0].click();h.fn('Remove part, close');h.$('undo').click();assert.equal(h.rows().length,count);
   h.rows()[0].click();h.fn('Write as one pattern');assert.match(h.said(),/written as pattern/);
   h.fn('Clear the whole list');assert.equal(h.rows().length,0);h.$('undo').click();assert.equal(h.rows().length,count);
 }));

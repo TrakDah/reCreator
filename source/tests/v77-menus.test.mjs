@@ -27,7 +27,7 @@ async function app(run){
 test('Right-click on an entry selects it and offers only what can be done',()=>app(h=>{
   const count=h.rows().length;
   assert.ok(h.right(h.rows()[1]));assert.ok(h.rows()[1].classList.contains('selected'));
-  assert.ok(h.menu().includes('Duplicate'));for(const row of ['Cut','Copy','Paste after it'])assert.ok(!h.menu().includes(row),'Ctrl X, C and V do that');assert.ok(h.menu().includes('Repeat this part'));
+  assert.ok(h.menu().includes('Duplicate'));for(const row of ['Cut','Copy','Paste after it'])assert.ok(!h.menu().includes(row),'Ctrl X, C and V do that');assert.ok(!h.menu().includes('Repeat this part'));h.pick('Arrange list');assert.ok(h.menu().includes('Repeat this part'));h.right(h.rows()[1]);
   h.pick('Duplicate');assert.equal(h.rows().length,count+1);h.$('undo').click();
   h.right(h.rows()[0]);h.pick('Rename');assert.ok(h.d.querySelector('.arr-name-edit'));
   assert.equal(h.right(h.d.querySelector('.arr-name-edit')),false,'a text field keeps the browser menu');
@@ -42,11 +42,18 @@ test('Delete, Insert and the clipboard follow the panel that was used last',()=>
 }));
 test('Right-click on a track and on the mutes',()=>app(h=>{
   h.right(h.track(1));assert.ok(h.track(1).classList.contains('selected'));h.pick('Hide');assert.match(h.said(),/hidden/);
-  h.right(h.track(1));assert.ok(h.menu().includes('Show'));h.pick('Clear');assert.equal(h.notes(),0);h.$('undo').click();
-  h.right(h.track(9));assert.ok(!h.menu().includes('Clear'),'an empty track has nothing to clear');assert.ok(h.menu().includes('Clear the pattern'));
-  h.key('Escape');h.right(h.$('patternNumber').parentElement);assert.ok(!h.menu().includes('Rename'),'beside the tracks: the pattern alone');assert.ok(h.menu().includes('Clear the pattern'));
+  h.right(h.track(1));assert.ok(h.menu().includes('Show'));h.pick('Clear track');assert.equal(h.notes(),0);h.$('undo').click();
+  h.right(h.track(9));assert.ok(!h.menu().includes('Clear track'),'an empty track has nothing to clear');h.pick('Pattern 01');assert.ok(h.menu().includes('Clear pattern'));
+  h.key('Escape');h.right(h.$('patternNumber').parentElement);assert.ok(!h.menu().includes('Rename'),'beside the tracks: the pattern alone');assert.ok(h.menu().includes('Clear pattern'));
   h.click(h.rows()[0]);h.right(h.d.querySelector('[data-mute="3"]'));h.pick('Only track 03');
   assert.deepEqual([...h.d.querySelectorAll('#muteStrip [aria-pressed=false]')].map(x=>x.dataset.mute),['3']);
+}));
+test('A menu is about one thing: no row stands twice, and the pattern is not in that of a track',()=>app(h=>{
+  for(const at of [()=>h.track(1),()=>h.$('patternNumber').parentElement,()=>h.rows()[1]]){
+    h.right(at());assert.equal(new Set(h.menu()).size,h.menu().length);
+    const verbs=h.menu().map(t=>t.split(' ')[0]).filter(t=>['Copy','Cut','Clear','Transform\u2026'].includes(t));
+    assert.equal(new Set(verbs).size,verbs.length,verbs.join());
+  }
 }));
 test('Right-click on notes in the list; Escape closes the menu',()=>app(h=>{
   const count=h.notes(),row=()=>h.d.querySelector('#eventRows [data-note]');

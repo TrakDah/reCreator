@@ -1743,7 +1743,7 @@ const mergeNotes=({rerouted,kept,unrolled},id)=>{
   return (rerouted?` All its notes now play on ${t.port||'A'}${t.channel+1}.`:'')+(unrolled?' LOOP is written out to the end of the pattern.':'')+(kept?' The original stays, because a ghost plays it.':'');
 };
 // A small choice at the pointer. Escape or a click elsewhere changes nothing.
-let asking=null;
+let asking=null,askedAt={x:0,y:0};
 function popup(x,y,label,rows,tallest=null){
   asking?.remove();
   const box=asking=document.createElement('div'),back=document.activeElement;
@@ -1767,12 +1767,16 @@ function popup(x,y,label,rows,tallest=null){
   if(tallest)box.style.maxHeight=`${tallest}px`;
   box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
   box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
+  askedAt={x:parseFloat(box.style.left),y:parseFloat(box.style.top)};
   buttons[0]?.focus({preventScroll:true});
 }
+// A row that opens the menu of the bigger thing around this one, in the same place.
+const more=(text,note,rowsFor)=>[`${text} \u25b8`,note,'',()=>popup(askedAt.x,askedAt.y,text,doable(rowsFor()))];
 const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]].map(([label,run])=>[label,'','',run]));
 
 // RIGHT-CLICK. The menu of whatever is under the pointer, which it selects first.
-// All functions live here. A menu leaves out what cannot be done just now, and also
+// All functions live here. A menu is about one thing only, so that no word in it
+// stands twice: the pattern has its own menu, and so has the arrange list. It leaves out what cannot be done just now, and also
 // cut, copy and paste, which everybody has in the fingers as Ctrl X, C and V. In a
 // text field the browser keeps its own menu.
 // The rows that can be done, and the headings that still have something under them.
@@ -1798,13 +1802,13 @@ rightClick($('arrangeGrid').parentElement,e=>{
       ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
         state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts(),...chainParts()];
   }
-  return id?entryFunctionList():[['ARRANGE'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],...arrangeParts(),...chainParts()];
+  return id?entryFunctionList():arrangeListRows();
 });
-// On a track: that track, then its pattern. Anywhere else in the panel: the pattern.
+// On a track: that track. Anywhere else in the panel: the pattern.
 rightClick($('trackList').closest('.tracks-panel'),e=>{
   const id=Number(e.target.closest('[data-track]')?.dataset.track);
   if(id&&id!==state.trackId)selectTrack(id);
-  return [...(id?trackMenu():[]),...patternMenuRows()];
+  return id?trackMenu():patternMenuRows();
 });
 // The same menu from a button drops down under it, and a second click closes it.
 function dropDown(button,rowsFor){
@@ -1851,17 +1855,19 @@ function trackMenu(){
     ['Copy bars\u2026','one or more tracks',empty,openSegment],
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
-    ['Clear','Delete',empty,clearSelectedTrack],
-    [`TRACK ${pad(t.id)}, BETWEEN LOCATORS`,rangeText(range)],
-    ['Cut inside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} cut.`,()=>cutInside(own(),range.left,range.right))],
-    ['Cut outside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} cut.`,()=>cutOutside(own(),range.left,range.right))],
-    ['Reverse inside locators','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
-    [`CHORDS IN TRACK ${pad(t.id)}`],
+    ['Clear track','Delete',empty,clearSelectedTrack],
+    ['BETWEEN LOCATORS',rangeText(range)],
+    ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
+    ['Keep only this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
+    ['Reverse this part','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
+    ['SPLIT CHORDS'],
     ['Highest notes to a new track','',none,()=>splitLine('highest')],
     ['Lowest notes to a new track','',none,()=>splitLine('lowest')],
     ['Each voice to its own track','',none,()=>{
       let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
       if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
+    ['WHOLE PATTERN'],
+    more(`Pattern ${pad(currentPattern().number)}`,'all 16 tracks',patternMenuRows),
   ];
 }
 function noteMenu(id,place=null){
@@ -1980,12 +1986,12 @@ function patternMenuRows(){
   const p=currentPattern(),range=locatorRange(),free=freePatternNumber(),stop=p.number===0?'Pattern 00 is the stop marker.':'';
   return [
     [`PATTERN ${pad(p.number)}, ALL 16 TRACKS`],
-    [`Copy to pattern ${free===null?'\u2014':pad(free)}`,'',stop||(free===null?'All 99 patterns are in use.':''),
+    [`Duplicate as pattern ${free===null?'\u2014':pad(free)}`,'',stop||(free===null?'All 99 patterns are in use.':''),
       ()=>change(`Pattern ${pad(p.number)} copied to ${pad(free)}.`,()=>{state.patternId=copyPattern(state.song,currentPattern(),free).id;})],
-    ['Cut and close the gap',rangeText(range),stop||range.error,()=>tally(n=>`${eventsText(n)} cut, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
+    ['Remove part, close the gap',rangeText(range),stop||range.error,()=>tally(n=>`${eventsText(n)} deleted, and the rest moved up.`,()=>cutAndMove(currentPattern(),range.left,range.right))],
     ['Insert empty space',rangeText(range),stop||range.error,()=>change('Empty space inserted.',()=>insertAndMove(currentPattern(),range.left,range.right))],
     ['Transform\u2026','by rules',stop,()=>openTransform('pattern')],
-    ['Clear the pattern','',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
+    ['Clear pattern','',stop,()=>change(`Pattern ${pad(p.number)} is empty. UNDO brings it back.`,
       ()=>{for(const track of currentPattern().tracks)clearTrack(state.song,currentPattern(),track.id);currentPattern().name='';})],
   ];
 }
@@ -2311,7 +2317,7 @@ function arrangeParts(){
     ['BETWEEN LOCATORS, ALL CHAINS',bars?'':`${placeText(left)} to ${placeText(right)}`],
     ['Repeat this part','the rest moves back',bars,timed('Part repeated.',()=>repeatTime(state.song,left,right))],
     ['Insert empty space','the rest moves back',bars,timed('Empty space inserted.',()=>insertTime(state.song,left,right))],
-    ['Cut and close the gap','the rest moves up',bars,timed('Part cut out, and the gap closed.',()=>cutTime(state.song,left,right))],
+    ['Remove part, close the gap','',bars,timed('Part taken out, and the gap closed.',()=>cutTime(state.song,left,right))],
   ];
 }
 function chainParts(){
@@ -2336,15 +2342,17 @@ function entryFunctionList(){
   return [
     [e?entryPlace(e):'NO ENTRY',e?entryName(song,e):''],
     ...entryActions(),
-    ['COPY ITS TRANSPOSE',e?signed(e.transpose||0):''],
-    ['To the next entry',next?entryPlace(next):'',shifted,()=>spread('transpose','TRANSPOSE copied.',false)],
-    ['To all that follow','',shifted,()=>spread('transpose','TRANSPOSE copied.',true)],
-    ['COPY ITS UPBEAT / CUT',e?formatPosition(song,entryOffset(e),state.grid):''],
-    ['To the next entry',next?entryPlace(next):'',moved,()=>spread('offset','UPBEAT / CUT copied.',false)],
-    ['To all that follow','',moved,()=>spread('offset','UPBEAT / CUT copied.',true)],
-    ...arrangeParts(),
-    ...chainParts(),
+    ['COPY ITS SETTINGS'],
+    ['TRANSPOSE to the next entry',e?signed(e.transpose||0):'',shifted,()=>spread('transpose','TRANSPOSE copied.',false)],
+    ['TRANSPOSE to all that follow','',shifted,()=>spread('transpose','TRANSPOSE copied.',true)],
+    ['UPBEAT / CUT to the next entry',e?formatPosition(song,entryOffset(e),state.grid):'',moved,()=>spread('offset','UPBEAT / CUT copied.',false)],
+    ['UPBEAT / CUT to all that follow','',moved,()=>spread('offset','UPBEAT / CUT copied.',true)],
+    ['WHOLE SONG'],
+    more('Arrange list','all chains',arrangeListRows),
   ];
+}
+function arrangeListRows(){
+  return [['ARRANGE LIST'],['Add pattern '+pad(currentPattern().number),'','',()=>$('appendPattern').click()],...arrangeParts(),...chainParts()];
 }
 function muteFunctionList(only=state.trackId){
   const song=state.song,e=currentEntry(),none=e?'':'Select an Arrange entry first.';
