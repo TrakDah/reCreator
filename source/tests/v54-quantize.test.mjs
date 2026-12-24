@@ -99,13 +99,18 @@ test('A ghost takes QUANTIZE from the track it ghosts',()=>{
   assert.equal(resolvedEvents(song,ghost)[0].tick,10);
 });
 
-test('GROOVE is stored but never applied',()=>{
-  const song=createDemo();
-  const track=song.patterns[0].tracks[0];
+test('GROOVE swings the off-beats, goes before QUANTIZE, and leaves what was played',()=>{
+  const song=createDemo(),track=song.patterns[0].tracks[0];
   assert.equal(trackGroove(track),null,'nothing by default');
-  track.groove='16 C';
-  assert.equal(trackGroove(track),'16 C','an imported value is kept');
-  track.events=[{id:'a',pitch:60,tick:10,length:48,velocity:90}];
-  assert.equal(resolvedEvents(song,track)[0].tick,10,'and changes no timing');
+  const at=(groove,...ticks)=>{track.groove=groove;track.events=ticks.map((tick,i)=>({id:'n'+i,pitch:60+i,tick,length:20,velocity:90}));return resolvedEvents(song,track).map(n=>n.tick);};
+  assert.deepEqual(at('16 C',0,48,96,144,190),[0,56,96,152,192],'58 % of a pair of sixteenths');
+  assert.deepEqual(at('8 C',0,96,192,300),[0,112,192,304],'and of a pair of eighths');
+  assert.deepEqual(at('16 A',10,50),[0,48],'50 % is straight');
+  assert.deepEqual(at('8-12',5,60,100,130,190),[0,64,96,128,192],'eighths and triplets at once');
+  assert.deepEqual(at('five',36,80,190),[38,77,192]);
+  assert.deepEqual(at('Free',5,50,60,64,70,90),[0,50,60,64,64,96],'played between straight and triplet, it stays');
+  assert.deepEqual(at('Us 3',10,50),[10,50],'one it does not know changes nothing');
+  track.quantize=192;assert.deepEqual(at('16 C',48),[56]);assert.equal(track.events[0].tick,48);
+  song.quantizeMode='capture';song.capture={range:24,strength:50};assert.deepEqual(at('16 C',48),[52],'half of the way');
   assert.ok(QUANTIZE_MODES.some(m=>m.id==='musical2'));
 });

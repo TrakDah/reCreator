@@ -339,8 +339,6 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 .statusbar .clock-cell output{justify-content:center}
 .statusbar .tempo-cell>div{gap:6px}
 
-#trackGroove:disabled{opacity:.55;cursor:not-allowed;color:var(--dim);
-  background:repeating-linear-gradient(135deg,#e2e6dc 0 5px,#d6dbcf 5px 10px)}
 .small-note{font-family:system-ui,sans-serif;font-size:12px;color:#4a5647;margin:10px 0 0}
 
 .track-status .hide-mark{color:#f1e8b2;font-size:15px;line-height:1;font-weight:bold}

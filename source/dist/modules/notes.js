@@ -1,4 +1,4 @@
-import {PPQ,barTicks,resolvedEvents,trackQuantize,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
+import {PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -42,7 +42,7 @@ function steps(song, track, ids) {
 }
 // Three of the quantize modes keep the Note Off where it was played, so there the
 // length counts from the played position instead of the heard one.
-const offStays = (song, track) => trackQuantize(track) > 1 && ['on', 'all', 'onoff'].includes(song.quantizeMode);
+const offStays = (song, track) => trackTimed(track) && ['on', 'all', 'onoff'].includes(song.quantizeMode);
 const reach = (stays, note, row) => Math.max(1, row.next - (stays ? note.tick : row.tick));
 
 export function forceLegato(song, track, ids) {
@@ -104,7 +104,7 @@ export function fixQuantize(song, track) {
 // Every note is moved by chance, at most `most` ticks either way. QUANTIZE would
 // pull the notes straight back, so it is written into them first.
 export function humanize(song, track, ids, most, end, random = Math.random) {
-  if (trackQuantize(track) > 1) fixQuantize(song, track);
+  if (trackTimed(track)) fixQuantize(song, track);
   let count = 0;
   for (const note of chosen(track, ids)) {
     const tick = Math.max(0, Math.min(end - 1, note.tick + Math.round((random() * 2 - 1) * most)));
@@ -113,7 +113,7 @@ export function humanize(song, track, ids, most, end, random = Math.random) {
   return count;
 }
 const SETTINGS = {
-  QUANTIZE: t => trackQuantize(t) > 1, DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
+  QUANTIZE: t => trackQuantize(t) > 1 && !grooveOf(t), GROOVE: t => Boolean(grooveOf(t)), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
   TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
   COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
 };

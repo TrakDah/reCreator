@@ -121,8 +121,32 @@ export const trackQuantize = track => {
   const value = Math.round(Number(track && track.quantize) || 1);
   return QUANTIZE_STEPS.some(s => s.ticks === value) ? value : 1;
 };
-// GROOVE is stored so an imported song keeps it, and is never applied here.
+// ---- Groove ---------------------------------------------------------------
+// The preset grooves of the manual, 17-11. Each is a list of places that repeats
+// after `period` ticks. A swing of 58 % puts the second of two notes 58 % of the
+// way through the pair.
+const swing = (pair, late) => ({period: pair, at: [0, pair / 2 + late]});
+const tuplet = n => ({period: PPQ, at: Array.from({length: n}, (_, i) => Math.round(i * PPQ / n))});
+const SWINGS = [['A', 0, '50'], ['B', 4, '54'], ['C', 8, '58'], ['D', 12, '62.5'], ['E', 16, '67'], ['F', 20, '71']];
+const swings = (name, pair, scale) => SWINGS.map(([letter, late, percent]) =>
+  ({id: `${name} ${letter}`, group: `SWING 1/${name}`, label: `1/${name}  ${percent} %`, ...swing(pair, late * scale)}));
+export const GROOVES = [
+  ...swings('16', 96, 1), ...swings('8', 192, 2),
+  {id: '8-12', group: 'STRAIGHT + TRIPLETS', label: '1/8 + 1/12', period: PPQ, at: [0, 64, 96, 128]},
+  {id: '1216', group: 'STRAIGHT + TRIPLETS', label: '1/16 + 1/12', period: PPQ, at: [0, 48, 64, 96, 128, 144]},
+  {id: 'five', group: 'ODD', label: '5 per beat', ...tuplet(5)},
+  {id: 'sept', group: 'ODD', label: '7 per beat', ...tuplet(7)},
+  {id: 'nine', group: 'ODD', label: '9 per beat', ...tuplet(9)},
+  // Off-beats played anywhere from straight to triplet stay as they were played.
+  {id: 'Free', group: 'SWING 1/16', label: '1/16  as played', period: 96, at: [0, 48, 64], free: [48, 64]},
+];
+// A straight swing is the same as QUANTIZE, so it is not offered twice.
+export const grooveOffered = groove => !/ A$/.test(groove.id);
 export const trackGroove = track => (track && track.groove) || null;
+export const grooveOf = track => GROOVES.find(g => g.id === trackGroove(track)) || null;
+// Whether QUANTIZE or GROOVE moves the notes of this track. They are two ways to
+// the same thing, and a groove goes first.
+export const trackTimed = track => trackQuantize(track) > 1 || Boolean(grooveOf(track));
 
 export function captureSettings(song, mode) {
   // The manual: full range at full strength is equivalent to Musical Quantize II.
@@ -135,18 +159,25 @@ export function captureSettings(song, mode) {
 }
 
 // One time position, moved towards the nearest step by at most `strength`, and
-// only if it started within `range` of it.
+// only if it started within `range` of it. `step` is a number of ticks or a groove.
 export function quantizeTick(tick, step, {range = CAPTURE_MAX, strength = 100} = {}) {
-  if (!(step > 1)) return tick;
-  const ideal = Math.round(tick / step) * step;
+  if (!step?.at && !(step > 1)) return tick;
+  const ideal = step.at ? groovePlace(tick, step) : Math.round(tick / step) * step;
   if (Math.abs(ideal - tick) > range) return tick;
   return Math.round(tick + (ideal - tick) * (strength / 100));
+}
+
+// The nearest place of a groove. Halfway between two, the later one wins, as with a step.
+function groovePlace(tick, {period, at, free}) {
+  const from = Math.floor(tick / period) * period, inside = tick - from;
+  if (free && inside >= free[0] && inside <= free[1]) return tick;
+  return from + [...at, period].reduce((best, x) => Math.abs(x - inside) <= Math.abs(best - inside) ? x : best);
 }
 
 // Returns fresh {tick,length} for each event. The originals are never touched.
 export function quantizeEvents(events, {step = 1, mode = 'musical2', range, strength} = {}) {
   const settings = {range: range ?? CAPTURE_MAX, strength: strength ?? 100};
-  if (!(step > 1)) return events.map(e => ({...e}));
+  if (!step?.at && !(step > 1)) return events.map(e => ({...e}));
   const moved = events.map(event => {
     const tick = quantizeTick(event.tick, step, settings);
     let length = event.length;
@@ -176,8 +207,8 @@ export function quantizeEvents(events, {step = 1, mode = 'musical2', range, stre
 // A ghost takes QUANTIZE, GROOVE and LOOP from the track it ghosts.
 export function resolvedEvents(song, track) {
   const owner = loopOwner(song, track);
-  const step = trackQuantize(owner);
-  if (step <= 1) return eventsOf(song, track);
+  if (!trackTimed(owner)) return eventsOf(song, track);
+  const step = grooveOf(owner) || trackQuantize(owner);
   const mode = (song && song.quantizeMode) || 'musical2';
   return quantizeEvents(eventsOf(song, track), {step, mode, ...captureSettings(song, mode)});
 }
