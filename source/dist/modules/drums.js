@@ -29,6 +29,13 @@ export function setPlays(song, port, channel, pitch, to) {
   if (!Object.keys(map).length) delete all[key];
   if (!Object.keys(all).length) delete song.plays;
 }
+// What one note in played, another note in of the channel plays from now on. A place
+// that the other one had goes the other way, so no two notes in end up in one by this.
+export function tradePlays(song, port, channel, from, to) {
+  const map = song.plays?.[channelKey(port, channel)] || {}, a = map[from] || null, b = map[to] || null;
+  setPlays(song, port, channel, from, b);
+  setPlays(song, port, channel, to, a);
+}
 // ---- what a name says ------------------------------------------------------------
 const DRUM_WORDS = /open|(^|[^a-z])oh|pedal|hi.?hat|hard.?hat|(^|[^a-z])hh|(^|[^a-z])(hats?|ride|toms?)($|[^a-z])|clap|kn[aä]pp|snap|rim|stick|crash|cymb|tamb|cow|shak|marac|snare|sd|kick|bdrum|bass.?dr|bd/i;
 

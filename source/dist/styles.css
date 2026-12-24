@@ -632,11 +632,12 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #drumsList{max-height:62vh;overflow:auto}
 .drums-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;min-height:26px}
 .drums-foot p{margin:0}
-.drum-row{display:grid;grid-template-columns:30px minmax(0,1fr) 34px 34px 18px 64px 64px;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--soft);font-size:13px}
+.drum-row{display:grid;grid-template-columns:30px minmax(0,1fr) 34px 58px 18px 64px 64px;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--soft);font-size:13px}
 .drum-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drum-row small{color:var(--dim);font-size:12px}
 .drum-row b small{font-weight:normal;margin-left:6px}
-.drum-row strong{font-size:13px;font-weight:normal}
+.drum-row [data-in]{font-size:12px;white-space:nowrap}
+.drum-row strong{padding-left:6px;font-size:13px;font-weight:normal}
 .drum-row i{font-style:normal;color:var(--dim);text-align:center}
 .drum-in,.drum-out{grid-column:span 2;white-space:nowrap}
 .drum-row button{min-height:24px;padding:0;font-size:11px}

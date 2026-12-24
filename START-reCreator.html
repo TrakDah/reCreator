@@ -640,11 +640,12 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #drumsList{max-height:62vh;overflow:auto}
 .drums-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;min-height:26px}
 .drums-foot p{margin:0}
-.drum-row{display:grid;grid-template-columns:30px minmax(0,1fr) 34px 34px 18px 64px 64px;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--soft);font-size:13px}
+.drum-row{display:grid;grid-template-columns:30px minmax(0,1fr) 34px 58px 18px 64px 64px;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--soft);font-size:13px}
 .drum-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drum-row small{color:var(--dim);font-size:12px}
 .drum-row b small{font-weight:normal;margin-left:6px}
-.drum-row strong{font-size:13px;font-weight:normal}
+.drum-row [data-in]{font-size:12px;white-space:nowrap}
+.drum-row strong{padding-left:6px;font-size:13px;font-weight:normal}
 .drum-row i{font-style:normal;color:var(--dim);text-align:center}
 .drum-in,.drum-out{grid-column:span 2;white-space:nowrap}
 .drum-row button{min-height:24px;padding:0;font-size:11px}
@@ -658,7 +659,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v70</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v71</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -1942,6 +1943,13 @@ function setPlays(song, port, channel, pitch, to) {
   if (!Object.keys(map).length) delete all[key];
   if (!Object.keys(all).length) delete song.plays;
 }
+// What one note in played, another note in of the channel plays from now on. A place
+// that the other one had goes the other way, so no two notes in end up in one by this.
+function tradePlays(song, port, channel, from, to) {
+  const map = song.plays?.[channelKey(port, channel)] || {}, a = map[from] || null, b = map[to] || null;
+  setPlays(song, port, channel, from, b);
+  setPlays(song, port, channel, to, a);
+}
 // ---- what a name says ------------------------------------------------------------
 const DRUM_WORDS = /open|(^|[^a-z])oh|pedal|hi.?hat|hard.?hat|(^|[^a-z])hh|(^|[^a-z])(hats?|ride|toms?)($|[^a-z])|clap|kn[aä]pp|snap|rim|stick|crash|cymb|tamb|cow|shak|marac|snare|sd|kick|bdrum|bass.?dr|bd/i;
 
@@ -1976,7 +1984,7 @@ function stepPlace(x, steps) {
   return {port: PORTS[Math.floor(n / 16)], channel: n % 16};
 }
 
-return {tracksOn,keysOf,setPlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace};
+return {tracksOn,keysOf,setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace};
 })();
 modules["tempo"] = (()=>{
 const {PPQ,songTicks} = modules["model"];
@@ -5321,7 +5329,7 @@ const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
 const {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
 const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} = modules["hyper"];
-const {setPlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} = modules["drums"];
+const {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} = modules["drums"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
@@ -7172,7 +7180,8 @@ function popup(x,y,label,rows,tallest=null){
     e.preventDefault();
     buttons[(buttons.indexOf(document.activeElement)+step+buttons.length)%buttons.length].focus();
   });
-  document.body.append(box);
+  // An open window lies above all else on the page, so its menus belong inside it.
+  ([...document.querySelectorAll('dialog[open]')].at(-1)||document.body).append(box);
   if(tallest)box.style.maxHeight=`${tallest}px`;
   box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
   box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
@@ -9247,23 +9256,39 @@ rightClick($('hyperNames'),e=>{
 // old gear, and the channel and note it plays now.
 const drumById=id=>drumsOf(state.song).find(d=>drumKey(d)===id);
 const drumNow=d=>playsAs(state.song,d.port,d.channel,d.pitch);
+// The rows stay where they are when another note in is chosen for one.
+let drumRows=[];
 function openDrums(first=null){
+  drumRows=[];
   drawDrums();if(!$('drumsDialog').open)$('drumsDialog').showModal();
   if(first)$('drumsList').querySelector(`[data-drum="${first}"]`)?.scrollIntoView({block:'center'});
 }
 function drawDrums(){
-  const drums=drumsOf(state.song),open=currentTrack();
+  const found=drumsOf(state.song),open=currentTrack(),keys=found.map(drumKey);
+  drumRows=[...drumRows.filter(k=>keys.includes(k)),...keys.filter(k=>!drumRows.includes(k))];
+  const drums=drumRows.map(k=>found[keys.indexOf(k)]);
   const here=new Set(open.events.map(n=>drumKey({port:open.port||'A',channel:open.channel,pitch:clamp(n.pitch+(open.transpose||0),0,127)})));
   $('drumsList').innerHTML=drums.length?'<div class="drum-row drum-legend"><span></span><span>DRUM</span><span class="drum-in">NOTE IN</span><span></span><span class="drum-out">NOTE OUT</span></div>'+drums.map(d=>{
     // One track may play two drums, such as HH+OH: the hits tell its rows apart.
     const twin=drums.some(x=>x!==d&&x.name===d.name&&x.port===d.port&&x.channel===d.channel);
     const id=drumKey(d),name=esc(d.name);
     return `<div class="drum-row${here.has(id)?' here':''}" data-drum="${id}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button>`+
-      `<b title="${name}">${name}${twin?` <small>${d.count} hit${d.count===1?'':'s'}</small>`:''}</b><small title="${esc(d.label)}">${placeName(d)}</small><strong>${noteName(d.pitch)}</strong><i aria-hidden="true">\u2192</i>`+
+      `<b title="${name}">${name}${twin?` <small>${d.count} hit${d.count===1?'':'s'}</small>`:''}</b><small title="${esc(d.label)}">${placeName(d)}</small>${drums.some(x=>x!==d&&x.port===d.port&&x.channel===d.channel)?`<button data-in aria-label="Note in of ${name}" title="Choose which note in goes out here">${noteName(d.pitch)} \u25bc</button>`:`<strong>${noteName(d.pitch)}</strong>`}<i aria-hidden="true">\u2192</i>`+
       `<input data-to="place" size="4" aria-label="New MIDI channel of ${name}" title="Port and channel, such as C1. Type it or turn the wheel"><input data-to="pitch" size="4" aria-label="New note of ${name}" title="A note such as G3, or its number. Type it or turn the wheel"></div>`;
   }).join(''):'<p class="small-note">No drums found. + CHANNEL shows the drums of a channel.</p>';
   for(const d of drums)showDrum(d);
+  for(const button of $('drumsList').querySelectorAll('[data-in]'))dropDown(button,()=>notesIn(drumById(button.closest('[data-drum]').dataset.drum)));
   drumPorts();
+}
+// The notes in of its channel. The one chosen goes where this row sends, and only that one.
+function notesIn(d){
+  return drumsOf(state.song).filter(x=>x.port===d.port&&x.channel===d.channel).sort((a,b)=>a.pitch-b.pitch).map(x=>
+    [noteName(x.pitch),`${x.name}, ${x.count} hit${x.count===1?'':'s'}`,x.pitch===d.pitch?'chosen here':'',()=>{
+      const mine=drumKey(d),other=drumKey(x);
+      change(`${noteName(x.pitch)} on ${placeName(x)} goes out here.`,()=>tradePlays(state.song,d.port,d.channel,d.pitch,x.pitch),false,true);
+      drumRows=drumRows.map(k=>k===mine?other:k===other?mine:k);
+      drawDrums();$('drumsList').querySelector(`[data-drum="${other}"] [data-in]`)?.focus();if(!engine.playing)hearDrum(drumById(other));
+    }]);
 }
 function showDrum(d){
   const now=drumNow(d),row=$('drumsList').querySelector(`[data-drum="${drumKey(d)}"]`);if(!row)return;

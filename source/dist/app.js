@@ -4,7 +4,7 @@ import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
 import {inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
-import {setPlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
+import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
@@ -1855,7 +1855,8 @@ function popup(x,y,label,rows,tallest=null){
     e.preventDefault();
     buttons[(buttons.indexOf(document.activeElement)+step+buttons.length)%buttons.length].focus();
   });
-  document.body.append(box);
+  // An open window lies above all else on the page, so its menus belong inside it.
+  ([...document.querySelectorAll('dialog[open]')].at(-1)||document.body).append(box);
   if(tallest)box.style.maxHeight=`${tallest}px`;
   box.style.left=`${Math.max(4,Math.min(x,innerWidth-box.offsetWidth-8))}px`;
   box.style.top=`${Math.max(4,Math.min(y,innerHeight-box.offsetHeight-8))}px`;
@@ -3930,23 +3931,39 @@ rightClick($('hyperNames'),e=>{
 // old gear, and the channel and note it plays now.
 const drumById=id=>drumsOf(state.song).find(d=>drumKey(d)===id);
 const drumNow=d=>playsAs(state.song,d.port,d.channel,d.pitch);
+// The rows stay where they are when another note in is chosen for one.
+let drumRows=[];
 function openDrums(first=null){
+  drumRows=[];
   drawDrums();if(!$('drumsDialog').open)$('drumsDialog').showModal();
   if(first)$('drumsList').querySelector(`[data-drum="${first}"]`)?.scrollIntoView({block:'center'});
 }
 function drawDrums(){
-  const drums=drumsOf(state.song),open=currentTrack();
+  const found=drumsOf(state.song),open=currentTrack(),keys=found.map(drumKey);
+  drumRows=[...drumRows.filter(k=>keys.includes(k)),...keys.filter(k=>!drumRows.includes(k))];
+  const drums=drumRows.map(k=>found[keys.indexOf(k)]);
   const here=new Set(open.events.map(n=>drumKey({port:open.port||'A',channel:open.channel,pitch:clamp(n.pitch+(open.transpose||0),0,127)})));
   $('drumsList').innerHTML=drums.length?'<div class="drum-row drum-legend"><span></span><span>DRUM</span><span class="drum-in">NOTE IN</span><span></span><span class="drum-out">NOTE OUT</span></div>'+drums.map(d=>{
     // One track may play two drums, such as HH+OH: the hits tell its rows apart.
     const twin=drums.some(x=>x!==d&&x.name===d.name&&x.port===d.port&&x.channel===d.channel);
     const id=drumKey(d),name=esc(d.name);
     return `<div class="drum-row${here.has(id)?' here':''}" data-drum="${id}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button>`+
-      `<b title="${name}">${name}${twin?` <small>${d.count} hit${d.count===1?'':'s'}</small>`:''}</b><small title="${esc(d.label)}">${placeName(d)}</small><strong>${noteName(d.pitch)}</strong><i aria-hidden="true">\u2192</i>`+
+      `<b title="${name}">${name}${twin?` <small>${d.count} hit${d.count===1?'':'s'}</small>`:''}</b><small title="${esc(d.label)}">${placeName(d)}</small>${drums.some(x=>x!==d&&x.port===d.port&&x.channel===d.channel)?`<button data-in aria-label="Note in of ${name}" title="Choose which note in goes out here">${noteName(d.pitch)} \u25bc</button>`:`<strong>${noteName(d.pitch)}</strong>`}<i aria-hidden="true">\u2192</i>`+
       `<input data-to="place" size="4" aria-label="New MIDI channel of ${name}" title="Port and channel, such as C1. Type it or turn the wheel"><input data-to="pitch" size="4" aria-label="New note of ${name}" title="A note such as G3, or its number. Type it or turn the wheel"></div>`;
   }).join(''):'<p class="small-note">No drums found. + CHANNEL shows the drums of a channel.</p>';
   for(const d of drums)showDrum(d);
+  for(const button of $('drumsList').querySelectorAll('[data-in]'))dropDown(button,()=>notesIn(drumById(button.closest('[data-drum]').dataset.drum)));
   drumPorts();
+}
+// The notes in of its channel. The one chosen goes where this row sends, and only that one.
+function notesIn(d){
+  return drumsOf(state.song).filter(x=>x.port===d.port&&x.channel===d.channel).sort((a,b)=>a.pitch-b.pitch).map(x=>
+    [noteName(x.pitch),`${x.name}, ${x.count} hit${x.count===1?'':'s'}`,x.pitch===d.pitch?'chosen here':'',()=>{
+      const mine=drumKey(d),other=drumKey(x);
+      change(`${noteName(x.pitch)} on ${placeName(x)} goes out here.`,()=>tradePlays(state.song,d.port,d.channel,d.pitch,x.pitch),false,true);
+      drumRows=drumRows.map(k=>k===mine?other:k===other?mine:k);
+      drawDrums();$('drumsList').querySelector(`[data-drum="${other}"] [data-in]`)?.focus();if(!engine.playing)hearDrum(drumById(other));
+    }]);
 }
 function showDrum(d){
   const now=drumNow(d),row=$('drumsList').querySelector(`[data-drum="${drumKey(d)}"]`);if(!row)return;

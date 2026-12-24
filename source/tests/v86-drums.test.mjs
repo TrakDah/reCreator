@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {compile,createPattern,portsInUse,studioRows,repatchChannel,playsAs,addEntry,setChannelFixed} from '../dist/modules/model.js';
 import {createDemo} from '../dist/modules/demo.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
-import {setPlays,drumsOf,isDrumChannel,placeName,readPlace,stepPlace} from '../dist/modules/drums.js';
+import {setPlays,tradePlays,drumsOf,isDrumChannel,placeName,readPlace,stepPlace} from '../dist/modules/drums.js';
 
 function made(){
   const song=createDemo();song.patterns=[createPattern(1)];song.arrangement=[];addEntry(song,'p1','A',0);
@@ -51,4 +51,12 @@ test('Port and channel are one value: typed, and stepped on into the next port',
   for(const bad of ['G1','B0','B17','15','B'])assert.equal(readPlace(bad),null,bad);
   const step=(text,n)=>placeName(stepPlace(readPlace(text),n));
   assert.deepEqual([step('B16',1),step('C1',-1),step('A1',-1),step('F16',5)],['C1','B16','A1','F16']);
+});
+
+test('Another note in can be chosen for a place, and only that one goes there',()=>{
+  const {song}=made(),to={port:'C',channel:0,pitch:60};setPlays(song,'B',14,67,to);
+  tradePlays(song,'B',14,67,43);assert.equal(heard(song),'B15:67 B15:67 B14:55 C1:60');
+  setPlays(song,'B',14,67,{port:'C',channel:1,pitch:62});tradePlays(song,'B',14,67,43);
+  assert.equal(heard(song),'C1:60 C1:60 B14:55 C2:62');
+  tradePlays(song,'B',14,67,67);assert.equal(heard(song),'C1:60 C1:60 B14:55 C2:62','the same note changes nothing');
 });
