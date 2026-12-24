@@ -85,3 +85,12 @@ test('The program change is scheduled before the note it applies to',()=>{
   assert.ok(program.at<noteOn.at,'program arrives first');
   assert.equal(program.bytes[1],126,'and carries Applause');
 });
+
+test('A key struck again and again is always let go before the next stroke',()=>{
+  const port=fakePort('1','Synth'),out=attach(new MidiOut(),port);out.select('1');port.sent.length=0;
+  // Sixteenths at 104 BPM, end to end: the sums round differently for each.
+  const step=60/104/4,start=performance.now()/1000+1;
+  for(let i=0;i<256;i++)out.play({channel:0,pitch:48,velocity:90,sendProgram:false},(start+i*step)*1000,((i+1)*step-i*step)*1000);
+  const on=port.sent.filter(m=>m.bytes[0]===0x90),off=port.sent.filter(m=>m.bytes[0]===0x80);
+  for(let i=1;i<on.length;i++){const gap=on[i].at-off[i-1].at;assert.ok(gap>2&&gap<4,`stroke ${i}: ${gap}`);}
+});

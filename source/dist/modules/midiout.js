@@ -10,6 +10,9 @@ import {controlBytes} from './model.js';
 
 export const DRUM_CHANNEL = 9;
 const PROGRAM_LEAD = 8; // ms
+// A note lets go this long before its end. Of a key struck again right there, the
+// Note Off could otherwise arrive after the new Note On, and silence it.
+const OFF_LEAD = 3; // ms
 // How late notes came back: the extremes, and how many at each tenth of a ms.
 const noFigures = () => ({ count: 0, least: Infinity, most: -Infinity, steps: new Map() });
 
@@ -166,7 +169,7 @@ export class MidiOut {
       back.waiting.push({ key: channel << 7 | pitch, at });
       if (back.waiting.length > 500) back.waiting.shift();
     }
-    device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration));
+    device.send([0x80 | channel, pitch, 0], at + Math.max(20, duration - OFF_LEAD));
   }
 
   setProgram(device, channel, note, at) {
