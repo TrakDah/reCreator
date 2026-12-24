@@ -1776,7 +1776,8 @@ const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]]
 
 // RIGHT-CLICK. The menu of whatever is under the pointer, which it selects first.
 // All functions live here. A menu is about one thing only, so that no word in it
-// stands twice: the pattern has its own menu, and so has the arrange list. It leaves out what cannot be done just now, and also
+// stands twice: the pattern has its own menu, and so has the arrange list. What has a
+// button or a click of its own, such as SOLO, HIDE or a name, is not here. It leaves out what cannot be done just now, and also
 // cut, copy and paste, which everybody has in the fingers as Ctrl X, C and V. In a
 // text field the browser keeps its own menu.
 // The rows that can be done, and the headings that still have something under them.
@@ -1844,18 +1845,13 @@ rightClick($('matrix'),e=>{
 });
 function trackMenu(){
   const t=currentTrack(),free=slotIsFree(t),empty=free?'empty':'',ghost=ghostSource(state.song,t);
-  const cell=()=>$('trackList').querySelector('.track-row.selected [data-edit-name]');
   const range=locatorRange(),none=trackHasEvents(t)?'':'This track has no events of its own.';
   const own=()=>currentTrack();
   return [
     [`TRACK ${pad(t.id)}`,t.name||(free?'empty':'')],
-    ['Rename','','',()=>editTrackName(cell())],
-    [state.solo?'Solo off':'Solo','O',empty,()=>$('soloTrack').click()],
-    [trackHidden(t)?'Show':'Hide','H',empty,()=>toggleHide()],
     ['Copy bars\u2026','one or more tracks',empty,openSegment],
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
-    ['Clear track','Delete',empty,clearSelectedTrack],
     ['BETWEEN LOCATORS',rangeText(range)],
     ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
     ['Keep only this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
@@ -2299,11 +2295,9 @@ function entryActions(){
   const stop=none||(patternOf(song,e.patternId).number===0?'Pattern 00 is the stop marker.':'');
   const beside=e&&chainBeside(song,e),chain=e?.chain||'A',next=e&&nextInChain(song,e);
   return [
-    ['Rename','',none,()=>editEntryName(entryNameCell(),state.entryId)],
     ['Duplicate','after itself',stop,()=>change('Entry duplicated.',()=>{state.entryId=duplicateEntry(state.song,state.entryId).id;})],
     [`Copy to chain ${beside?beside.toLowerCase():'\u2014'}, same bar`,'Insert',stop||(beside?'':'All four chains have an entry here.'),entryBeside],
     ['Clear its set length','plays to its own end',none||(e.length?'':'It has none.'),()=>change('The entry plays to its own end.',()=>{delete currentEntry().length;})],
-    ['Remove','Delete',none,removeEntry],
     ['Remove, close the gap','',none||(next?'':'Nothing follows on this chain.'),()=>change('Entry removed, and the gap closed.',()=>{
       const gone=currentEntry(),then=removeAndClose(state.song,gone);state.entryId=then?.id??null;})],
   ];

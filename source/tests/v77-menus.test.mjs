@@ -29,7 +29,8 @@ test('Right-click on an entry selects it and offers only what can be done',()=>a
   assert.ok(h.right(h.rows()[1]));assert.ok(h.rows()[1].classList.contains('selected'));
   assert.ok(h.menu().includes('Duplicate'));for(const row of ['Cut','Copy','Paste after it'])assert.ok(!h.menu().includes(row),'Ctrl X, C and V do that');assert.ok(!h.menu().includes('Repeat this part'));h.pick('Arrange list');assert.ok(h.menu().includes('Repeat this part'));h.right(h.rows()[1]);
   h.pick('Duplicate');assert.equal(h.rows().length,count+1);h.$('undo').click();
-  h.right(h.rows()[0]);h.pick('Rename');assert.ok(h.d.querySelector('.arr-name-edit'));
+  h.right(h.rows()[0]);for(const row of ['Rename','Remove'])assert.ok(!h.menu().includes(row),'a click on the name, and Delete');h.key('Escape');
+  h.click(h.rows()[0]);h.click(h.rows()[0].querySelector('[data-name-edit]'));assert.ok(h.d.querySelector('.arr-name-edit'));
   assert.equal(h.right(h.d.querySelector('.arr-name-edit')),false,'a text field keeps the browser menu');
 }));
 test('Delete, Insert and the clipboard follow the panel that was used last',()=>app(h=>{
@@ -41,9 +42,9 @@ test('Delete, Insert and the clipboard follow the panel that was used last',()=>
   h.click(h.track(1));h.key('Delete');assert.equal(h.notes(),0);assert.equal(h.rows().length,count);
 }));
 test('Right-click on a track and on the mutes',()=>app(h=>{
-  h.right(h.track(1));assert.ok(h.track(1).classList.contains('selected'));h.pick('Hide');assert.match(h.said(),/hidden/);
-  h.right(h.track(1));assert.ok(h.menu().includes('Show'));h.pick('Clear track');assert.equal(h.notes(),0);h.$('undo').click();
-  h.right(h.track(9));assert.ok(!h.menu().includes('Clear track'),'an empty track has nothing to clear');h.pick('Pattern 01');assert.ok(h.menu().includes('Clear pattern'));
+  h.right(h.track(1));assert.ok(h.track(1).classList.contains('selected'));for(const row of ['Rename','Solo','Hide','Clear track'])assert.ok(!h.menu().includes(row),row+' has its own place');
+  h.pick('Empty this part');assert.equal(h.notes(),0);h.$('undo').click();
+  h.right(h.track(9));assert.ok(!h.menu().includes('Copy bars\u2026'),'an empty track has nothing to copy');h.pick('Pattern 01');assert.ok(h.menu().includes('Clear pattern'));
   h.key('Escape');h.right(h.$('patternNumber').parentElement);assert.ok(!h.menu().includes('Rename'),'beside the tracks: the pattern alone');assert.ok(h.menu().includes('Clear pattern'));
   h.click(h.rows()[0]);h.right(h.d.querySelector('[data-mute="3"]'));h.pick('Only track 03');
   assert.deepEqual([...h.d.querySelectorAll('#muteStrip [aria-pressed=false]')].map(x=>x.dataset.mute),['3']);
@@ -55,6 +56,10 @@ test('A menu is about one thing: no row stands twice, and the pattern is not in 
     assert.equal(new Set(verbs).size,verbs.length,verbs.join());
   }
 }));
+test('Pointing at a pressed button does not take away its dark face',()=>{
+  const css=readFileSync(new URL('../dist/styles.css',import.meta.url),'utf8');
+  assert.match(css,/button:hover:not\(:disabled\)\{background-image:/);
+});
 test('Right-click on notes in the list; Escape closes the menu',()=>app(h=>{
   const count=h.notes(),row=()=>h.d.querySelector('#eventRows [data-note]');
   h.right(row());h.pick('Delete');assert.equal(h.notes(),count-1);h.$('undo').click();
