@@ -99,3 +99,13 @@ test('a player who falls behind the beat is still understood',()=>{
   const wrong=by('1216C',played).flatMap((t,i)=>t===meant[i]?[]:[`${played[i]}: ${t}`]);
   assert.ok(wrong.length<=1,wrong.join(', '));
 });
+test('three notes spread over a bar or half of it are triplets',()=>{
+  // Played by hand: four quarters, then three notes over the next bar, twice.
+  const played=[1,197,368,564,770,1037,1279,1527,1743,1915,2115,2295,2539,2827];
+  const meant=[0,192,384,576,768,1024,1280,1536,1728,1920,2112,2304,2560,2816];
+  for(const set of ['1216','1216C','1224','All','Joha'])assert.deepEqual(by(set,played),meant,set);
+  assert.deepEqual(by('All',[0,128,256,384,512,640]),[0,128,256,384,512,640]);
+  // 3 + 2 + 3 sixteenths, dotted quarters and plain quarters stay what they are.
+  for(const at of [[0,144,240,384],[0,288,576],[0,192,384,576]])assert.deepEqual(by('1216',at),at);
+  assert.ok(!by('1624',played).includes(1280),'a set without 1/12 does not look for them');
+});

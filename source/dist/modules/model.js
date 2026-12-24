@@ -274,6 +274,11 @@ function groovePlace(tick, {period, at, free}) {
 // A finer grid is always nearer to the notes, so it has to earn its place: every note
 // costs the logarithm of the number of places it could have had, and what it is off by
 // against a spread of LOOSE ticks. Notes that would fall together cost extra.
+// Three notes spread evenly over two or four beats, which is one or none in most beats, so
+// no beat can tell by itself. Each has the ticks it may be loose by, and what it costs:
+// over two beats it is easily mistaken for 1/16 played 3 + 2 + 3.
+const WIDE = [{beats: 4, loose: 12, bias: 1.5}, {beats: 2, loose: 8, bias: 4}].map(w => ({...w, parts: 3 / w.beats}));
+const WIDE_EARLY = 24;
 // How far around a note its lateness is looked for, the most of it that counts, how many
 // notes on the beat it is weighed against, and how many times it is worked out.
 const LEAN_SPAN = PPQ * 2, MOST_LEAN = 14, STEADY = 1, TURNS = 2;
@@ -308,14 +313,29 @@ function adaptivePlaces(ticks, grids) {
     const second = cover(notes.filter(at => at + EARLY >= half), half, length / 2), price = first.price + second.price;
     return best && best.price <= price ? best : {price, segments: [...first.segments, ...second.segments]};
   };
+  const wideTriplets = notes => {
+    const spanOf = (at, w) => Math.floor((at + WIDE_EARLY) / (PPQ * w.beats)), taken = new Map();
+    if (grids.some(g => g.parts === 3)) for (const w of WIDE) {
+      const spans = new Map();
+      for (const at of notes) spans.set(spanOf(at, w), [...(spans.get(spanOf(at, w)) || []), at]);
+      for (const [span, own] of spans) {
+        if (own.length !== 3 || new Set(own.map(at => nearest(at, w))).size !== 3) continue;
+        const price = w.bias + own.reduce((sum, at) => sum + (at - nearest(at, w)) ** 2 / (2 * w.loose ** 2), 0);
+        const beatOf = at => Math.floor((at + EARLY) / PPQ), beats = new Set(own.map(beatOf));
+        const apart = [...beats].reduce((sum, beat) => sum + cover(own.filter(at => beatOf(at) === beat), beat * PPQ, PPQ).price, 0);
+        if (price < apart) taken.set(`${w.beats}/${span}`, w);
+      }
+    }
+    return at => WIDE.map(w => taken.get(`${w.beats}/${spanOf(at, w)}`)).find(Boolean);
+  };
   const search = notes => {
     const beats = new Map();
     for (const at of notes) {
       const beat = Math.floor((at + EARLY) / PPQ);
       beats.set(beat, [...(beats.get(beat) || []), at]);
     }
-    const found = new Map([...beats].map(([beat, own]) => [beat, cover(own, beat * PPQ, PPQ).segments]));
-    return at => found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual;
+    const found = new Map([...beats].map(([beat, own]) => [beat, cover(own, beat * PPQ, PPQ).segments])), wide = wideTriplets(notes);
+    return at => wide(at) || found.get(Math.floor((at + EARLY) / PPQ))?.find(s => at + EARLY < s.to)?.grid || usual;
   };
   // Who plays behind the beat for a while is late with every note. So how late or early
   // the notes around it are is taken off each one, and the search is made again.
