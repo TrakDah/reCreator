@@ -653,3 +653,8 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .drum-row input.changed{color:var(--ink);font-weight:bold;border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
 .drum-row.drum-legend{position:sticky;top:0;z-index:1;background:var(--paper);font-size:10.5px;color:var(--dim)}
 .drum-row.here{background:var(--accent-light)}
+
+#notesDialog{max-width:none;width:fit-content}
+#notesText{display:block;box-sizing:border-box;max-width:calc(100vw - 80px);max-height:60vh;padding:10px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:14px/1.5 var(--mono);white-space:pre;overflow:auto;resize:both}
+#notesButton{position:relative}
+#notesButton.written::after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--accent)}

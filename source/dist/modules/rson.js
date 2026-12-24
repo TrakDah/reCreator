@@ -57,6 +57,8 @@ function validate(project){
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }
+ spot='notes';
+ if(s.notes!==undefined&&(typeof s.notes!=='string'||s.notes.length>20000))fail();
  spot='tempo changes';
  if(s.tempos!==undefined&&(!Array.isArray(s.tempos)||s.tempos.some((t,i)=>!object(t)||!Number.isSafeInteger(t.tick)||(i>0&&t.tick<=s.tempos[i-1].tick)||
     !Number.isFinite(t.bpm)||t.bpm<1||t.bpm>1000||(t.glide!==undefined&&typeof t.glide!=='boolean'))))fail();

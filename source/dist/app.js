@@ -176,7 +176,7 @@ function markSelection(){
 function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
 function render(){
-  normalizeSelection();showTempo();
+  normalizeSelection();showTempo();$('notesButton').classList.toggle('written',Boolean(state.song.notes));
   renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();
 }
 function renderArrange(){
@@ -438,7 +438,8 @@ let paused=false;
 function stopPlayback(){
   paused=false;
   if(engine.playing){engine.pause();engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
-  engine.seek(0);
+  // A second STOP is also the way out of a bend or a pedal that hangs.
+  engine.seek(0);midiOut.resetControls();
   if(state.arrangeCatch&&state.scope==='arrange'){
     const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
       .sort((a,b)=>entryFrom(a)-entryFrom(b)||CHAINS.indexOf(a.chain)-CHAINS.indexOf(b.chain)).pop();
@@ -2393,6 +2394,27 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();openTransform();
 });
 
+// NOTES about the song, the notepad of the manual (21-7). They are saved with it, and
+// those of a .SON file come along. What is written counts when the window closes.
+function openNotes(){
+  $('notesText').value=state.song.notes||'';
+  if(!$('notesDialog').open)$('notesDialog').showModal();
+  $('notesText').focus();$('notesText').setSelectionRange(0,0);$('notesText').scrollTop=0;
+}
+function keepNotes(){
+  const text=$('notesText').value.trimEnd();
+  if(text!==(state.song.notes||''))change('Notes changed.',()=>{if(text)state.song.notes=text;else delete state.song.notes;},false,true);
+}
+// As on the Atari, notes that begin with ! open along with the song.
+function showWantedNotes(){if(state.song.notes?.startsWith('!'))openNotes();}
+$('notesButton').onclick=openNotes;
+$('notesClose').onclick=()=>$('notesDialog').close();
+$('notesDialog').addEventListener('close',keepNotes);
+document.addEventListener('keydown',e=>{
+  if(!e.altKey||e.ctrlKey||e.metaKey||e.code!=='KeyN'||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea'))return;
+  e.preventDefault();openNotes();
+});
+
 // ARRANGE FUNCTIONS, chapter 20 of the manual.
 const entryPlace=e=>`P${pad(patternOf(state.song,e.patternId).number)} at bar ${Number((entryFrom(e)/barTicks(state.song)+1).toFixed(3))}, chain ${e.chain.toLowerCase()}`;
 function entryBeside(){
@@ -3480,6 +3502,7 @@ $('sonFile').onchange=async e=>{
     line('MIDI ports used',r.ports.join(', '),
       `${r.portPlan.pairs} channels in use; connect the ports in MIDI STUDIO`),
     line('Channel names',r.channelNames||'none',r.channelNames?'amber until you keep or change them in MIDI STUDIO':''),
+    line('Notes in the notepad',r.notepad?'yes':'none',r.notepad?'open them with Notes':''),
     line('Pre-roll',r.preRollBars?`${r.preRollBars} bar`:'none','a bar before 1, for setup data'),
     line('Stop marker',r.stopMarker?'yes':'no','pattern 00 ends the song'),
     line('Per-occurrence mutes',`${r.mutes.rows-r.mutes.all_on} of ${r.mutes.rows}`,
@@ -3517,7 +3540,7 @@ $('sonOpen').onclick=()=>{
     state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
     reserveSongIds(state.song);
   });
-  setSessionName(loaded.report.name);
+  setSessionName(loaded.report.name);showWantedNotes();
 };
 $('openRson').onclick=async()=>{
   if(!window.showOpenFilePicker)return $('rsonFile').click();
@@ -3543,7 +3566,7 @@ async function openSong(file,handle=null){
       state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
       reserveSongIds(state.song);
     });
-    engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();
+    engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();showWantedNotes();
   }catch(err){message('Open failed: '+err.message);}
 }
 $('exportMidi').onclick=async()=>{
@@ -4137,7 +4160,7 @@ function startSong(){
 }
 // The setup is all but the music: an empty pattern with the tracks of this one.
 function setupOnly(song,pattern){
-  const {title,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
+  const {title,notes,patterns,arrangement,tempos,chainMute,...kept}=clone(song),bare={...kept,title:'',patterns:[],arrangement:[]};
   const first=ensurePattern(bare,1);
   first.tracks=clone(pattern.tracks).map(({ghostOf,controls,...track})=>({...track,events:[],loop:0}));
   addEntry(bare,first.id,'A',0);

@@ -202,6 +202,15 @@ export class MidiOut {
     device.send(controlBytes(event), Math.max(performance.now(), when - lead));
   }
 
+  // Bend, modulation, sustain and pressure back to rest on every channel. Volume
+  // and pan are left as they are, being part of the mix.
+  resetControls() {
+    for (const device of this.devices())
+      for (let channel = 0; channel < 16; channel += 1)
+        for (const bytes of [[0xb0 | channel, 64, 0], [0xb0 | channel, 1, 0], [0xe0 | channel, 0, 64], [0xd0 | channel, 0]])
+          device.send(bytes);
+  }
+
   allNotesOff() {
     for (const device of this.devices()) this.silence(device);
   }

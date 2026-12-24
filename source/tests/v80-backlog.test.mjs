@@ -111,3 +111,20 @@ test('Arrange and Pattern have locators of their own, and in Pattern they follow
   assert.equal(at(),'1-5','emptied, they follow again');
   $('scopeArrange').click();assert.equal(at(),song);
 }));
+test('Notes are kept with the song when their window closes, in one UNDO',()=>app(null,async({w,$})=>{
+  const close=()=>{$('notesClose').click();$('notesDialog').dispatchEvent(new w.Event('close'));},written=()=>$('notesButton').classList.contains('written');
+  const undo=$('undo').disabled;
+  $('notesButton').click();close();assert.equal($('undo').disabled,undo,'only looking is no change');assert.ok(!written());
+  $('notesButton').click();$('notesText').value='HardHat: B 14\n';close();assert.ok(written());
+  $('notesButton').click();assert.equal($('notesText').value,'HardHat: B 14');close();
+  $('undo').click();assert.ok(!written());$('notesButton').click();assert.equal($('notesText').value,'');
+}));
+test('STOP at rest puts bend, modulation, sustain and pressure back, and leaves the volume',async()=>{
+  const access=cables('one');
+  await app(access,async({$,connect,openStudio})=>{
+    await openStudio();connect('A','one');const sent=access.outputs.get('one').sent;sent.length=0;
+    $('stop').click();const has=b=>sent.some(m=>String(m)===String(b));
+    assert.ok(has([0xb0,64,0])&&has([0xb0,1,0])&&has([0xe0,0,64])&&has([0xd0,0])&&has([0xef,0,64]));
+    assert.ok(!sent.some(m=>(m[0]&0xf0)===0xb0&&[7,10,11].includes(m[1])));
+  });
+});

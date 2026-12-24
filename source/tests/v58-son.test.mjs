@@ -127,3 +127,10 @@ test('Names are found when the block before them has grown',{skip:!existsSync(FI
   const {song}=inspectSon(data,'moved.SON');
   assert.equal(song.patterns.find(p=>p.number===2).name,'Drums');
 });
+test('The notepad comes along, in its lines of 64, and a block that is no notepad does not',{skip:!existsSync(FILE)},()=>{
+  const {song,report}=inspectSon(bytes(),'CYBER.SON'),lines=song.notes.split('\n');
+  assert.match(lines[0],/^"Cyber" +1993-12-01$/);assert.equal(lines[0].length,64);
+  assert.match(lines[1],/^Musik: .*\u00f6/);assert.equal(lines.length,2);assert.equal(report.notepad,true);
+  const odd=new Uint8Array(bytes());odd[0x2f20]=0;
+  assert.equal(inspectSon(odd,'x.SON').song.notes,undefined);
+});

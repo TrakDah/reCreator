@@ -17,6 +17,10 @@ const FRONT_BLOCK_POINTER = 0x41c;
 const FRONT_BLOCK_USUAL = 0x2092;
 const PATTERN_NAMES_AFTER = 0x12c;
 const UNITOR_NAMES_AFTER = 0x514;
+// The notepad: sixteen lines of sixty-four characters, filled out with spaces.
+const NOTEPAD_AFTER = 0xe84;
+const NOTEPAD_LINES = 16;
+const NOTEPAD_WIDTH = 64;
 // Channel names are nine bytes each: eight characters and a zero. The first is
 // the word "original", then A1 to A16, B1 to B16 and so on.
 const CHANNEL_NAMES = 0x64;
@@ -53,6 +57,15 @@ function label(bytes) {
     out += b < 128 ? String.fromCharCode(b) : CP437_HIGH[b - 128];
   }
   return out.trim();
+}
+
+function readNotepad(data, at) {
+  const bytes = data.subarray(at, at + NOTEPAD_LINES * NOTEPAD_WIDTH);
+  if (bytes.length < NOTEPAD_LINES * NOTEPAD_WIDTH || bytes.includes(0)) return '';   // not a notepad after all
+  const lines = Array.from({length: NOTEPAD_LINES}, (_, i) =>
+    Array.from(bytes.subarray(i * NOTEPAD_WIDTH, (i + 1) * NOTEPAD_WIDTH),
+      b => b < 32 ? ATARI_LOW[b] || ' ' : b < 128 ? String.fromCharCode(b) : CP437_HIGH[b - 128]).join('').trimEnd());
+  return lines.join('\n').trimEnd();
 }
 
 function matchesBoundary(d, o) {
@@ -277,6 +290,7 @@ function readSong(bytes, filename) {
     stored_tick_origin_assumed: ORIGIN,
     stop_tick: stop,
     channel_names: readChannelNames(data, frontBlock + UNITOR_NAMES_AFTER),
+    notepad: readNotepad(data, frontBlock + NOTEPAD_AFTER),
     patterns,
     arrangement,
     warnings: warn.items.map(({ severity, area, message, count }) => ({ severity, area, message, count })),
@@ -691,6 +705,7 @@ export function sonToSong(decoded, warn) {
     studio: {labels: {...decoded.channel_names}, outputs: {},
       imported: Object.fromEntries(Object.keys(decoded.channel_names || {}).map(key => [key, true]))},
   };
+  if (decoded.notepad) song.notes = decoded.notepad;
   const wanted = new Set(decoded.arrangement.map(row => row.pattern));
   for (const source of decoded.patterns) wanted.add(source.number);
   for (const number of Array.from(wanted).sort((a, b) => a - b)) {
@@ -839,7 +854,7 @@ export function inspectSon(bytes, name) {
       ports: Array.from(ports).sort(),
       preRollBars: preRoll ? Math.abs(preRoll) / (song.beatsPerBar * PPQ) : 0,
       portPlan: plan,
-      channelNames: Object.keys(song.studio.labels).length,
+      channelNames: Object.keys(song.studio.labels).length, notepad: Boolean(song.notes),
       stopMarker: Boolean(stop && song.arrangement.some(e => e.patternId === stop.id)),
       mutes: evidence,
       warnings: decoded.warnings,
