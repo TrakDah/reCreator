@@ -65,7 +65,7 @@ function validate(project){
     !Array.isArray(x.list)||new Set(x.list.map(l=>l?.key)).size!==x.list.length||x.list.some(l=>!object(l)||typeof l.key!=='string'||!isLaneKey(l.key)||
       (l.name!==undefined&&(typeof l.name!=='string'||l.name.length>24))||(l.grid!==undefined&&!integer(l.grid,1,768))||
       (l.length!==undefined&&!integer(l.length,1,1e6))||(l.tied!==undefined&&l.tied!==true)))))fail();
- spot='DRUM SOUNDS';
+ spot='DRUM MAPPER';
  if(s.plays!==undefined&&(!object(s.plays)||Object.entries(s.plays).some(([key,map])=>!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||!object(map)||
     Object.entries(map).some(([pitch,to])=>!/^\d{1,3}$/.test(pitch)||Number(pitch)>127||!object(to)||!/^[A-F]$/.test(to.port)||!integer(to.channel,0,15)||!integer(to.pitch,0,127)))))fail();
  spot='MIDI STUDIO';
