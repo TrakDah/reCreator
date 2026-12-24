@@ -1,4 +1,5 @@
 import {PPQ,DRUM_CHANNEL,CONTROL_TYPES,CONTROLLER_NAMES,channelKey,channelSound,noteName,uid} from './model.js';
+import {isDrumChannel,keysOf} from './drums.js';
 
 // HYPER EDIT, chapter 15 of the manual. A lane shows one kind of event in a track:
 // one note, all notes, or one controller. Its key says which:
@@ -71,6 +72,9 @@ function make(key, tick, value, length) {
 // ---- which lanes there are -----------------------------------------------------
 const stored = (song, track) => song.lanes?.[channelKey(track.port, track.channel)];
 export const isDrums = (song, track) => track.channel === DRUM_CHANNEL || ['kick', 'snare', 'hihat', 'percussion'].includes(channelSound(song, track));
+// The General MIDI names fit channel 10, and what the built-in synth plays as drums.
+// The drums of an Atari song sit on keys of their own.
+export const hasUsualDrums = (song, track) => isDrums(song, track) && (track.channel === DRUM_CHANNEL || !song.hyperSets);
 export const splitsNotes = (song, track) => stored(song, track)?.split ?? isDrums(song, track);
 const RANK = ['note', 'control', 'bend', 'pressure', 'keypressure', 'program'];
 const natural = (a, b) => {
@@ -109,6 +113,47 @@ export function addLanes(song, track, wanted) {
   if (!fresh.length) throw Error('There is a lane for that already.');
   saveLanes(song, track, [...lanes, ...fresh]);
   return fresh.length;
+}
+// A Hyper Set laid out on a channel. A lane that is there already keeps what it has.
+export function addSet(song, track, set) {
+  const lanes = lanesOf(song, track);
+  for (const wanted of set.lanes) {
+    const at = lanes.findIndex(x => x.key === wanted.key);
+    if (at < 0) lanes.push({...wanted}); else lanes[at] = {...wanted, ...lanes[at]};
+  }
+  setSplit(song, track, true);
+  saveLanes(song, track, lanes);
+}
+export const setIsThere = (song, track, set) => {
+  const lanes = lanesOf(song, track);
+  return set.lanes.every(x => lanes.some(y => y.key === x.key && y.name));
+};
+// The sets of an Atari song held for all its channels, since the file does not say
+// which were meant. They stay in the song to choose from, as song.hyperSets. Each drum
+// channel gets the lanes it plays from the set that knows most of its notes, or from
+// all of them if the key names do. What the first one lacks, the others fill in.
+export function layHyperSets(song, sets = [], keyNames = {}) {
+  if (sets.length) song.hyperSets = sets;
+  const channels = new Map(song.patterns.flatMap(p => p.tracks).filter(t => t.events.length).map(t => [channelKey(t.port, t.channel), t]));
+  for (const track of channels.values()) {
+    if (!isDrumChannel(song, track.port, track.channel)) continue;
+    const keys = keysOf(song, track.port, track.channel), all = keys.reduce((n, k) => n + k.count, 0);
+    const known = has => keys.filter(k => has(k.pitch)).reduce((n, k) => n + k.count, 0);
+    const scores = sets.map(set => known(pitch => set.lanes.some(l => l.key === `note:${pitch}`)));
+    const best = Math.max(0, ...scores), first = sets[scores.indexOf(best)];
+    const bySet = best * 2 >= all;
+    if (!bySet && known(pitch => keyNames[pitch]) * 2 < all) continue;
+    const played = new Set(keys.map(k => `note:${k.pitch}`)), lanes = [];
+    for (const set of bySet ? [first, ...sets.filter(s => s !== first)] : sets)
+      set.lanes.forEach((lane, i) => {
+        if (!played.has(lane.key) || lanes.some(l => l.key === lane.key)) return;
+        // Joined only to the lane that stood below it.
+        const {tied, ...rest} = lane, below = set.lanes[i + 1];
+        lanes.push(tied && below?.tied && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
+      });
+    for (const {pitch} of keys) if (keyNames[pitch] && !lanes.some(l => l.key === `note:${pitch}`)) lanes.push({key: `note:${pitch}`, name: keyNames[pitch]});
+    if (lanes.length) (song.lanes ||= {})[channelKey(track.port, track.channel)] = {split: true, list: lanes};
+  }
 }
 // The common drums, with the hi-hats kept from sounding together.
 export const drumKit = () => DRUM_KIT.map(n => n === 46 ? {key: `note:${n}`, tied: true} : {key: `note:${n}`});

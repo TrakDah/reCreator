@@ -6,6 +6,7 @@
 // says what was understood and what was not.
 
 import {controlName, trackHasEvents} from './model.js';
+import {isLaneKey, layHyperSets} from './hyper.js';
 
 const PPQ = 192;
 const ORIGIN = 7680;
@@ -21,6 +22,16 @@ const UNITOR_NAMES_AFTER = 0x514;
 const NOTEPAD_AFTER = 0xe84;
 const NOTEPAD_LINES = 16;
 const NOTEPAD_WIDTH = 64;
+// Hyper Edit: eight sets of sixteen instruments. An instrument is sixteen bytes: the
+// status with a channel nobody has to heed, the first data byte, the grid, HHAT, the
+// delay, the length of new notes, and eight characters of name.
+const HYPER_AFTER = 0x1e7c;
+const HYPER_SETS = 8;
+const HYPER_LANES = 16;
+const HYPER_KINDS = {9: 'note', 10: 'keypressure', 11: 'control', 12: 'program', 13: 'pressure', 14: 'bend'};
+const HYPER_GRIDS = [192, 128, 96, 64, 48, 32, 24, 16, 12, 8];
+// A name of four characters for each of the 128 keys.
+const KEY_NAMES_AFTER = 0xc84;
 // Channel names are nine bytes each: eight characters and a zero. The first is
 // the word "original", then A1 to A16, B1 to B16 and so on.
 const CHANNEL_NAMES = 0x64;
@@ -59,6 +70,39 @@ function label(bytes) {
   return out.trim();
 }
 
+function readHyperSets(data, at) {
+  const sets = [];
+  for (let set = 0; set < HYPER_SETS; set += 1) {
+    const lanes = [];
+    for (let i = 0; i < HYPER_LANES; i += 1) {
+      const r = data.subarray(at + (set * HYPER_LANES + i) * 16, at + (set * HYPER_LANES + i + 1) * 16);
+      if (r.length < 16 || r[1] > 127 || r[3] > 1 || r.subarray(8).some(b => b === 0)) return [];   // not the sets after all
+      const kind = HYPER_KINDS[r[0] >> 4];
+      const key = ['note', 'keypressure', 'control'].includes(kind) ? `${kind}:${r[1]}` : kind;
+      const name = label(r.subarray(8));
+      // One that was never given a name was never set up.
+      if (!kind || !name || name === 'Name' || !isLaneKey(key) || lanes.some(l => l.key === key)) continue;
+      const lane = {key, name};
+      if (HYPER_GRIDS[r[2]]) lane.grid = HYPER_GRIDS[r[2]];
+      if (kind === 'note' && u16(r, 6)) lane.length = u16(r, 6);
+      if (r[3]) lane.tied = true;
+      lanes.push(lane);
+    }
+    if (lanes.length) sets.push({number: set + 1, lanes});
+  }
+  return sets;
+}
+// Only the names somebody has written. The rest say the note, or Off.
+function readKeyNames(data, at) {
+  const names = {};
+  for (let key = 0; key < 128; key += 1) {
+    const bytes = data.subarray(at + key * 4, at + key * 4 + 4);
+    if (bytes.length < 4 || bytes.includes(0)) return {};
+    const name = label(bytes);
+    if (name && name !== 'Off' && !/^[A-G]#?-?\d$/.test(name)) names[key] = name;
+  }
+  return names;
+}
 function readNotepad(data, at) {
   const bytes = data.subarray(at, at + NOTEPAD_LINES * NOTEPAD_WIDTH);
   if (bytes.length < NOTEPAD_LINES * NOTEPAD_WIDTH || bytes.includes(0)) return '';   // not a notepad after all
@@ -290,6 +334,8 @@ function readSong(bytes, filename) {
     stored_tick_origin_assumed: ORIGIN,
     stop_tick: stop,
     channel_names: readChannelNames(data, frontBlock + UNITOR_NAMES_AFTER),
+    hyper_sets: readHyperSets(data, frontBlock + HYPER_AFTER),
+    key_names: readKeyNames(data, frontBlock + KEY_NAMES_AFTER),
     notepad: readNotepad(data, frontBlock + NOTEPAD_AFTER),
     patterns,
     arrangement,
@@ -731,6 +777,7 @@ export function sonToSong(decoded, warn) {
       name: source ? source.name : (number === 0 ? 'STOP' : ''),
       defaultMuted: [], tracks});
   }
+  layHyperSets(song, decoded.hyper_sets, decoded.key_names);
   const selections = selectionMap(decoded, true);
   const byIndex = new Map(selections.entries.map(e => [e.index, e]));
   for (const row of decoded.arrangement) {
@@ -801,6 +848,7 @@ export function applyPortPlan(song, plan) {
     if (imported[from]) moved.imported[`A:${to}`] = true;
   }
   if (song.studio) Object.assign(song.studio, moved);
+  if (song.lanes) song.lanes = Object.fromEntries(Object.entries(song.lanes).filter(([from]) => plan.map.has(from)).map(([from, x]) => [`A:${plan.map.get(from)}`, x]));
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
       // Events with a channel of their own follow that channel to its new number.

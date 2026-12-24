@@ -1,4 +1,4 @@
-import {channelKey,trackHasEvents,inZone,PORTS,studioRows,channelFixed,channelLabel} from './model.js';
+import {noteName,channelKey,trackHasEvents,inZone,PORTS,studioRows,channelFixed,channelLabel} from './model.js';
 
 // DRUM MAPPER. Before General MIDI every sampler had its drums on channels and keys of
 // its own. Here each key of such a channel can play a key somewhere else: all drums in
@@ -50,11 +50,16 @@ export function isDrumChannel(song, port, channel) {
   const keys = keysOf(song, port, channel), all = keys.reduce((n, k) => n + k.count, 0);
   return all > 0 && keys.filter(k => k.names.some(name => DRUM_WORDS.test(name))).reduce((n, k) => n + k.count, 0) * 4 >= all;
 }
+// What the lane of a key is called in HYPER EDIT, unless that is only the note.
+const laneSays = (song, r, pitch) => {
+  const name = song.lanes?.[channelKey(r.port, r.channel)]?.list.find(l => l.key === `note:${pitch}`)?.name;
+  return name === noteName(pitch) ? '' : name;
+};
 // One drum for each key of these channels: {port, channel, pitch, name, count, label, to}
 export function drumsOf(song) {
   return studioRows(song).filter(r => r.notes && isDrumChannel(song, r.port, r.channel)).flatMap(r =>
     keysOf(song, r.port, r.channel).map(k => ({port: r.port, channel: r.channel, pitch: k.pitch, count: k.count, to: k.to, label: r.label,
-      name: k.names.join(', ') || r.label || `${r.port}${r.channel + 1}`})));
+      name: k.names.join(', ') || laneSays(song, r, k.pitch) || r.label || `${r.port}${r.channel + 1}`})));
 }
 export const drumKey = drum => `${drum.port}:${drum.channel}:${drum.pitch}`;
 

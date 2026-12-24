@@ -3,7 +3,7 @@ import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
 import {GROOVES,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
-import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
+import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
 import {AudioEngine} from './modules/audio.js';
@@ -3756,7 +3756,7 @@ const HYPER_GRIDS=[24,32,48,64,96,128,192];
 let hyperSpec=null,stroke=null,laneDrag=null;
 const laneGrid=lane=>lane?.grid||state.grid;
 const laneLength=lane=>lane?.length||24;
-const laneName=lane=>lane.name||laneTitle(lane.key,isDrums(state.song,currentTrack()));
+const laneName=lane=>lane.name||laneTitle(lane.key,hasUsualDrums(state.song,currentTrack()));
 const continuous=key=>!isNoteLane(key);
 function laneBeams(held,lane,index){
   const {scale,laneHeight:h,tickEnd}=hyperSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick);
@@ -4001,7 +4001,7 @@ function laneChoices(use,notes=true){
   ];
 }
 // Off the drum channel a lane goes by its note, so a drum put there brings its name.
-const drumLaneName=key=>isDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
+const drumLaneName=key=>hasUsualDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
 function addLane(keys,label){
   const wantsSplit=keys.some(k=>lanePitch(k.key)!==null);
   change(label,()=>{const track=currentTrack();if(wantsSplit&&!splitsNotes(state.song,track))setSplit(state.song,track,true);addLanes(state.song,track,keys);});
@@ -4012,7 +4012,9 @@ dropDown($('addLane'),()=>{
   return [
     ['NEW LANE',`for channel ${track.port||'A'} ${track.channel+1}`],
     ['Whole drum kit',`${DRUM_KIT.length} lanes, usual places`,missing?'':'all there',()=>addLane(drumKit().map(x=>({...x,name:drumLaneName(x.key)})),'Drum kit laid out.')],
-    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,isDrums(state.song,track))} has a lane.`)),
+    ...(state.song.hyperSets||[]).map(set=>[`Hyper Set ${set.number}`,`${set.lanes.slice(0,3).map(l=>l.name).join(', ')}${set.lanes.length>3?'\u2026':''}`,setIsThere(state.song,track,set)?'all there':'',
+      ()=>change(`Hyper Set ${set.number} laid out.`,()=>addSet(state.song,currentTrack(),set))]),
+    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,hasUsualDrums(state.song,track))} has a lane.`)),
   ];
 });
 $('eachNote').onclick=()=>{
@@ -4039,7 +4041,7 @@ rightClick($('hyperNames'),e=>{
       read:readWhole(-768,768),hint:'Write a number from -768 to 768.',run:n=>{if(n)change(`${laneName(lane)} moved ${signed(n)} ticks.`,()=>writeLanes(shift(contents(currentTrack()),lane.key,n,end)));}})],
     more('Turn into','the events, not the lane',()=>laneChoices(key=>{
       if(key===lane.key)return;
-      change(`${count} turned into ${laneTitle(key,isDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
+      change(`${count} turned into ${laneTitle(key,hasUsualDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
     ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>removeLane(state.song,currentTrack(),lane.key))],
   ];
 });

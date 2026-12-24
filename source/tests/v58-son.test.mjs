@@ -1,3 +1,4 @@
+import {addSet,setIsThere,lanesOf} from '../dist/modules/hyper.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -133,4 +134,19 @@ test('The notepad comes along, in its lines of 64, and a block that is no notepa
   assert.match(lines[1],/^Musik: .*\u00f6/);assert.equal(lines.length,2);assert.equal(report.notepad,true);
   const odd=new Uint8Array(bytes());odd[0x2f20]=0;
   assert.equal(inspectSon(odd,'x.SON').song.notes,undefined);
+});
+test('Hyper Sets come along, and drum channels get their lanes from them',{skip:!existsSync(FILE)},()=>{
+  const {song}=inspectSon(bytes(),'CYBER.SON'),sets=song.hyperSets,list=key=>song.lanes[key].list;
+  assert.deepEqual(sets.map(s=>s.lanes.length),[15,16,16,15,3]);
+  assert.deepEqual(sets[2].lanes[0],{key:'note:42',name:'Lo O-Hat',grid:48,length:20,tied:true});
+  assert.deepEqual(sets[4].lanes.map(l=>l.key),['control:7','control:10','control:8']);
+  assert.deepEqual(list('A:14').map(l=>[l.key,l.name,Boolean(l.tied)]),[['note:42','Lo O-Hat',true],['note:44','Sh O-Hat',false],['note:35','HH-1',false],['note:37','HH-2',false]]);
+  assert.deepEqual(list('B:12').map(l=>l.name),['G1','G2','G3','G4'],'not LoConga, from another set');
+  assert.equal(song.lanes['B:1'],undefined,'a bass has no drum lanes');
+  const back=openRson(saveRson(song)).song;assert.deepEqual(back.hyperSets,sets);assert.deepEqual(back.lanes,song.lanes);
+  const track=song.patterns.flatMap(p=>p.tracks).find(t=>t.port==='A'&&t.channel===14&&t.events.length);
+  addSet(song,track,sets[0]);const after=lanesOf(song,track);assert.equal(after.length,19);assert.equal(after[2].name,'HH-1');assert.ok(setIsThere(song,track,sets[0]));
+  const odd=new Uint8Array(bytes());odd[0x3f0e+9]=0;assert.equal(inspectSon(odd,'x.SON').song.hyperSets,undefined);
+  const one=inspectSon(bytes(),'CYBER.SON');applyPortPlan(one.song,one.report.portPlan);
+  assert.ok(Object.keys(one.song.lanes).every(k=>k.startsWith('A:')));assert.equal(Object.keys(one.song.lanes).length,5);
 });

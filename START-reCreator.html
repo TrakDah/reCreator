@@ -672,7 +672,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v80</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v81</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
@@ -1813,8 +1813,89 @@ function swapTracks(song, pattern, a, b) {
 
 return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,GROOVES,grooveOffered,trackGroove,followedTrack,homeOf,grooveOf,takesAccents,followable,trackTimed,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,playsAs,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,entryLoops,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
+modules["drums"] = (()=>{
+const {noteName,channelKey,trackHasEvents,inZone,PORTS,studioRows,channelFixed,channelLabel} = modules["model"];
+
+// DRUM MAPPER. Before General MIDI every sampler had its drums on channels and keys of
+// its own. Here each key of such a channel can play a key somewhere else: all drums in
+// one instrument, or each in its own. The notes in the song stay as they are:
+//   song.plays = {'B:14': {67: {port: 'C', channel: 9, pitch: 36}}}
+// The key is the one that would have gone out, after the track's TRANSPOSE.
+
+const tracksOn = (song, port, channel) => song.patterns.flatMap(p => p.tracks)
+  .filter(t => (t.port || 'A') === port && t.channel === channel && trackHasEvents(t));
+// Every key the song plays there, the most used first, with the tracks it stands in.
+function keysOf(song, port, channel) {
+  const keys = new Map();
+  for (const track of tracksOn(song, port, channel)) for (const event of track.events) {
+    if (!inZone(track, event.pitch)) continue;
+    const pitch = Math.max(0, Math.min(127, event.pitch + (track.transpose || 0)));
+    if (!keys.has(pitch)) keys.set(pitch, {pitch, count: 0, names: new Map()});
+    const key = keys.get(pitch), name = String(track.name || '').trim();
+    key.count += 1;
+    if (name && !name.startsWith('*')) key.names.set(name, (key.names.get(name) || 0) + 1);
+  }
+  const to = song.plays?.[channelKey(port, channel)] || {};
+  return [...keys.values()].sort((a, b) => b.count - a.count || a.pitch - b.pitch)
+    .map(key => ({...key, names: [...key.names].sort((a, b) => b[1] - a[1]).map(([name]) => name), to: to[key.pitch] || null}));
+}
+function setPlays(song, port, channel, pitch, to) {
+  const key = channelKey(port, channel), all = song.plays ||= {}, map = all[key] ||= {};
+  if (to && (to.port !== port || to.channel !== channel || to.pitch !== pitch)) map[pitch] = {port: to.port, channel: to.channel, pitch: to.pitch}; else delete map[pitch];
+  if (!Object.keys(map).length) delete all[key];
+  if (!Object.keys(all).length) delete song.plays;
+}
+// What one note in played, another note in of the channel plays from now on. A place
+// that the other one had goes the other way, so no two notes in end up in one by this.
+function tradePlays(song, port, channel, from, to) {
+  const map = song.plays?.[channelKey(port, channel)] || {}, a = map[from] || null, b = map[to] || null;
+  setPlays(song, port, channel, from, b);
+  setPlays(song, port, channel, to, a);
+}
+// ---- what a name says ------------------------------------------------------------
+const DRUM_WORDS = /open|(^|[^a-z])oh|pedal|hi.?hat|hard.?hat|(^|[^a-z])hh|(^|[^a-z])(hats?|ride|toms?)($|[^a-z])|clap|kn[aä]pp|snap|rim|stick|crash|cymb|tamb|cow|shak|marac|snare|sd|kick|bdrum|bass.?dr|bd/i;
+
+// ---- the drums of a song ---------------------------------------------------------
+// A channel holds drums if the user says so (DRUMS in MIDI STUDIO), if a drum there has
+// been sent somewhere else, or if the names on it say so.
+function isDrumChannel(song, port, channel) {
+  const key = channelKey(port, channel);
+  if (song.plays?.[key]) return true;
+  if (song.studio?.fixed?.[key] !== undefined) return song.studio.fixed[key];
+  if (channelFixed(song, port, channel) || /rh?yth?m|perc|drum|snare|kick/i.test(channelLabel(song, port, channel))) return true;
+  const keys = keysOf(song, port, channel), all = keys.reduce((n, k) => n + k.count, 0);
+  return all > 0 && keys.filter(k => k.names.some(name => DRUM_WORDS.test(name))).reduce((n, k) => n + k.count, 0) * 4 >= all;
+}
+// What the lane of a key is called in HYPER EDIT, unless that is only the note.
+const laneSays = (song, r, pitch) => {
+  const name = song.lanes?.[channelKey(r.port, r.channel)]?.list.find(l => l.key === `note:${pitch}`)?.name;
+  return name === noteName(pitch) ? '' : name;
+};
+// One drum for each key of these channels: {port, channel, pitch, name, count, label, to}
+function drumsOf(song) {
+  return studioRows(song).filter(r => r.notes && isDrumChannel(song, r.port, r.channel)).flatMap(r =>
+    keysOf(song, r.port, r.channel).map(k => ({port: r.port, channel: r.channel, pitch: k.pitch, count: k.count, to: k.to, label: r.label,
+      name: k.names.join(', ') || laneSays(song, r, k.pitch) || r.label || `${r.port}${r.channel + 1}`})));
+}
+const drumKey = drum => `${drum.port}:${drum.channel}:${drum.pitch}`;
+
+// ---- a place, as it is written ------------------------------------------------------
+// Port and channel in one: B 15. Stepping goes on from B 16 to C 1.
+const placeName = x => `${x.port}${x.channel + 1}`;
+function readPlace(text) {
+  const found = /^\s*([A-F])\s*(\d{1,2})\s*$/i.exec(text);
+  return found && found[2] >= 1 && found[2] <= 16 ? {port: found[1].toUpperCase(), channel: Number(found[2]) - 1} : null;
+}
+function stepPlace(x, steps) {
+  const n = Math.max(0, Math.min(PORTS.length * 16 - 1, PORTS.indexOf(x.port) * 16 + x.channel + steps));
+  return {port: PORTS[Math.floor(n / 16)], channel: n % 16};
+}
+
+return {tracksOn,keysOf,setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace};
+})();
 modules["hyper"] = (()=>{
 const {PPQ,DRUM_CHANNEL,CONTROL_TYPES,CONTROLLER_NAMES,channelKey,channelSound,noteName,uid} = modules["model"];
+const {isDrumChannel,keysOf} = modules["drums"];
 
 // HYPER EDIT, chapter 15 of the manual. A lane shows one kind of event in a track:
 // one note, all notes, or one controller. Its key says which:
@@ -1887,6 +1968,9 @@ function make(key, tick, value, length) {
 // ---- which lanes there are -----------------------------------------------------
 const stored = (song, track) => song.lanes?.[channelKey(track.port, track.channel)];
 const isDrums = (song, track) => track.channel === DRUM_CHANNEL || ['kick', 'snare', 'hihat', 'percussion'].includes(channelSound(song, track));
+// The General MIDI names fit channel 10, and what the built-in synth plays as drums.
+// The drums of an Atari song sit on keys of their own.
+const hasUsualDrums = (song, track) => isDrums(song, track) && (track.channel === DRUM_CHANNEL || !song.hyperSets);
 const splitsNotes = (song, track) => stored(song, track)?.split ?? isDrums(song, track);
 const RANK = ['note', 'control', 'bend', 'pressure', 'keypressure', 'program'];
 const natural = (a, b) => {
@@ -1925,6 +2009,47 @@ function addLanes(song, track, wanted) {
   if (!fresh.length) throw Error('There is a lane for that already.');
   saveLanes(song, track, [...lanes, ...fresh]);
   return fresh.length;
+}
+// A Hyper Set laid out on a channel. A lane that is there already keeps what it has.
+function addSet(song, track, set) {
+  const lanes = lanesOf(song, track);
+  for (const wanted of set.lanes) {
+    const at = lanes.findIndex(x => x.key === wanted.key);
+    if (at < 0) lanes.push({...wanted}); else lanes[at] = {...wanted, ...lanes[at]};
+  }
+  setSplit(song, track, true);
+  saveLanes(song, track, lanes);
+}
+const setIsThere = (song, track, set) => {
+  const lanes = lanesOf(song, track);
+  return set.lanes.every(x => lanes.some(y => y.key === x.key && y.name));
+};
+// The sets of an Atari song held for all its channels, since the file does not say
+// which were meant. They stay in the song to choose from, as song.hyperSets. Each drum
+// channel gets the lanes it plays from the set that knows most of its notes, or from
+// all of them if the key names do. What the first one lacks, the others fill in.
+function layHyperSets(song, sets = [], keyNames = {}) {
+  if (sets.length) song.hyperSets = sets;
+  const channels = new Map(song.patterns.flatMap(p => p.tracks).filter(t => t.events.length).map(t => [channelKey(t.port, t.channel), t]));
+  for (const track of channels.values()) {
+    if (!isDrumChannel(song, track.port, track.channel)) continue;
+    const keys = keysOf(song, track.port, track.channel), all = keys.reduce((n, k) => n + k.count, 0);
+    const known = has => keys.filter(k => has(k.pitch)).reduce((n, k) => n + k.count, 0);
+    const scores = sets.map(set => known(pitch => set.lanes.some(l => l.key === `note:${pitch}`)));
+    const best = Math.max(0, ...scores), first = sets[scores.indexOf(best)];
+    const bySet = best * 2 >= all;
+    if (!bySet && known(pitch => keyNames[pitch]) * 2 < all) continue;
+    const played = new Set(keys.map(k => `note:${k.pitch}`)), lanes = [];
+    for (const set of bySet ? [first, ...sets.filter(s => s !== first)] : sets)
+      set.lanes.forEach((lane, i) => {
+        if (!played.has(lane.key) || lanes.some(l => l.key === lane.key)) return;
+        // Joined only to the lane that stood below it.
+        const {tied, ...rest} = lane, below = set.lanes[i + 1];
+        lanes.push(tied && below?.tied && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
+      });
+    for (const {pitch} of keys) if (keyNames[pitch] && !lanes.some(l => l.key === `note:${pitch}`)) lanes.push({key: `note:${pitch}`, name: keyNames[pitch]});
+    if (lanes.length) (song.lanes ||= {})[channelKey(track.port, track.channel)] = {split: true, list: lanes};
+  }
 }
 // The common drums, with the hi-hats kept from sounding together.
 const drumKit = () => DRUM_KIT.map(n => n === 46 ? {key: `note:${n}`, tied: true} : {key: `note:${n}`});
@@ -2016,82 +2141,7 @@ function clearClashes(held, key, group) {
 }
 const howMany = held => held.events.length + held.controls.length;
 
-return {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,isLaneKey,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,saveLanes,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany};
-})();
-modules["drums"] = (()=>{
-const {channelKey,trackHasEvents,inZone,PORTS,studioRows,channelFixed,channelLabel} = modules["model"];
-
-// DRUM MAPPER. Before General MIDI every sampler had its drums on channels and keys of
-// its own. Here each key of such a channel can play a key somewhere else: all drums in
-// one instrument, or each in its own. The notes in the song stay as they are:
-//   song.plays = {'B:14': {67: {port: 'C', channel: 9, pitch: 36}}}
-// The key is the one that would have gone out, after the track's TRANSPOSE.
-
-const tracksOn = (song, port, channel) => song.patterns.flatMap(p => p.tracks)
-  .filter(t => (t.port || 'A') === port && t.channel === channel && trackHasEvents(t));
-// Every key the song plays there, the most used first, with the tracks it stands in.
-function keysOf(song, port, channel) {
-  const keys = new Map();
-  for (const track of tracksOn(song, port, channel)) for (const event of track.events) {
-    if (!inZone(track, event.pitch)) continue;
-    const pitch = Math.max(0, Math.min(127, event.pitch + (track.transpose || 0)));
-    if (!keys.has(pitch)) keys.set(pitch, {pitch, count: 0, names: new Map()});
-    const key = keys.get(pitch), name = String(track.name || '').trim();
-    key.count += 1;
-    if (name && !name.startsWith('*')) key.names.set(name, (key.names.get(name) || 0) + 1);
-  }
-  const to = song.plays?.[channelKey(port, channel)] || {};
-  return [...keys.values()].sort((a, b) => b.count - a.count || a.pitch - b.pitch)
-    .map(key => ({...key, names: [...key.names].sort((a, b) => b[1] - a[1]).map(([name]) => name), to: to[key.pitch] || null}));
-}
-function setPlays(song, port, channel, pitch, to) {
-  const key = channelKey(port, channel), all = song.plays ||= {}, map = all[key] ||= {};
-  if (to && (to.port !== port || to.channel !== channel || to.pitch !== pitch)) map[pitch] = {port: to.port, channel: to.channel, pitch: to.pitch}; else delete map[pitch];
-  if (!Object.keys(map).length) delete all[key];
-  if (!Object.keys(all).length) delete song.plays;
-}
-// What one note in played, another note in of the channel plays from now on. A place
-// that the other one had goes the other way, so no two notes in end up in one by this.
-function tradePlays(song, port, channel, from, to) {
-  const map = song.plays?.[channelKey(port, channel)] || {}, a = map[from] || null, b = map[to] || null;
-  setPlays(song, port, channel, from, b);
-  setPlays(song, port, channel, to, a);
-}
-// ---- what a name says ------------------------------------------------------------
-const DRUM_WORDS = /open|(^|[^a-z])oh|pedal|hi.?hat|hard.?hat|(^|[^a-z])hh|(^|[^a-z])(hats?|ride|toms?)($|[^a-z])|clap|kn[aä]pp|snap|rim|stick|crash|cymb|tamb|cow|shak|marac|snare|sd|kick|bdrum|bass.?dr|bd/i;
-
-// ---- the drums of a song ---------------------------------------------------------
-// A channel holds drums if the user says so (DRUMS in MIDI STUDIO), if a drum there has
-// been sent somewhere else, or if the names on it say so.
-function isDrumChannel(song, port, channel) {
-  const key = channelKey(port, channel);
-  if (song.plays?.[key]) return true;
-  if (song.studio?.fixed?.[key] !== undefined) return song.studio.fixed[key];
-  if (channelFixed(song, port, channel) || /rh?yth?m|perc|drum|snare|kick/i.test(channelLabel(song, port, channel))) return true;
-  const keys = keysOf(song, port, channel), all = keys.reduce((n, k) => n + k.count, 0);
-  return all > 0 && keys.filter(k => k.names.some(name => DRUM_WORDS.test(name))).reduce((n, k) => n + k.count, 0) * 4 >= all;
-}
-// One drum for each key of these channels: {port, channel, pitch, name, count, label, to}
-function drumsOf(song) {
-  return studioRows(song).filter(r => r.notes && isDrumChannel(song, r.port, r.channel)).flatMap(r =>
-    keysOf(song, r.port, r.channel).map(k => ({port: r.port, channel: r.channel, pitch: k.pitch, count: k.count, to: k.to, label: r.label,
-      name: k.names.join(', ') || r.label || `${r.port}${r.channel + 1}`})));
-}
-const drumKey = drum => `${drum.port}:${drum.channel}:${drum.pitch}`;
-
-// ---- a place, as it is written ------------------------------------------------------
-// Port and channel in one: B 15. Stepping goes on from B 16 to C 1.
-const placeName = x => `${x.port}${x.channel + 1}`;
-function readPlace(text) {
-  const found = /^\s*([A-F])\s*(\d{1,2})\s*$/i.exec(text);
-  return found && found[2] >= 1 && found[2] <= 16 ? {port: found[1].toUpperCase(), channel: Number(found[2]) - 1} : null;
-}
-function stepPlace(x, steps) {
-  const n = Math.max(0, Math.min(PORTS.length * 16 - 1, PORTS.indexOf(x.port) * 16 + x.channel + steps));
-  return {port: PORTS[Math.floor(n / 16)], channel: n % 16};
-}
-
-return {tracksOn,keysOf,setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace};
+return {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,isLaneKey,laneHas,laneTitle,laneNote,valueOf,isDrums,hasUsualDrums,splitsNotes,lanesOf,saveLanes,setSplit,setLane,addLanes,addSet,setIsThere,layHyperSets,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany};
 })();
 modules["tempo"] = (()=>{
 const {PPQ,songTicks} = modules["model"];
@@ -2315,6 +2365,9 @@ function validate(project){
     !Array.isArray(x.list)||new Set(x.list.map(l=>l?.key)).size!==x.list.length||x.list.some(l=>!object(l)||typeof l.key!=='string'||!isLaneKey(l.key)||
       (l.name!==undefined&&(typeof l.name!=='string'||l.name.length>24))||(l.grid!==undefined&&!integer(l.grid,1,768))||
       (l.length!==undefined&&!integer(l.length,1,1e6))||(l.tied!==undefined&&l.tied!==true)))))fail();
+ spot='Hyper Sets';
+ if(s.hyperSets!==undefined&&(!Array.isArray(s.hyperSets)||s.hyperSets.some(x=>!object(x)||!integer(x.number,1,8)||!Array.isArray(x.lanes)||x.lanes.some(l=>!object(l)||typeof l.key!=='string'||!isLaneKey(l.key)||
+    typeof l.name!=='string'||l.name.length>24||(l.grid!==undefined&&!integer(l.grid,1,768))||(l.length!==undefined&&!integer(l.length,1,1e6))||(l.tied!==undefined&&l.tied!==true)))))fail();
  spot='DRUM MAPPER';
  if(s.plays!==undefined&&(!object(s.plays)||Object.entries(s.plays).some(([key,map])=>!/^[A-F]:(1[0-5]|[0-9])$/.test(key)||!object(map)||
     Object.entries(map).some(([pitch,to])=>!/^\d{1,3}$/.test(pitch)||Number(pitch)>127||!object(to)||!/^[A-F]$/.test(to.port)||!integer(to.channel,0,15)||!integer(to.pitch,0,127)))))fail();
@@ -2860,6 +2913,7 @@ modules["son"] = (()=>{
 // says what was understood and what was not.
 
 const {controlName, trackHasEvents} = modules["model"];
+const {isLaneKey, layHyperSets} = modules["hyper"];
 
 const PPQ = 192;
 const ORIGIN = 7680;
@@ -2875,6 +2929,16 @@ const UNITOR_NAMES_AFTER = 0x514;
 const NOTEPAD_AFTER = 0xe84;
 const NOTEPAD_LINES = 16;
 const NOTEPAD_WIDTH = 64;
+// Hyper Edit: eight sets of sixteen instruments. An instrument is sixteen bytes: the
+// status with a channel nobody has to heed, the first data byte, the grid, HHAT, the
+// delay, the length of new notes, and eight characters of name.
+const HYPER_AFTER = 0x1e7c;
+const HYPER_SETS = 8;
+const HYPER_LANES = 16;
+const HYPER_KINDS = {9: 'note', 10: 'keypressure', 11: 'control', 12: 'program', 13: 'pressure', 14: 'bend'};
+const HYPER_GRIDS = [192, 128, 96, 64, 48, 32, 24, 16, 12, 8];
+// A name of four characters for each of the 128 keys.
+const KEY_NAMES_AFTER = 0xc84;
 // Channel names are nine bytes each: eight characters and a zero. The first is
 // the word "original", then A1 to A16, B1 to B16 and so on.
 const CHANNEL_NAMES = 0x64;
@@ -2913,6 +2977,39 @@ function label(bytes) {
   return out.trim();
 }
 
+function readHyperSets(data, at) {
+  const sets = [];
+  for (let set = 0; set < HYPER_SETS; set += 1) {
+    const lanes = [];
+    for (let i = 0; i < HYPER_LANES; i += 1) {
+      const r = data.subarray(at + (set * HYPER_LANES + i) * 16, at + (set * HYPER_LANES + i + 1) * 16);
+      if (r.length < 16 || r[1] > 127 || r[3] > 1 || r.subarray(8).some(b => b === 0)) return [];   // not the sets after all
+      const kind = HYPER_KINDS[r[0] >> 4];
+      const key = ['note', 'keypressure', 'control'].includes(kind) ? `${kind}:${r[1]}` : kind;
+      const name = label(r.subarray(8));
+      // One that was never given a name was never set up.
+      if (!kind || !name || name === 'Name' || !isLaneKey(key) || lanes.some(l => l.key === key)) continue;
+      const lane = {key, name};
+      if (HYPER_GRIDS[r[2]]) lane.grid = HYPER_GRIDS[r[2]];
+      if (kind === 'note' && u16(r, 6)) lane.length = u16(r, 6);
+      if (r[3]) lane.tied = true;
+      lanes.push(lane);
+    }
+    if (lanes.length) sets.push({number: set + 1, lanes});
+  }
+  return sets;
+}
+// Only the names somebody has written. The rest say the note, or Off.
+function readKeyNames(data, at) {
+  const names = {};
+  for (let key = 0; key < 128; key += 1) {
+    const bytes = data.subarray(at + key * 4, at + key * 4 + 4);
+    if (bytes.length < 4 || bytes.includes(0)) return {};
+    const name = label(bytes);
+    if (name && name !== 'Off' && !/^[A-G]#?-?\d$/.test(name)) names[key] = name;
+  }
+  return names;
+}
 function readNotepad(data, at) {
   const bytes = data.subarray(at, at + NOTEPAD_LINES * NOTEPAD_WIDTH);
   if (bytes.length < NOTEPAD_LINES * NOTEPAD_WIDTH || bytes.includes(0)) return '';   // not a notepad after all
@@ -3144,6 +3241,8 @@ function readSong(bytes, filename) {
     stored_tick_origin_assumed: ORIGIN,
     stop_tick: stop,
     channel_names: readChannelNames(data, frontBlock + UNITOR_NAMES_AFTER),
+    hyper_sets: readHyperSets(data, frontBlock + HYPER_AFTER),
+    key_names: readKeyNames(data, frontBlock + KEY_NAMES_AFTER),
     notepad: readNotepad(data, frontBlock + NOTEPAD_AFTER),
     patterns,
     arrangement,
@@ -3585,6 +3684,7 @@ function sonToSong(decoded, warn) {
       name: source ? source.name : (number === 0 ? 'STOP' : ''),
       defaultMuted: [], tracks});
   }
+  layHyperSets(song, decoded.hyper_sets, decoded.key_names);
   const selections = selectionMap(decoded, true);
   const byIndex = new Map(selections.entries.map(e => [e.index, e]));
   for (const row of decoded.arrangement) {
@@ -3655,6 +3755,7 @@ function applyPortPlan(song, plan) {
     if (imported[from]) moved.imported[`A:${to}`] = true;
   }
   if (song.studio) Object.assign(song.studio, moved);
+  if (song.lanes) song.lanes = Object.fromEntries(Object.entries(song.lanes).filter(([from]) => plan.map.has(from)).map(([from, x]) => [`A:${plan.map.get(from)}`, x]));
   for (const pattern of song.patterns)
     for (const track of pattern.tracks) {
       // Events with a channel of their own follow that channel to its new number.
@@ -5499,7 +5600,7 @@ const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
 const {GROOVES,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
-const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} = modules["hyper"];
+const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} = modules["hyper"];
 const {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} = modules["drums"];
 const {createDemo} = modules["demo"];
 const {AudioEngine} = modules["audio"];
@@ -9252,7 +9353,7 @@ const HYPER_GRIDS=[24,32,48,64,96,128,192];
 let hyperSpec=null,stroke=null,laneDrag=null;
 const laneGrid=lane=>lane?.grid||state.grid;
 const laneLength=lane=>lane?.length||24;
-const laneName=lane=>lane.name||laneTitle(lane.key,isDrums(state.song,currentTrack()));
+const laneName=lane=>lane.name||laneTitle(lane.key,hasUsualDrums(state.song,currentTrack()));
 const continuous=key=>!isNoteLane(key);
 function laneBeams(held,lane,index){
   const {scale,laneHeight:h,tickEnd}=hyperSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick);
@@ -9497,7 +9598,7 @@ function laneChoices(use,notes=true){
   ];
 }
 // Off the drum channel a lane goes by its note, so a drum put there brings its name.
-const drumLaneName=key=>isDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
+const drumLaneName=key=>hasUsualDrums(state.song,currentTrack())?undefined:DRUM_NAMES[lanePitch(key)];
 function addLane(keys,label){
   const wantsSplit=keys.some(k=>lanePitch(k.key)!==null);
   change(label,()=>{const track=currentTrack();if(wantsSplit&&!splitsNotes(state.song,track))setSplit(state.song,track,true);addLanes(state.song,track,keys);});
@@ -9508,7 +9609,9 @@ dropDown($('addLane'),()=>{
   return [
     ['NEW LANE',`for channel ${track.port||'A'} ${track.channel+1}`],
     ['Whole drum kit',`${DRUM_KIT.length} lanes, usual places`,missing?'':'all there',()=>addLane(drumKit().map(x=>({...x,name:drumLaneName(x.key)})),'Drum kit laid out.')],
-    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,isDrums(state.song,track))} has a lane.`)),
+    ...(state.song.hyperSets||[]).map(set=>[`Hyper Set ${set.number}`,`${set.lanes.slice(0,3).map(l=>l.name).join(', ')}${set.lanes.length>3?'\u2026':''}`,setIsThere(state.song,track,set)?'all there':'',
+      ()=>change(`Hyper Set ${set.number} laid out.`,()=>addSet(state.song,currentTrack(),set))]),
+    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,hasUsualDrums(state.song,track))} has a lane.`)),
   ];
 });
 $('eachNote').onclick=()=>{
@@ -9535,7 +9638,7 @@ rightClick($('hyperNames'),e=>{
       read:readWhole(-768,768),hint:'Write a number from -768 to 768.',run:n=>{if(n)change(`${laneName(lane)} moved ${signed(n)} ticks.`,()=>writeLanes(shift(contents(currentTrack()),lane.key,n,end)));}})],
     more('Turn into','the events, not the lane',()=>laneChoices(key=>{
       if(key===lane.key)return;
-      change(`${count} turned into ${laneTitle(key,isDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
+      change(`${count} turned into ${laneTitle(key,hasUsualDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
     ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>removeLane(state.song,currentTrack(),lane.key))],
   ];
 });
