@@ -13,7 +13,7 @@ import {Recorder,PUSH} from './modules/recorder.js';
 import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
 import {SyncOut,SyncIn} from './modules/sync.js';
 import {FIELD_NAMES,TESTS,READY,liveTransform,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
-import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
+import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,freezeTracks,playedByGhost,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
@@ -2012,7 +2012,7 @@ rightClick($('arrangeGrid').parentElement,e=>{
 // On a track: that track. Anywhere else in the panel: the pattern.
 rightClick($('trackList').closest('.tracks-panel'),e=>{
   const id=Number(e.target.closest('[data-track]')?.dataset.track);
-  if(id&&(id!==state.trackId||pickedTracks().length>1))selectTrack(id);
+  if(id&&!pickedTracks().includes(id))selectTrack(id);
   return id?trackMenu():patternMenuRows();
 });
 // The same menu from a button drops down under it, and a second click closes it.
@@ -2057,7 +2057,29 @@ function layerTrack(){
     Object.assign(to,{ghostOf:{patternId:currentPattern().id,trackId:own},port:from.port,channel:from.channel,name:`*GHOST ${pad(currentPattern().number)}/${pad(own)}*`});
   });
 }
+// Settings into the notes, for all the picked tracks. A ghost becomes a real track.
+function freezeRows(){
+  const song=state.song,ids=pickedTracks(),tracks=ids.map(n=>trackOf(currentPattern(),n)),several=ids.length>1;
+  const owners=tracks.map(t=>loopOwner(song,t)),grooved=owners.some(t=>grooveOf(song,t)||hasLaneGrooves(t)),timed=owners.some(t=>trackTimed(song,t));
+  const ghosts=tracks.filter(t=>ghostSource(song,t)),used=[...new Set(tracks.flatMap((t,i)=>[...settingsInUse(song,t),...settingsInUse(song,owners[i]).filter(x=>['QUANTIZE','GROOVE','VEL'].includes(x))]))];
+  const what=!several?'':`${ids.length} tracks`,name=grooved?'GROOVE':'QUANTIZE',only=owners[0];
+  const value=several?what:grooveOf(song,only)?.label||(hasLaneGrooves(only)?'of its lanes':timed?quantizeLabel(trackQuantize(only)):'');
+  const run=all=>()=>{
+    let result=null;const done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
+    change(done,()=>{result=freezeTracks(state.song,currentPattern(),ids,all);});
+    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(result.skipped.length?` ${slotsText(result.skipped)} stayed as before, because a ghost plays it.`:''));
+  };
+  const blocked=tracks.every(t=>playedByGhost(song,t)||slotIsFree(t));
+  return [
+    several?[`${what.toUpperCase()}, SETTINGS INTO THE NOTES`,slotsText(ids)]:['SETTINGS INTO THE NOTES'],
+    [`Fix ${name}`,value,timed?'':'not in use',run(false)],
+    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length&&!blocked?'':'none in use, or a ghost plays the track',run(true)],
+    [several?'Make the ghosts real tracks':'Make it a real track','settings stay as they are',ghosts.length?'':'no ghost',()=>
+      change(ghosts.length>1?`${ghosts.length} ghosts made into real tracks.`:'Ghost made into a real track.',()=>{for(const t of ghosts)materialiseGhost(state.song,currentPattern(),t.id);})],
+  ];
+}
 function trackMenu(){
+  if(pickedTracks().length>1)return freezeRows();
   const t=currentTrack(),free=slotIsFree(t),empty=free?'empty':'',ghost=ghostSource(state.song,t);
   const range=locatorRange(),none=trackHasEvents(t)?'':'This track has no events of its own.';
   const own=()=>currentTrack();
@@ -2067,6 +2089,7 @@ function trackMenu(){
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
     ['Layer on a new track','a ghost, also as you play',ghost?'a ghost':layerSlot()?'':'no empty track',layerTrack],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
+    ...freezeRows(),
     ['BETWEEN LOCATORS',rangeText(range)],
     ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
     ['Keep only this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
@@ -2248,8 +2271,7 @@ const notesHeard=n=>`${n} note${n===1?'':'s'}`;
 function noteFunctionList(){
   const t=currentTrack(),ids=pickedNotes(),all=t.events.length;
   const none=ghostSource(state.song,t)?'A ghost has no notes of its own.':all?'':'This track has no notes.';
-  const settings=settingsInUse(state.song,t),timing=grooveOf(state.song,t)||hasLaneGrooves(t)?'GROOVE':'QUANTIZE';
-  const ghosted=state.song.patterns.some(p=>p.tracks.some(x=>x.ghostOf&&ghostSource(state.song,x)===t));
+  const timing=grooveOf(state.song,t)||hasLaneGrooves(t)?'GROOVE':'QUANTIZE';
   const direct=(label,run,done,nothing)=>[label,'',none,()=>applyNotes(run,done,nothing)];
   const ask=([label,note,run])=>[label,note,none,run];
   return [
@@ -2272,11 +2294,6 @@ function noteFunctionList(){
       text:`Moves every note a little by chance, at most this many ticks earlier or later. A sixteenth is 48 ticks.${trackTimed(state.song,t)?` ${timing} is written into the notes first, or it would pull them back.`:''}`,
       label:'TICKS',value:4,ticks:true,run:(track,x,value)=>humanize(state.song,track,x,value,editorTicks(state.song,currentPattern())),done:()=>'Notes humanized.'})]),
     ['Transform\u2026','Alt T, by rules','',()=>openTransform()],
-    [`SETTINGS OF TRACK ${pad(t.id)}, INTO ITS NOTES`],
-    [`Fix ${timing}`,grooveOf(state.song,t)?.label||(hasLaneGrooves(t)?'of its lanes':trackTimed(state.song,t)?quantizeLabel(trackQuantize(t)):''),none||(trackTimed(state.song,t)?'':'QUANTIZE is not in use.'),()=>change(`${timing} is written into the notes.`,()=>fixQuantize(state.song,currentTrack()))],
-    ['Fix all settings',settings.length>2?`${settings.length} in use`:settings.join(', '),none||(settings.length?'':'No settings are in use.')||(ghosted?'A ghost plays this track, and would change with it.':''),()=>{
-      let gone=null;change('Settings written into the notes.',()=>{gone=fixSettings(state.song,currentTrack());});
-      if(gone)message(`Settings written into the notes. ${notesHeard(gone)} outside LOWEST and HIGHEST went.`);}],
   ];
 }
 function applyNotes(run,done,nothing='Nothing to change.'){

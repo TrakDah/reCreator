@@ -1,4 +1,4 @@
-import {clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
+import {materialiseGhost,ghostSource,trackOf,followedTrack,accentTrack,clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -139,6 +139,26 @@ export function fixSettings(song, track) {
   if (delay) track.delay = 0;
   return before - track.events.length;
 }
+
+// Freezes tracks: QUANTIZE, GROOVE, or with `all` every setting, goes into the notes. A
+// ghost becomes a real track first. With `all`, a track that a ghost still plays is
+// left as it is, or the ghost would change with it.
+export function freezeTracks(song, pattern, ids, all) {
+  const tracks = ids.map(id => trackOf(pattern, id)), skipped = [];
+  for (const track of tracks) if (track.ghostOf) materialiseGhost(song, pattern, track.id);
+  const left = new Set(tracks);
+  let gone = 0;
+  while (left.size) {
+    // Those that follow another go before it, while it still stands where it stood.
+    const next = [...left].find(t => ![...left].some(x => x !== t && [followedTrack(x), accentTrack(x)].includes(t.id))) || [...left][0];
+    left.delete(next);
+    if (!all) fixQuantize(song, next);
+    else if (playedByGhost(song, next)) skipped.push(next.id);
+    else gone += fixSettings(song, next);
+  }
+  return {gone, skipped};
+}
+export const playedByGhost = (song, track) => song.patterns.some(p => p.tracks.some(x => x.ghostOf && ghostSource(song, x) === track));
 
 // Note values to choose from, as {label: ticks}.
 export const noteValues = song => ({'1/32': PPQ / 8, '1/16': PPQ / 4, '1/8': PPQ / 2, '1/4': PPQ, '1/2': PPQ * 2, '1 bar': barTicks(song)});

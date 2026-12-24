@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDemo} from '../dist/modules/demo.js';
 import {moveTracks,placeTracks,fitOffset} from '../dist/modules/copy.js';
-import {ensurePattern,trackOf} from '../dist/modules/model.js';
+import {compile,ensurePattern,trackOf} from '../dist/modules/model.js';
+import {freezeTracks} from '../dist/modules/notes.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
 function song(){
   const s=createDemo(),p=ensurePattern(s,50);
@@ -31,4 +32,17 @@ test('copies follow the copies among them, also in another pattern',()=>{
   assert.equal(trackOf(target,5).groove,'like 4');assert.equal(trackOf(target,5).accents,false,'not itself');
   assert.equal(trackOf(p,2).groove,'like 1');placeTracks(s,p,[trackOf(p,1),trackOf(p,2)],1);
   assert.deepEqual([2,3].map(n=>trackOf(p,n).name),['T1','T2'],'over itself');openRson(saveRson(s));
+});
+test('freezing several tracks leaves what is heard as it was',()=>{
+  const {s,p}=song();s.arrangement=s.arrangement.filter(e=>e.id==='e50');s.arrangement[0].muted=[];
+  const [a,b,c]=p.tracks;
+  a.events=[0,50,99].map(t=>({id:`a${t}`,tick:t,pitch:60,length:10,velocity:100-t}));Object.assign(a,{groove:'16 C',delay:6,transpose:2});
+  b.events=[3,60].map(t=>({id:`b${t}`,tick:t,pitch:50,length:10,velocity:90}));Object.assign(b,{groove:'like 1',accents:'like 1'});
+  Object.assign(c,{events:[],ghostOf:{patternId:p.id,trackId:1},transpose:5});
+  const heard=()=>compile(s).notes.map(n=>[n.tick,n.pitch,n.velocity,n.length,n.trackId].join()).sort(),before=heard();
+  const other=openRson(saveRson(s)).song;
+  assert.deepEqual(freezeTracks(s,p,[1,2,3],true).skipped,[]);assert.deepEqual(heard(),before);
+  assert.ok(!c.ghostOf&&!a.groove&&!b.groove&&!b.accents&&!a.transpose);
+  const q=other.patterns.find(x=>x.number===50);
+  assert.deepEqual(freezeTracks(other,q,[1],true).skipped,[1],'a ghost still plays it');
 });
