@@ -193,14 +193,16 @@ export class MidiOut {
 
   // A note played by hand: it sounds now and lasts until the key comes up.
   // Returns what ends it, on the device where it began.
-  live(note) {
+  // `delay` is for an echo, in milliseconds.
+  live(note, delay = 0) {
     const device = this.deviceFor(note.port);
     if (!device) return () => {};
     const channel = (note.channel || 0) & 15;
+    const later = () => delay ? [performance.now() + delay] : [];
     this.setProgram(device, channel, note, performance.now());
-    device.send([0x90 | channel, note.pitch, note.velocity]);
+    device.send([0x90 | channel, note.pitch, note.velocity], ...later());
     this.remember(device, channel, note.pitch);
-    return () => device.send([0x80 | channel, note.pitch, 0]);
+    return () => device.send([0x80 | channel, note.pitch, 0], ...later());
   }
 
   // A controller, bend, program change or pressure, a moment ahead of any note at

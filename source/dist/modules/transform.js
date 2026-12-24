@@ -209,6 +209,23 @@ export function transform(song, spec, places, options = {}) {
   return count;
 }
 
+// ---- as it is played --------------------------------------------------------------
+// What a rule set does to one event on its way in, or null when it needs to know more
+// than that: how long a note will be, where it stands, or what comes after it.
+export function liveTransform(spec) {
+  const timed = ['length', 'beat', 'position'];
+  if (spec.rules.some(r => timed.includes(r.field)) || spec.changes.some(c => timed.includes(c.field) || ['fade', 'swell'].includes(c.op))) return null;
+  const through = event => {
+    const {matched} = pick(null, spec, [{pattern: null, track: {events: [event], controls: []}}]);
+    if (spec.action === 'delete' || spec.action === 'keep') return Boolean(matched.length) === (spec.action === 'keep') || !ofKind(event, spec.kind) ? [event] : [];
+    if (!matched.length) return [event];
+    return [...(spec.action === 'copy' ? [event] : []), ...results(spec, matched)];
+  };
+  // One that is not filled in yet does nothing.
+  try { through({id: '', tick: 0, length: 1, pitch: 60, velocity: 64}); through({id: '', tick: 0, type: 'control', data1: 1, data2: 1}); } catch { return null; }
+  return through;
+}
+
 // ---- where ------------------------------------------------------------------------
 // The tracks to work on. A ghost has no events of its own, and pattern 00 no music.
 export function placesFor(song, scope, pattern, track, {sameChannel = false, skipHidden = false} = {}) {

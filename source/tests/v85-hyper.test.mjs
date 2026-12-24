@@ -149,7 +149,7 @@ test('New and the next start use the kept setup, without the music, or the whole
   assert.ok(song.patterns.every(x=>x.tracks.every(t=>!t.events.length)));assert.equal(song.patterns[0].tracks[0].name,'Elise');assert.equal(song.beatsPerBar,3);
   const next=open({'recreator.start':kept});next.$('viewHyper').click();
   assert.deepEqual(next.names(),['All notes','Pitch bend']);assert.equal(next.$('sessionName').textContent,'NEW SONG');assert.equal(next.$('undo').disabled,true);
-  next.$('resetDemo').click();next.$('newSong').click();assert.deepEqual(next.names(),['All notes','Pitch bend']);
+  next.mouse(next.$('newSong'),'contextmenu',5,5);next.row('Open the demo').click();next.$('newSong').click();assert.deepEqual(next.names(),['All notes','Pitch bend']);
   menu();p.row('This whole song').click();
   const whole=open({'recreator.start':p.w.localStorage.getItem('recreator.start')});assert.match(whole.$('eventRows').textContent,/NOTE/);
   menu();p.row('The demo again').click();assert.equal(p.w.localStorage.getItem('recreator.start'),null);

@@ -29,7 +29,7 @@ test('A .SON can be opened and saved straight away',async()=>{
   const {window:w}=dom,$=id=>w.document.getElementById(id);
   try{
     $('midiOut').click();
-    const bytes=new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),input=$('sonFile');
+    const bytes=new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),input=$('songFile');
     Object.defineProperty(input,'files',{value:[{name:'CYBER.SON',size:bytes.length,arrayBuffer:async()=>w.Uint8Array.from(bytes).buffer}]});
     input.dispatchEvent(new w.Event('change',{bubbles:true}));
     for(let i=0;i<40&&!$('sonDialog').open;i++)await new Promise(r=>setTimeout(r,50));
@@ -52,7 +52,7 @@ test('A .SON can be opened and saved straight away',async()=>{
     $('selectAll').click();$('deleteNote').click();key();await wait();$('undo').click();key();await wait();assert.equal(asked.length,3);
     // Another song never lands in that file, also by way of UNDO.
     $('undo').click();key();await wait();assert.equal(said(),'Not saved.');assert.equal(asked.length,4);
-    const count=written.length;$('resetDemo').click();key();await wait();assert.equal(written.length,count);
+    const count=written.length;$('newSong').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:5,clientY:5}));[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith('Open the demo')).click();key();await wait();assert.equal(written.length,count);
     delete w.showSaveFilePicker;
   }finally{await new Promise(r=>setTimeout(r,30));w.close();}
 });

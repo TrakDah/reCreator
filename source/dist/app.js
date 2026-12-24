@@ -12,7 +12,7 @@ import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
 import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
 import {SyncOut,SyncIn} from './modules/sync.js';
-import {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
+import {FIELD_NAMES,TESTS,READY,liveTransform,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
 import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
@@ -284,7 +284,7 @@ function renderSettings(){
   $('trackDelay').title=ghosting?'A ghost can be delayed but not advanced.':'Delay in 1/768ths, or a fraction such as 1/8';
   if(document.activeElement!==$('trackDelay'))
     $('trackDelay').value=formatDelay(trackDelay(t),{ms:state.delayMs,bpm:state.song.bpm});
-  $('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));
+  showEditor();
 }
 function gridMarks(){
   const song=state.song;
@@ -1136,7 +1136,7 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
@@ -1237,8 +1237,7 @@ async function connectSong(){
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
 const ringing=new Map();
-function liveNote(pitch,velocity){
-  const track=currentTrack();
+function liveNote(track,pitch,velocity){
   if(!track||!inZone(track,pitch))return null;
   const to=soundPlace(track,clamp(pitch+(track.transpose||0),0,127));
   return {pitch:to.pitch,
@@ -1246,15 +1245,46 @@ function liveNote(pitch,velocity){
     port:to.port,channel:to.channel,instrument:channelSound(state.song,to),
     program:channelProgram(state.song,to.port,to.channel),sendProgram:sendsProgram(state.song,to)};
 }
-function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
-function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+// The selected track, and the ghosts of it in this pattern: layers, splits and echoes
+// that sound as you play, just as they will when it plays back.
+function liveTracks(){
+  const track=currentTrack();if(!track)return [];
+  const muted=activeMutes(),ghosts=currentPattern().tracks.filter(t=>t!==track&&ghostSource(state.song,t)===track&&!muted.includes(t.id)&&!trackHidden(t));
+  return [{track,delay:0},...ghosts.map(t=>({track:t,delay:Math.max(0,trackDelay(t))*60000/engine.bpm/PPQ}))];
+}
+// MIDI STUDIO can leave out kinds of event, and send the rest through a rule set.
+const SKIP_KINDS=[['note','Notes'],['control','Controllers'],['bend','Pitch bend'],['pressure','Channel pressure'],['keypressure','Key pressure'],['program','Program changes']];
+const liveSets=()=>[...READY.map(r=>({id:`ready:${r.name}`,...r})),...savedTransforms().map(r=>({id:`own:${r.name}`,...r}))].map(r=>({...r,through:liveTransform(r.spec)})).filter(r=>r.through);
+let liveRules=null;
+const useLiveRules=()=>{liveRules=prefs.liveRules?liveSets().find(r=>r.id===prefs.liveRules)?.through||null:null;};
+const changedKeys=new Map();   // key down -> the pitches it became
 midiIn.onnote=e=>{
   if($('timingDialog').open)return;
+  // The piano on the screen shows what is where, so it plays just that.
+  if(e.screen)return playedNote(e);
+  if(!e.on){
+    const became=changedKeys.get(e.key);changedKeys.delete(e.key);
+    became?.forEach((pitch,i)=>playedNote({...e,key:`${e.key}#${i}`,pitch}));return;}
+  if(prefs.skip.includes('note'))return;
+  const notes=[];
+  for(const x of liveRules?liveRules({id:'',tick:0,length:1,pitch:e.pitch,velocity:e.velocity}):[e]){
+    if(x.type)playedControl({...x,at:e.at});else{playedNote({...e,key:`${e.key}#${notes.length}`,pitch:x.pitch,velocity:x.velocity});notes.push(x.pitch);}
+  }
+  changedKeys.set(e.key,notes);
+};
+midiIn.oncontrol=e=>{
+  if($('timingDialog').open||prefs.skip.includes(e.type))return;
+  for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
+};
+function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
+function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+function playedNote(e){
   endRinging(e.key);
-  const note=e.on&&(prefs.thru||e.screen)?liveNote(e.pitch,e.velocity):null;
-  if(note){
-    ringing.set(e.key,engine.live(note));
-    if(engine.sink&&!portConnected(note.port))message(silentText([note.port]));
+  const notes=e.on&&(prefs.thru||e.screen)?liveTracks().map(({track,delay})=>({note:liveNote(track,e.pitch,e.velocity),delay})).filter(x=>x.note):[];
+  if(notes.length){
+    const ends=notes.map(({note,delay})=>engine.live(note,delay)),silent=engine.sink?[...new Set(notes.map(x=>x.note.port))].filter(p=>!portConnected(p)):[];
+    ringing.set(e.key,()=>{for(const end of ends)end();});
+    if(silent.length)message(silentText(silent));
   }
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
@@ -1262,17 +1292,16 @@ midiIn.onnote=e=>{
     if(e.on)rec.recorder.noteOn(e.key,at-rec.offset,e.pitch,e.velocity);
     else rec.recorder.noteOff(e.key,at-rec.offset);
   }else rememberNote(e,at);
-};
-midiIn.oncontrol=e=>{
-  if($('timingDialog').open)return;
-  const track=currentTrack();
-  if(prefs.thru&&track&&engine.sink)
-    engine.sink.control({...e,port:track.port||'A',channel:track.channel},performance.now());
+}
+function playedControl(e){
+  // Each channel hears it once, however many layers it has.
+  if(prefs.thru)for(const [,{track,delay}] of new Map(liveTracks().reverse().map(x=>[channelKey(x.track.port,x.track.channel),x])))
+    engine.control({...e,port:track.port||'A',channel:track.channel},engine.now()+delay/1000);
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
   if(rec)rec.recorder.control(at-rec.offset,e);
   else if(at>=0)played.push({tick:Math.round(engine.fold(at)),type:e.type,data1:e.data1,data2:e.data2});
-};
+}
 
 // Whatever is played while the song runs is remembered until the next START, so
 // that a good idea is not lost because RECORD was off.
@@ -1506,6 +1535,10 @@ function drawRecordSetup(){
   $('recInputNote').textContent=hearing.length?`Listening to ${hearing.join(', ')}. What you play goes to the selected track\u2019s port and channel.`
     :!midiOut.access?'MIDI is not connected yet.'
     :'No free MIDI input. A cable that reCreator plays into cannot also be an input. KEYS plays from the computer keyboard instead.';
+  const sets=liveSets(),option=r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`,own=sets.filter(r=>r.id.startsWith('own:'));
+  $('recTransform').innerHTML='<option value="">Nothing</option>'+sets.filter(r=>!own.includes(r)).map(option).join('')+(own.length?`<optgroup label="Saved">${own.map(option).join('')}</optgroup>`:'');
+  $('recTransform').value=sets.some(r=>r.id===prefs.liveRules)?prefs.liveRules:'';
+  $('recSkip').innerHTML='<span>LEAVE OUT</span>'+SKIP_KINDS.map(([kind,name])=>`<label><input type="checkbox" data-skip="${kind}"${prefs.skip.includes(kind)?' checked':''}> ${name}</label>`).join('');
   $('recCountIn').value=prefs.countIn;$('recClick').value=prefs.click;
   $('recClickPort').innerHTML=PORTS.map(p=>`<option>${p}</option>`).join('');$('recClickPort').value=prefs.clickPort;
   $('recClickChannel').value=prefs.clickChannel+1;$('recClickNote').value=noteName(prefs.clickNote);
@@ -1516,6 +1549,8 @@ const REC_TICKS=[['recClickRec','clickRec'],['recClickPlay','clickPlay'],['recOv
 $('studioRecording').addEventListener('change',e=>{
   const value=e.target.value,tick=REC_TICKS.find(([id])=>id===e.target.id);
   if(tick)prefs[tick[1]]=e.target.checked;
+  else if(e.target.dataset.skip)prefs.skip=SKIP_KINDS.map(([kind])=>kind).filter(kind=>kind===e.target.dataset.skip?e.target.checked:prefs.skip.includes(kind));
+  else if(e.target.id==='recTransform'){prefs.liveRules=value;endAllRinging();changedKeys.clear();useLiveRules();}
   else if(e.target.id==='recInput')prefs.input=value;
   else if(e.target.id==='recCountIn')prefs.countIn=clamp(Math.round(Number(value))||0,0,8);
   else if(e.target.id==='recClick')prefs.click=value;
@@ -1966,6 +2001,16 @@ rightClick($('matrix'),e=>{
   }
   return noteMenu(id,place);
 });
+// A ghost of the selected track in the next empty slot. The track stays selected, so
+// that both sound at once on the keys; then the ghost gets its own channel or zone.
+const layerSlot=()=>{const {tracks}=currentPattern(),at=tracks.indexOf(currentTrack());return [...tracks.slice(at+1),...tracks.slice(0,at)].find(t=>slotIsFree(t)&&!t.name);};
+function layerTrack(){
+  const slot=layerSlot()?.id,own=currentTrack().id;
+  change(`Track ${pad(slot)} plays along with track ${pad(own)}. Give it a channel, TRANSPOSE, DELAY or a zone of its own.`,()=>{
+    const from=trackOf(currentPattern(),own),to=trackOf(currentPattern(),slot);
+    Object.assign(to,{ghostOf:{patternId:currentPattern().id,trackId:own},port:from.port,channel:from.channel,name:`*GHOST ${pad(currentPattern().number)}/${pad(own)}*`});
+  });
+}
 function trackMenu(){
   const t=currentTrack(),free=slotIsFree(t),empty=free?'empty':'',ghost=ghostSource(state.song,t);
   const range=locatorRange(),none=trackHasEvents(t)?'':'This track has no events of its own.';
@@ -1974,6 +2019,7 @@ function trackMenu(){
     [`TRACK ${pad(t.id)}`,t.name||(free?'empty':'')],
     ['Copy bars\u2026','one or more tracks',empty,openSegment],
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
+    ['Layer on a new track','a ghost, also as you play',ghost?'a ghost':layerSlot()?'':'no empty track',layerTrack],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
     ['BETWEEN LOCATORS',rangeText(range)],
     ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
@@ -2938,12 +2984,18 @@ $('play').onclick=togglePlay;$('stop').onclick=stopPlayback;$('rewind').onclick=
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
-$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+function openDemo(){engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+const showEditor=()=>{$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));$('menuEditor').setAttribute('aria-pressed',String(state.editor));};
+function toggleEditor(){
+  if(state.expanded)return $('closeEditor').click();
+  state.editor=!state.editor;showEditor();if(state.editor)renderEvents();
+}
+$('menuEditor').onclick=()=>{toggleEditor();if(state.editor)$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
 $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
-  state.editor=true;$('eventWindow').hidden=false;$('openEditor').setAttribute('aria-expanded','true');$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
-$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
+  state.editor=true;showEditor();$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
+$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;showEditor();};
 $('eventRows').addEventListener('click',e=>{
   if(suppressTimeClick){suppressTimeClick=false;return;}
   if(e.target.closest('.cell-edit'))return;
@@ -3067,7 +3119,7 @@ $('expandEditor').onclick=()=>{
   // □ fills the window, ❐ restores it; the X beside them closes the editor.
   $('expandEditor').textContent=state.expanded?'\u2750':'\u25a1';
   $('expandEditor').title=state.expanded?'Restore the editor to its place':'Fill the window with the editor';
-  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;document.documentElement.scrollTop=0;}
+  if(state.expanded){state.editor=true;showEditor();document.documentElement.scrollTop=0;}
   else $('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});
   renderEvents();
 };
@@ -3489,11 +3541,9 @@ document.addEventListener('keydown',e=>{
   saveSong(e.shiftKey);
 });
 let sonPending=null;
-$('openSon').onclick=()=>$('sonFile').click();
 $('closeSon').onclick=()=>{sonPending=null;$('sonDialog').close();};
 $('sonCancel').onclick=()=>{sonPending=null;$('sonDialog').close();};
-$('sonFile').onchange=async e=>{
-  const file=e.target.files?.[0];if(!file)return;e.target.value='';
+async function openSonFile(file){
   let found;
   try{found=inspectSon(new Uint8Array(await file.arrayBuffer()),file.name);}
   catch(error){message(error.message);return;}
@@ -3532,7 +3582,7 @@ $('sonFile').onchange=async e=>{
       ?'<label class="son-fold"><input type="checkbox" id="sonFold"> I only have one synth: move everything to port A and renumber the channels</label>':'')+
     notes.map(n=>`<p class="small-note">${esc(n)}</p>`).join('');
   $('sonDialog').showModal();
-};
+}
 $('sonOpen').onclick=()=>{
   if(!sonPending)return;
   const loaded=sonPending;sonPending=null;
@@ -3549,16 +3599,19 @@ $('sonOpen').onclick=()=>{
   });
   setSessionName(loaded.report.name);showWantedNotes();
 };
-$('openRson').onclick=async()=>{
-  if(!window.showOpenFilePicker)return $('rsonFile').click();
+// One Open for both kinds of song. The name says which it is.
+const SONG_TYPES=[{description:'Songs, from reCreator or the Atari',accept:{'application/json':['.rson'],'application/octet-stream':['.son']}}];
+const openAny=(file,handle=null)=>/\.son$/i.test(file.name)?openSonFile(file):openSong(file,handle);
+$('openSong').onclick=async()=>{
+  if(!window.showOpenFilePicker)return $('songFile').click();
   let handle;
-  try{[handle]=await window.showOpenFilePicker({types:RSON_TYPE});}
-  catch(error){if(error.name!=='AbortError')$('rsonFile').click();return;}
-  openSong(await handle.getFile(),handle);
+  try{[handle]=await window.showOpenFilePicker({types:SONG_TYPES});}
+  catch(error){if(error.name!=='AbortError')$('songFile').click();return;}
+  openAny(await handle.getFile(),handle);
 };
-$('rsonFile').onchange=e=>{
+$('songFile').onchange=e=>{
   const file=e.target.files?.[0];if(!file)return;e.target.value='';
-  return openSong(file);
+  return openAny(file);
 };
 async function openSong(file,handle=null){
   try{
@@ -3619,7 +3672,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
-  if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
+  if(e.key.toLowerCase()==='e')toggleEditor();
 });
 window.addEventListener('pagehide',()=>engine.stop());
 
@@ -4375,6 +4428,8 @@ function useStart(found){
 const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
 rightClick($('newSong'),()=>[
   ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['Open the demo','F\u00fcr Elise','',openDemo],
+  ['FROM NOW ON'],
   ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
   ['This whole song','notes and all','',()=>keepStart(true)],
   ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
@@ -4384,4 +4439,4 @@ rightClick($('newSong'),()=>[
   if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');connectSong();}
 }
 
-render();requestAnimationFrame(frame);
+useLiveRules();render();requestAnimationFrame(frame);

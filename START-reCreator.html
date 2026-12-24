@@ -228,7 +228,7 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 
 .track-row.empty .track-route{font-size:9px}
 .track-row .cell-edit{margin-top:1px;line-height:normal}
-.pattern-indicators{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
+.pattern-indicators{display:grid;grid-template-columns:repeat(2,1fr);border-top:2px solid var(--ink)}
 .pattern-indicators button{font-size:9px;padding:3px 0;min-height:22px;box-shadow:none;border:0;border-right:1px solid var(--ink);opacity:.65}
 .arrange-actions{justify-content:flex-end}
 .arr-cell{align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:25px;border-left:1px solid #ccd3c7}
@@ -691,15 +691,35 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .strip input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0}
 .strip input[type=range]::-moz-range-thumb{width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0;box-sizing:border-box}
 .mixer-none{padding:16px;font-size:13px;color:var(--dim)}
+
+/* The top menu: undo, the song, and every window there is */
+.menubar .menu-actions{gap:0;flex:none}
+.menu-group{display:flex;gap:5px;padding:0 10px;border-left:1px solid var(--line)}
+.menu-group:first-child{border-left:0}
+.menu-group:last-child{padding-right:0}
+.menu-group.windows button{letter-spacing:.04em}
+.menu-group.windows button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.menubar #sessionName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.menubar .brand{flex:0 1 auto;min-width:0}
+.statusbar #studioSummary{min-width:15ch;white-space:nowrap}
+.rec-skip{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.rec-skip>span{font-size:12px;color:var(--dim)}
+@media(max-width:1250px){.menu-group{padding:0 6px;gap:3px}}
+@media(min-width:1200px){.menubar #sessionName{display:inline}}
+#recTransform{margin-bottom:6px}#recInputNote{margin-bottom:10px}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v84</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v85</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+      <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
+      <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song, or a .SON from the Atari">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,application/json" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
+      <div class="menu-group windows" role="group" aria-label="Windows"><button id="openStudio" title="Ports, devices, channel names and recording">MIDI STUDIO</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button><button id="menuEditor" aria-pressed="false" title="The Event Editor (E)">EDIT</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">NOTES</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help" title="Shortcuts and help">?</button></div>
+    </div></nav>
     <div class="statusbar">
-      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
+      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><strong class="fixed-value" id="studioSummary">BUILT-IN SYNTH</strong><span class="eyebrow">MIDI OUT</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
       <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
@@ -718,7 +738,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
       <section class="tracks-panel" aria-labelledby="tracksHeading">
         <div class="panel-title"><h2 id="tracksHeading">PATTERN</h2><input id="patternNumber" class="num-box" inputmode="numeric" aria-label="Pattern number 0–99; type to select or create"><button id="patternOpen" aria-haspopup="true" aria-expanded="false" aria-label="Show all patterns" title="All patterns in use, and a new one">▼</button><span id="patternName" class="panel-name" role="button" tabindex="0" title="Click to rename">Elise · question</span><div id="patternMenu" class="pattern-menu" role="group" aria-label="Patterns" hidden></div></div>
         <div class="track-columns" aria-hidden="true"><span class="status-heading">STATUS</span><span class="name-heading">TRACK</span><span class="sound-heading">SOUND</span><span class="channel-heading">CHANNEL</span></div>
-        <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button></div>
+        <div id="trackList" class="track-list"></div><div class="pattern-indicators"><button id="midiThru" aria-pressed="true" title="Play the selected track's sound from your MIDI keyboard">MIDI THRU</button><button id="keysPiano" aria-pressed="false" title="Play notes on the computer keyboard: the A row is white keys, the row above is black, Z and X change octave">KEYS</button></div>
         
       </section>
       <section class="settings-panel" aria-labelledby="settingsHeading">
@@ -808,6 +828,8 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <h3 class="studio-heading">MIDI IN</h3>
 <div class="timing-row"><label>MIDI INPUT<select id="recInput"></select></label></div>
 <p id="recInputNote" class="small-note"></p>
+<div class="timing-row"><label title="Changes what you play before it sounds and is recorded. Rule sets saved in Transform are here too">TRANSFORM WHAT YOU PLAY<select id="recTransform"></select></label></div>
+<div class="rec-ticks rec-skip" id="recSkip" role="group" aria-label="Leave out of what you play"></div>
 <h3 class="studio-heading">RECORDING</h3>
 <div class="timing-row"><label>COUNT-IN, BARS<input id="recCountIn" type="number" min="0" max="8" step="1"></label><label>METRONOME<select id="recClick"><option value="speaker">Computer speakers</option><option value="midi">MIDI note</option></select></label><label>PORT<select id="recClickPort"></select></label><label>CHANNEL<input id="recClickChannel" type="number" min="1" max="16"></label><label>NOTE<input id="recClickNote" size="4"></label></div>
 <div class="rec-ticks"><label><input type="checkbox" id="recClickRec"> Metronome while recording</label><label><input type="checkbox" id="recClickPlay"> Metronome while playing</label>
@@ -878,7 +900,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. With several events selected, what is changed on one changes on all. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1, and puts pitch bend, modulation and sustain back to rest. <b>Q</b> and <b>G</b> put the last QUANTIZE or GROOVE on the track, and take it off again. <b>V</b> takes the velocities of a followed track too. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>MIXER</b> (M) has a fader for each channel: volume, pan or another controller. Where the faders stand is sent when the song starts. While you record, their movements go into the selected track, and they move along when it plays. Click a channel number to group faders; Alt moves one alone. <b>+ SNAPSHOT</b> keeps where they all stand. Right-click a fader or a snapshot for more.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. With several events selected, what is changed on one changes on all. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1, and puts pitch bend, modulation and sustain back to rest. <b>Q</b> and <b>G</b> put the last QUANTIZE or GROOVE on the track, and take it off again. <b>V</b> takes the velocities of a followed track too. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, together with every ghost of it in the pattern: ghosts make layers, splits and echoes as you play. MIDI STUDIO can also leave out or transform what you play. <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>MIXER</b> (M) has a fader for each channel: volume, pan or another controller. Where the faders stand is sent when the song starts. While you record, their movements go into the selected track, and they move along when it plays. Click a channel number to group faders; Alt moves one alone. <b>+ SNAPSHOT</b> keeps where they all stand. Right-click a fader or a snapshot for more.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open to continue later. Open also reads .SON files from the Atari. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -2733,14 +2755,16 @@ class MidiOut {
 
   // A note played by hand: it sounds now and lasts until the key comes up.
   // Returns what ends it, on the device where it began.
-  live(note) {
+  // `delay` is for an echo, in milliseconds.
+  live(note, delay = 0) {
     const device = this.deviceFor(note.port);
     if (!device) return () => {};
     const channel = (note.channel || 0) & 15;
+    const later = () => delay ? [performance.now() + delay] : [];
     this.setProgram(device, channel, note, performance.now());
-    device.send([0x90 | channel, note.pitch, note.velocity]);
+    device.send([0x90 | channel, note.pitch, note.velocity], ...later());
     this.remember(device, channel, note.pitch);
-    return () => device.send([0x80 | channel, note.pitch, 0]);
+    return () => device.send([0x80 | channel, note.pitch, 0], ...later());
   }
 
   // A controller, bend, program change or pressure, a moment ahead of any note at
@@ -4380,22 +4404,22 @@ class AudioEngine {
   }
   async audition(note,instrument='piano'){if(!this.sink)await this.unlock();this.voice({...note,instrument},this.now()+.008,Math.min(.65,note.length/PPQ*60/this.bpm));}
   // A note played by hand. Returns what ends it when the key comes up.
-  live(note){
-    if(this.sink)return this.sink.live?this.sink.live(note):()=>{};
+  live(note,delay=0){
+    if(this.sink)return this.sink.live?this.sink.live(note,delay):()=>{};
     if(!this.context||this.context.state!=='running'){
       // The very first note has to wake the audio up, and plays if still held.
       let held=true,end=null;
-      this.unlock().then(()=>{if(held)end=this.live(note);}).catch(()=>{});
+      this.unlock().then(()=>{if(held)end=this.live(note,delay);}).catch(()=>{});
       return ()=>{held=false;if(end)end();};
     }
-    const voice=this.voice(note,this.context.currentTime+.002,20);
+    const voice=this.voice(note,this.context.currentTime+.002+delay/1000,20);
     if(!voice)return ()=>{};
     return ()=>{
-      const now=this.context.currentTime,level=voice.gain.gain;
+      const now=this.context.currentTime+delay/1000,level=voice.gain.gain;
       if(level.cancelAndHoldAtTime)level.cancelAndHoldAtTime(now);else level.cancelScheduledValues(now);
       level.setTargetAtTime(.00001,now,.05);voice.end=now+.35;
       for(const source of voice.sources){try{source.stop(now+.35);}catch{}}
-      setTimeout(()=>{voice.disconnect();this.voices.delete(voice);},500);
+      setTimeout(()=>{voice.disconnect();this.voices.delete(voice);},500+delay);
     };
   }
   // The metronome comes from the computer's speakers, as it did from the Atari's,
@@ -5408,6 +5432,23 @@ function transform(song, spec, places, options = {}) {
   return count;
 }
 
+// ---- as it is played --------------------------------------------------------------
+// What a rule set does to one event on its way in, or null when it needs to know more
+// than that: how long a note will be, where it stands, or what comes after it.
+function liveTransform(spec) {
+  const timed = ['length', 'beat', 'position'];
+  if (spec.rules.some(r => timed.includes(r.field)) || spec.changes.some(c => timed.includes(c.field) || ['fade', 'swell'].includes(c.op))) return null;
+  const through = event => {
+    const {matched} = pick(null, spec, [{pattern: null, track: {events: [event], controls: []}}]);
+    if (spec.action === 'delete' || spec.action === 'keep') return Boolean(matched.length) === (spec.action === 'keep') || !ofKind(event, spec.kind) ? [event] : [];
+    if (!matched.length) return [event];
+    return [...(spec.action === 'copy' ? [event] : []), ...results(spec, matched)];
+  };
+  // One that is not filled in yet does nothing.
+  try { through({id: '', tick: 0, length: 1, pitch: 60, velocity: 64}); through({id: '', tick: 0, type: 'control', data1: 1, data2: 1}); } catch { return null; }
+  return through;
+}
+
 // ---- where ------------------------------------------------------------------------
 // The tracks to work on. A ghost has no events of its own, and pattern 00 no music.
 function placesFor(song, scope, pattern, track, {sameChannel = false, skipHidden = false} = {}) {
@@ -5443,7 +5484,7 @@ function cleanSpec(raw) {
       ...(c.op === 'map' ? {map: Object.fromEntries(Object.entries(c.map || {}).filter(([k]) => /^\d{1,3}$/.test(k)).map(([k, v]) => [k, text(v)]))} : {})}))};
 }
 
-return {FIELD_NAMES,kindName,isKind,kindOf,ruleFields,changeFields,TESTS,opsFor,opName,opBoxes,takeFrom,readValue,writeValue,valueStep,hint,pick,intoKinds,results,transform,placesFor,blank,READY,cleanSpec};
+return {FIELD_NAMES,kindName,isKind,kindOf,ruleFields,changeFields,TESTS,opsFor,opName,opBoxes,takeFrom,readValue,writeValue,valueStep,hint,pick,intoKinds,results,transform,liveTransform,placesFor,blank,READY,cleanSpec};
 })();
 modules["arrange"] = (()=>{
 const {uid,clone,CHAINS,barTicks,patternOf,trackOf,entryPoint,entryFrom,entryOffset,orderedChain,nextInChain,effectiveEnd,songStop,ensurePattern,trackHasEvents,compile} = modules["model"];
@@ -5794,7 +5835,7 @@ const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
 const {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} = modules["tempo"];
 const {SyncOut,SyncIn} = modules["sync"];
-const {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} = modules["transform"];
+const {FIELD_NAMES,TESTS,READY,liveTransform,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} = modules["transform"];
 const {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} = modules["notes"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
 const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
@@ -6066,7 +6107,7 @@ function renderSettings(){
   $('trackDelay').title=ghosting?'A ghost can be delayed but not advanced.':'Delay in 1/768ths, or a fraction such as 1/8';
   if(document.activeElement!==$('trackDelay'))
     $('trackDelay').value=formatDelay(trackDelay(t),{ms:state.delayMs,bpm:state.song.bpm});
-  $('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));
+  showEditor();
 }
 function gridMarks(){
   const song=state.song;
@@ -6918,7 +6959,7 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
@@ -7019,8 +7060,7 @@ async function connectSong(){
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
 const ringing=new Map();
-function liveNote(pitch,velocity){
-  const track=currentTrack();
+function liveNote(track,pitch,velocity){
   if(!track||!inZone(track,pitch))return null;
   const to=soundPlace(track,clamp(pitch+(track.transpose||0),0,127));
   return {pitch:to.pitch,
@@ -7028,15 +7068,46 @@ function liveNote(pitch,velocity){
     port:to.port,channel:to.channel,instrument:channelSound(state.song,to),
     program:channelProgram(state.song,to.port,to.channel),sendProgram:sendsProgram(state.song,to)};
 }
-function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
-function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+// The selected track, and the ghosts of it in this pattern: layers, splits and echoes
+// that sound as you play, just as they will when it plays back.
+function liveTracks(){
+  const track=currentTrack();if(!track)return [];
+  const muted=activeMutes(),ghosts=currentPattern().tracks.filter(t=>t!==track&&ghostSource(state.song,t)===track&&!muted.includes(t.id)&&!trackHidden(t));
+  return [{track,delay:0},...ghosts.map(t=>({track:t,delay:Math.max(0,trackDelay(t))*60000/engine.bpm/PPQ}))];
+}
+// MIDI STUDIO can leave out kinds of event, and send the rest through a rule set.
+const SKIP_KINDS=[['note','Notes'],['control','Controllers'],['bend','Pitch bend'],['pressure','Channel pressure'],['keypressure','Key pressure'],['program','Program changes']];
+const liveSets=()=>[...READY.map(r=>({id:`ready:${r.name}`,...r})),...savedTransforms().map(r=>({id:`own:${r.name}`,...r}))].map(r=>({...r,through:liveTransform(r.spec)})).filter(r=>r.through);
+let liveRules=null;
+const useLiveRules=()=>{liveRules=prefs.liveRules?liveSets().find(r=>r.id===prefs.liveRules)?.through||null:null;};
+const changedKeys=new Map();   // key down -> the pitches it became
 midiIn.onnote=e=>{
   if($('timingDialog').open)return;
+  // The piano on the screen shows what is where, so it plays just that.
+  if(e.screen)return playedNote(e);
+  if(!e.on){
+    const became=changedKeys.get(e.key);changedKeys.delete(e.key);
+    became?.forEach((pitch,i)=>playedNote({...e,key:`${e.key}#${i}`,pitch}));return;}
+  if(prefs.skip.includes('note'))return;
+  const notes=[];
+  for(const x of liveRules?liveRules({id:'',tick:0,length:1,pitch:e.pitch,velocity:e.velocity}):[e]){
+    if(x.type)playedControl({...x,at:e.at});else{playedNote({...e,key:`${e.key}#${notes.length}`,pitch:x.pitch,velocity:x.velocity});notes.push(x.pitch);}
+  }
+  changedKeys.set(e.key,notes);
+};
+midiIn.oncontrol=e=>{
+  if($('timingDialog').open||prefs.skip.includes(e.type))return;
+  for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
+};
+function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
+function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);}
+function playedNote(e){
   endRinging(e.key);
-  const note=e.on&&(prefs.thru||e.screen)?liveNote(e.pitch,e.velocity):null;
-  if(note){
-    ringing.set(e.key,engine.live(note));
-    if(engine.sink&&!portConnected(note.port))message(silentText([note.port]));
+  const notes=e.on&&(prefs.thru||e.screen)?liveTracks().map(({track,delay})=>({note:liveNote(track,e.pitch,e.velocity),delay})).filter(x=>x.note):[];
+  if(notes.length){
+    const ends=notes.map(({note,delay})=>engine.live(note,delay)),silent=engine.sink?[...new Set(notes.map(x=>x.note.port))].filter(p=>!portConnected(p)):[];
+    ringing.set(e.key,()=>{for(const end of ends)end();});
+    if(silent.length)message(silentText(silent));
   }
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
@@ -7044,17 +7115,16 @@ midiIn.onnote=e=>{
     if(e.on)rec.recorder.noteOn(e.key,at-rec.offset,e.pitch,e.velocity);
     else rec.recorder.noteOff(e.key,at-rec.offset);
   }else rememberNote(e,at);
-};
-midiIn.oncontrol=e=>{
-  if($('timingDialog').open)return;
-  const track=currentTrack();
-  if(prefs.thru&&track&&engine.sink)
-    engine.sink.control({...e,port:track.port||'A',channel:track.channel},performance.now());
+}
+function playedControl(e){
+  // Each channel hears it once, however many layers it has.
+  if(prefs.thru)for(const [,{track,delay}] of new Map(liveTracks().reverse().map(x=>[channelKey(x.track.port,x.track.channel),x])))
+    engine.control({...e,port:track.port||'A',channel:track.channel},engine.now()+delay/1000);
   if(!engine.playing)return;
   const at=engine.tickAt(e.at);
   if(rec)rec.recorder.control(at-rec.offset,e);
   else if(at>=0)played.push({tick:Math.round(engine.fold(at)),type:e.type,data1:e.data1,data2:e.data2});
-};
+}
 
 // Whatever is played while the song runs is remembered until the next START, so
 // that a good idea is not lost because RECORD was off.
@@ -7288,6 +7358,10 @@ function drawRecordSetup(){
   $('recInputNote').textContent=hearing.length?`Listening to ${hearing.join(', ')}. What you play goes to the selected track\u2019s port and channel.`
     :!midiOut.access?'MIDI is not connected yet.'
     :'No free MIDI input. A cable that reCreator plays into cannot also be an input. KEYS plays from the computer keyboard instead.';
+  const sets=liveSets(),option=r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`,own=sets.filter(r=>r.id.startsWith('own:'));
+  $('recTransform').innerHTML='<option value="">Nothing</option>'+sets.filter(r=>!own.includes(r)).map(option).join('')+(own.length?`<optgroup label="Saved">${own.map(option).join('')}</optgroup>`:'');
+  $('recTransform').value=sets.some(r=>r.id===prefs.liveRules)?prefs.liveRules:'';
+  $('recSkip').innerHTML='<span>LEAVE OUT</span>'+SKIP_KINDS.map(([kind,name])=>`<label><input type="checkbox" data-skip="${kind}"${prefs.skip.includes(kind)?' checked':''}> ${name}</label>`).join('');
   $('recCountIn').value=prefs.countIn;$('recClick').value=prefs.click;
   $('recClickPort').innerHTML=PORTS.map(p=>`<option>${p}</option>`).join('');$('recClickPort').value=prefs.clickPort;
   $('recClickChannel').value=prefs.clickChannel+1;$('recClickNote').value=noteName(prefs.clickNote);
@@ -7298,6 +7372,8 @@ const REC_TICKS=[['recClickRec','clickRec'],['recClickPlay','clickPlay'],['recOv
 $('studioRecording').addEventListener('change',e=>{
   const value=e.target.value,tick=REC_TICKS.find(([id])=>id===e.target.id);
   if(tick)prefs[tick[1]]=e.target.checked;
+  else if(e.target.dataset.skip)prefs.skip=SKIP_KINDS.map(([kind])=>kind).filter(kind=>kind===e.target.dataset.skip?e.target.checked:prefs.skip.includes(kind));
+  else if(e.target.id==='recTransform'){prefs.liveRules=value;endAllRinging();changedKeys.clear();useLiveRules();}
   else if(e.target.id==='recInput')prefs.input=value;
   else if(e.target.id==='recCountIn')prefs.countIn=clamp(Math.round(Number(value))||0,0,8);
   else if(e.target.id==='recClick')prefs.click=value;
@@ -7748,6 +7824,16 @@ rightClick($('matrix'),e=>{
   }
   return noteMenu(id,place);
 });
+// A ghost of the selected track in the next empty slot. The track stays selected, so
+// that both sound at once on the keys; then the ghost gets its own channel or zone.
+const layerSlot=()=>{const {tracks}=currentPattern(),at=tracks.indexOf(currentTrack());return [...tracks.slice(at+1),...tracks.slice(0,at)].find(t=>slotIsFree(t)&&!t.name);};
+function layerTrack(){
+  const slot=layerSlot()?.id,own=currentTrack().id;
+  change(`Track ${pad(slot)} plays along with track ${pad(own)}. Give it a channel, TRANSPOSE, DELAY or a zone of its own.`,()=>{
+    const from=trackOf(currentPattern(),own),to=trackOf(currentPattern(),slot);
+    Object.assign(to,{ghostOf:{patternId:currentPattern().id,trackId:own},port:from.port,channel:from.channel,name:`*GHOST ${pad(currentPattern().number)}/${pad(own)}*`});
+  });
+}
 function trackMenu(){
   const t=currentTrack(),free=slotIsFree(t),empty=free?'empty':'',ghost=ghostSource(state.song,t);
   const range=locatorRange(),none=trackHasEvents(t)?'':'This track has no events of its own.';
@@ -7756,6 +7842,7 @@ function trackMenu(){
     [`TRACK ${pad(t.id)}`,t.name||(free?'empty':'')],
     ['Copy bars\u2026','one or more tracks',empty,openSegment],
     ['Transform\u2026','Alt T, by rules',empty,()=>openTransform('track')],
+    ['Layer on a new track','a ghost, also as you play',ghost?'a ghost':layerSlot()?'':'no empty track',layerTrack],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
     ['BETWEEN LOCATORS',rangeText(range)],
     ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
@@ -8720,12 +8807,18 @@ $('play').onclick=togglePlay;$('stop').onclick=stopPlayback;$('rewind').onclick=
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
-$('resetDemo').onclick=()=>{engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+function openDemo(){engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
+const showEditor=()=>{$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));$('menuEditor').setAttribute('aria-pressed',String(state.editor));};
+function toggleEditor(){
+  if(state.expanded)return $('closeEditor').click();
+  state.editor=!state.editor;showEditor();if(state.editor)renderEvents();
+}
+$('menuEditor').onclick=()=>{toggleEditor();if(state.editor)$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
 $('openEditor').onclick=()=>{
   const track=currentTrack();
   if(ghostSource(state.song,track))return askGhostCopy(track);
-  state.editor=true;$('eventWindow').hidden=false;$('openEditor').setAttribute('aria-expanded','true');$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
-$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;$('eventWindow').hidden=true;$('openEditor').setAttribute('aria-expanded','false');};
+  state.editor=true;showEditor();$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
+$('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;showEditor();};
 $('eventRows').addEventListener('click',e=>{
   if(suppressTimeClick){suppressTimeClick=false;return;}
   if(e.target.closest('.cell-edit'))return;
@@ -8849,7 +8942,7 @@ $('expandEditor').onclick=()=>{
   // □ fills the window, ❐ restores it; the X beside them closes the editor.
   $('expandEditor').textContent=state.expanded?'\u2750':'\u25a1';
   $('expandEditor').title=state.expanded?'Restore the editor to its place':'Fill the window with the editor';
-  if(state.expanded){state.editor=true;$('eventWindow').hidden=false;document.documentElement.scrollTop=0;}
+  if(state.expanded){state.editor=true;showEditor();document.documentElement.scrollTop=0;}
   else $('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});
   renderEvents();
 };
@@ -9271,11 +9364,9 @@ document.addEventListener('keydown',e=>{
   saveSong(e.shiftKey);
 });
 let sonPending=null;
-$('openSon').onclick=()=>$('sonFile').click();
 $('closeSon').onclick=()=>{sonPending=null;$('sonDialog').close();};
 $('sonCancel').onclick=()=>{sonPending=null;$('sonDialog').close();};
-$('sonFile').onchange=async e=>{
-  const file=e.target.files?.[0];if(!file)return;e.target.value='';
+async function openSonFile(file){
   let found;
   try{found=inspectSon(new Uint8Array(await file.arrayBuffer()),file.name);}
   catch(error){message(error.message);return;}
@@ -9314,7 +9405,7 @@ $('sonFile').onchange=async e=>{
       ?'<label class="son-fold"><input type="checkbox" id="sonFold"> I only have one synth: move everything to port A and renumber the channels</label>':'')+
     notes.map(n=>`<p class="small-note">${esc(n)}</p>`).join('');
   $('sonDialog').showModal();
-};
+}
 $('sonOpen').onclick=()=>{
   if(!sonPending)return;
   const loaded=sonPending;sonPending=null;
@@ -9331,16 +9422,19 @@ $('sonOpen').onclick=()=>{
   });
   setSessionName(loaded.report.name);showWantedNotes();
 };
-$('openRson').onclick=async()=>{
-  if(!window.showOpenFilePicker)return $('rsonFile').click();
+// One Open for both kinds of song. The name says which it is.
+const SONG_TYPES=[{description:'Songs, from reCreator or the Atari',accept:{'application/json':['.rson'],'application/octet-stream':['.son']}}];
+const openAny=(file,handle=null)=>/\.son$/i.test(file.name)?openSonFile(file):openSong(file,handle);
+$('openSong').onclick=async()=>{
+  if(!window.showOpenFilePicker)return $('songFile').click();
   let handle;
-  try{[handle]=await window.showOpenFilePicker({types:RSON_TYPE});}
-  catch(error){if(error.name!=='AbortError')$('rsonFile').click();return;}
-  openSong(await handle.getFile(),handle);
+  try{[handle]=await window.showOpenFilePicker({types:SONG_TYPES});}
+  catch(error){if(error.name!=='AbortError')$('songFile').click();return;}
+  openAny(await handle.getFile(),handle);
 };
-$('rsonFile').onchange=e=>{
+$('songFile').onchange=e=>{
   const file=e.target.files?.[0];if(!file)return;e.target.value='';
-  return openSong(file);
+  return openAny(file);
 };
 async function openSong(file,handle=null){
   try{
@@ -9401,7 +9495,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
-  if(e.key.toLowerCase()==='e'){if(state.expanded)return $('closeEditor').click();state.editor=!state.editor;$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));}
+  if(e.key.toLowerCase()==='e')toggleEditor();
 });
 window.addEventListener('pagehide',()=>engine.stop());
 
@@ -10157,6 +10251,8 @@ function useStart(found){
 const hasStart=()=>{try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
 rightClick($('newSong'),()=>[
   ['WHAT TO START WITH',hasStart()?'your own':'the demo'],
+  ['Open the demo','F\u00fcr Elise','',openDemo],
+  ['FROM NOW ON'],
   ['This setup, no music','MIDI STUDIO, tracks, lanes, tempo','',()=>keepStart(false)],
   ['This whole song','notes and all','',()=>keepStart(true)],
   ['The demo again','',hasStart()?'':'it does already',()=>{localStorage.removeItem(START_STORE);message('reCreator starts with the demo again, and New with an empty song.');}],
@@ -10166,7 +10262,7 @@ rightClick($('newSong'),()=>[
   if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');connectSong();}
 }
 
-render();requestAnimationFrame(frame);
+useLiveRules();render();requestAnimationFrame(frame);
 
 })();</script>
 </body></html>

@@ -24,7 +24,7 @@ function open({answer='yes',permission='prompt',store={}}={}){
   }});
   const w=dom.window,$=id=>w.document.getElementById(id),wait=()=>new Promise(done=>setTimeout(done,30));pages.push(w);
   return {w,sent,asked,wait,$,summary:()=>$('studioSummary').textContent,text:()=>$('transportMessage').textContent,
-    load:async text=>{Object.defineProperty($('rsonFile'),'files',{configurable:true,value:[{name:'x.rson',text:async()=>text}]});await $('rsonFile').onchange({target:$('rsonFile')});await wait();}};
+    load:async text=>{Object.defineProperty($('songFile'),'files',{configurable:true,value:[{name:'x.rson',text:async()=>text}]});await $('songFile').onchange({target:$('songFile')});await wait();}};
 }
 
 test('Opening a saved song connects its cables, without a visit to MIDI STUDIO',async()=>{

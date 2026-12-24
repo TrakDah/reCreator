@@ -39,7 +39,7 @@ async function app(access,run){
   try{await run({w,$,wheel,connect,openStudio:async()=>{$('openStudio').click();await wait(20);}});}finally{await wait(30);w.close();Channel.all.delete(channel);}
 }
 
-test('The top bar follows the ports through connecting, UNDO, REDO and Reset demo',()=>app(cables('one','two'),async({$,connect,openStudio})=>{
+test('The top bar follows the ports through connecting, UNDO, REDO and Reset demo',()=>app(cables('one','two'),async({w,$,connect,openStudio})=>{
   const summary=()=>$('studioSummary').textContent;
   await openStudio();
   assert.equal(summary(),'BUILT-IN SYNTH','devices exist, but no port is connected');
@@ -52,7 +52,7 @@ test('The top bar follows the ports through connecting, UNDO, REDO and Reset dem
   assert.ok(!$('studioSummary').classList.contains('warning'));
   $('undo').click();assert.equal(summary(),'A SILENT');
   $('redo').click();assert.match(summary(),/BOUND/);
-  $('resetDemo').click();assert.equal(summary(),'BUILT-IN SYNTH');
+  $('newSong').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:5,clientY:5}));[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith('Open the demo')).click();assert.equal(summary(),'BUILT-IN SYNTH');
   $('undo').click();assert.match(summary(),/BOUND/);
 }));
 
@@ -162,5 +162,26 @@ test('MIXER: a fader is heard at once, kept with one UNDO, and a snapshot brings
     sent.length=0;$('undo').click();assert.equal(value(0),'20');assert.ok(sent.some(m=>String(m)==='176,7,20'),'the synth goes back too');
     for(const i of [0,1])strip(i).querySelector('.strip-group').click();drag(0,30);assert.deepEqual([value(0),value(1)],['30','110']);
     $('mixerControl').value='10';$('mixerControl').onchange({target:$('mixerControl')});assert.equal(value(0),'\u2013');
+  });
+});
+test('Ghosts of the selected track sound along as you play, with their own channel, transposition and delay',async()=>{
+  const access=cables('one','piano');access.outputs.delete('piano');
+  const port=access.outputs.get('one'),sent=port.sent;port.send=function(b,at){this.sent.push([...b,at===undefined?0:Math.round((at-this.now())/10)*10]);};
+  await app(access,async({w,$,connect,openStudio})=>{
+    port.now=()=>w.performance.now();await openStudio();connect('A','one');
+    const menu=(id,text)=>{$(id).dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:5,clientY:5}));};void menu;
+    const row=i=>w.document.querySelector(`[data-track="${i}"]`),pick=(el,text)=>{el.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:5,clientY:5}));[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith(text)).click();};
+    pick(row(1),'Layer on a new track');assert.match($('transportMessage').textContent,/plays along with track 01/);
+    const ghost=[...w.document.querySelectorAll('.track-row.ghost')][0];assert.ok(ghost);const id=Number(ghost.dataset.track);
+    const set=(field,value)=>{$(field).value=value;$(field).dispatchEvent(new w.Event('change',{bubbles:true}));};
+    row(id).click();set('transpose','12');row(1).click();
+    const play=(...bytes)=>{sent.length=0;for(const f of access.inputs.get('piano').heard)f({data:bytes,timeStamp:w.performance.now()});return sent.map(m=>m.slice(0,3).join(' '));};
+    assert.deepEqual(play(0x90,60,100),['144 60 100','144 72 100']);assert.deepEqual(play(0x80,60,0),['128 60 0','128 72 0']);
+    // What you play goes through a rule set first, and some of it can be left out.
+    const choose=(el,value)=>{if(el.type==='checkbox')el.checked=value;else el.value=value;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+    choose($('recTransform'),'ready:Double in octaves');
+    assert.deepEqual(play(0x90,60,100),['144 60 100','144 72 100','144 48 100','144 60 100']);assert.equal(play(0x80,60,0).length,4);
+    choose($('recTransform'),'ready:Modulation wheel to volume');assert.deepEqual(play(0xb0,1,50),['176 7 50'],'once on a channel, however many layers');
+    choose($('recTransform'),'');choose(w.document.querySelector('[data-skip="bend"]'),true);assert.deepEqual(play(0xe0,0,90),[]);assert.deepEqual(play(0xb0,1,50),['176 1 50']);
   });
 });

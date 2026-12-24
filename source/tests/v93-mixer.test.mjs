@@ -52,3 +52,11 @@ test('Play sends the mix first, and what the song set before that place goes ove
   engine.position=0;engine.chase();assert.deepEqual(sent.sort(),[[0,90],[3,80]]);
   sent.length=0;engine.position=200;engine.chase();assert.deepEqual(sent.sort(),[[0,20],[3,80]]);
 });
+test('Rules that need to know the future are not offered for what is played',async()=>{
+  const {READY,blank,liveTransform}=await import('../dist/modules/transform.js'),usable=READY.filter(r=>liveTransform(r.spec)).map(r=>r.name);
+  assert.deepEqual(usable,['Drums to another drum kit','More dynamics','Double in octaves','Modulation wheel to volume','Delete the softest notes']);
+  assert.equal(liveTransform(blank()),null,'not filled in yet');
+  const soft=liveTransform(READY.find(r=>r.name==='Delete the softest notes').spec),note=velocity=>({id:'',tick:0,length:1,pitch:60,velocity});
+  assert.equal(soft(note(10)).length,0);assert.equal(soft(note(90)).length,1);assert.equal(soft({id:'',tick:0,type:'bend',data1:0,data2:3}).length,1);
+  const keep=liveTransform({...READY.find(r=>r.name==='Delete the softest notes').spec,action:'keep'});assert.equal(keep(note(90)).length,0);assert.equal(keep(note(10)).length,1);
+});

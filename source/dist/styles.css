@@ -220,7 +220,7 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 
 .track-row.empty .track-route{font-size:9px}
 .track-row .cell-edit{margin-top:1px;line-height:normal}
-.pattern-indicators{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
+.pattern-indicators{display:grid;grid-template-columns:repeat(2,1fr);border-top:2px solid var(--ink)}
 .pattern-indicators button{font-size:9px;padding:3px 0;min-height:22px;box-shadow:none;border:0;border-right:1px solid var(--ink);opacity:.65}
 .arrange-actions{justify-content:flex-end}
 .arr-cell{align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:25px;border-left:1px solid #ccd3c7}
@@ -683,3 +683,19 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .strip input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0}
 .strip input[type=range]::-moz-range-thumb{width:32px;height:16px;background:linear-gradient(var(--white),var(--white)) center/100% 2px no-repeat var(--accent);border:1px solid var(--ink);border-radius:0;box-sizing:border-box}
 .mixer-none{padding:16px;font-size:13px;color:var(--dim)}
+
+/* The top menu: undo, the song, and every window there is */
+.menubar .menu-actions{gap:0;flex:none}
+.menu-group{display:flex;gap:5px;padding:0 10px;border-left:1px solid var(--line)}
+.menu-group:first-child{border-left:0}
+.menu-group:last-child{padding-right:0}
+.menu-group.windows button{letter-spacing:.04em}
+.menu-group.windows button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.menubar #sessionName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.menubar .brand{flex:0 1 auto;min-width:0}
+.statusbar #studioSummary{min-width:15ch;white-space:nowrap}
+.rec-skip{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.rec-skip>span{font-size:12px;color:var(--dim)}
+@media(max-width:1250px){.menu-group{padding:0 6px;gap:3px}}
+@media(min-width:1200px){.menubar #sessionName{display:inline}}
+#recTransform{margin-bottom:6px}#recInputNote{margin-bottom:10px}

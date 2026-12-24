@@ -373,22 +373,22 @@ export class AudioEngine {
   }
   async audition(note,instrument='piano'){if(!this.sink)await this.unlock();this.voice({...note,instrument},this.now()+.008,Math.min(.65,note.length/PPQ*60/this.bpm));}
   // A note played by hand. Returns what ends it when the key comes up.
-  live(note){
-    if(this.sink)return this.sink.live?this.sink.live(note):()=>{};
+  live(note,delay=0){
+    if(this.sink)return this.sink.live?this.sink.live(note,delay):()=>{};
     if(!this.context||this.context.state!=='running'){
       // The very first note has to wake the audio up, and plays if still held.
       let held=true,end=null;
-      this.unlock().then(()=>{if(held)end=this.live(note);}).catch(()=>{});
+      this.unlock().then(()=>{if(held)end=this.live(note,delay);}).catch(()=>{});
       return ()=>{held=false;if(end)end();};
     }
-    const voice=this.voice(note,this.context.currentTime+.002,20);
+    const voice=this.voice(note,this.context.currentTime+.002+delay/1000,20);
     if(!voice)return ()=>{};
     return ()=>{
-      const now=this.context.currentTime,level=voice.gain.gain;
+      const now=this.context.currentTime+delay/1000,level=voice.gain.gain;
       if(level.cancelAndHoldAtTime)level.cancelAndHoldAtTime(now);else level.cancelScheduledValues(now);
       level.setTargetAtTime(.00001,now,.05);voice.end=now+.35;
       for(const source of voice.sources){try{source.stop(now+.35);}catch{}}
-      setTimeout(()=>{voice.disconnect();this.voices.delete(voice);},500);
+      setTimeout(()=>{voice.disconnect();this.voices.delete(voice);},500+delay);
     };
   }
   // The metronome comes from the computer's speakers, as it did from the Atari's,
