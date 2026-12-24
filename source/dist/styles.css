@@ -734,3 +734,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .beam.grooved:not(.selected),.of-ghost .beam,.of-ghost .beam-hold{fill:var(--elsewhere)}
 .of-ghost #eventRows td,.of-ghost .event-time-bar,.of-ghost #matrix .matrix-note,.of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{cursor:default}
 .of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{fill:transparent}
+/* v102: what sounds, small beside what is stored. It takes no room, so no column moves. */
+.event-list td[data-heard]{position:relative}
+.event-list td[data-heard]::after{content:'\2192' attr(data-heard);position:absolute;margin-left:5px;font-size:11px;line-height:20px;font-weight:normal;color:var(--elsewhere-ink)}
+.event-list tbody tr.selected td[data-heard]::after{color:var(--elsewhere)}.event-list td[data-heard]:has(input)::after{display:none}

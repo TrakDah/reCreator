@@ -742,13 +742,17 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .beam.grooved:not(.selected),.of-ghost .beam,.of-ghost .beam-hold{fill:var(--elsewhere)}
 .of-ghost #eventRows td,.of-ghost .event-time-bar,.of-ghost #matrix .matrix-note,.of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{cursor:default}
 .of-ghost #matrix .matrix-grip,.of-ghost #matrix .matrix-room{fill:transparent}
+/* v102: what sounds, small beside what is stored. It takes no room, so no column moves. */
+.event-list td[data-heard]{position:relative}
+.event-list td[data-heard]::after{content:'\2192' attr(data-heard);position:absolute;margin-left:5px;font-size:11px;line-height:20px;font-weight:normal;color:var(--elsewhere-ink)}
+.event-list tbody tr.selected td[data-heard]::after{color:var(--elsewhere)}.event-list td[data-heard]:has(input)::after{display:none}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v101</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v102</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -6643,7 +6647,11 @@ function heardTimes(track){
 }
 function heardNotes(track=currentTrack()){
   // A ghost shows what it plays, greyed. The notes belong to its source.
-  if(ghostSource(state.song,track))return resolvedEvents(state.song,track);
+  const source=ghostSource(state.song,track);
+  if(source){
+    const loud=new Map(source.events.map(n=>[n.id,n.velocity]));
+    return resolvedEvents(state.song,track).map(n=>({...n,velocity:loud.get(n.id)??n.velocity}));
+  }
   const times=heardTimes(track),by=times&&grooveName(track);
   return times?track.events.map(n=>times.get(n.id)===n.tick||!times.has(n.id)?n:{...n,tick:times.get(n.id),playedAt:n.tick,by}):track.events;
 }
@@ -6652,6 +6660,18 @@ const heardNote=note=>note.type?note:heardNotes().find(n=>n.id===note.id)||note;
 const grooveName=track=>grooveOf(state.song,track)||hasLaneGrooves(track)?'GROOVE':'QUANTIZE';
 const grooved=n=>n.by==='GROOVE'?' grooved':'';
 const playedText=n=>n.playedAt===undefined?'':` \u00b7 played at ${formatPosition(state.song,n.playedAt,state.grid)}`;
+// What the settings of the track make of a note, beside what is stored: TRANSPOSE, VELOCITY,
+// COMPRESS, VEL, LOWEST and HIGHEST, and the DRUM MAPPER. Only what differs is there.
+function soundsAs(track){
+  const loud=new Map(resolvedEvents(state.song,track).map(n=>[n.id,n.velocity]));
+  return note=>{
+    const to=liveNote(track,note.pitch,loud.get(note.id)??note.velocity);
+    if(!to)return {pitch:'silent',why:'outside LOWEST and HIGHEST'};
+    const moved=to.channel!==track.channel||to.port!==(track.port||'A');
+    return {...(to.pitch!==note.pitch?{pitch:noteName(to.pitch)}:{}),...(to.velocity!==note.velocity?{velocity:String(to.velocity)}:{}),...(moved?{channel:placeName(to)}:{})};
+  };
+}
+const heardCell=(value,why='What sounds, with the settings of the track')=>value===undefined?'':` data-heard="${esc(value)}" title="${esc(why)}"`;
 function renderEvents(){
   const p=currentPattern(),t=currentTrack(),note=currentNote(),song=state.song;
   const source=ghostSource(song,t);
@@ -6673,10 +6693,12 @@ function renderEvents(){
   $('showOther').textContent=`OTHER ${controls.length||''}`.trim();
   // At the same place, what sets up a sound comes before the notes it is for.
   const rows=others.length?[...others,...sorted].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):sorted;
+  const sounds=soundsAs(t);
   $('eventRows').innerHTML=rows.length?rows.map(n=>{
     const pos=positionParts(song,n.tick,state.grid);
     if(n.type)return controlRow(n,pos,t);
-    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${grooved(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
+    const as=sounds(n);
+    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${grooved(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td${heardCell(as.channel)}>${t.channel+1}</td><td data-edit="d1"${heardCell(as.pitch,as.why)}><b>${noteName(n.pitch)}</b></td><td data-edit="d2"${heardCell(as.velocity)}>${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
   }).join(''):'<tr class="empty-events"><td colspan="10">Nothing in this track.<br>Shift-click the matrix to add a note.</td></tr>';
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
@@ -9693,7 +9715,8 @@ function previewEvents(moved){
       if(n.type)row.querySelector('.event-blip').style.left=`${n.tick%barTicks(state.song)/barTicks(state.song)*100}%`;
       else{
         row.querySelector('.event-time-lane').innerHTML=timeBarHTML(n);
-        row.cells[7].innerHTML=`<b>${noteName(n.pitch)}</b>`;row.cells[9].textContent=formatLength(n.length,state.grid);
+        if(row.cells[7].textContent!==noteName(n.pitch)){row.cells[7].innerHTML=`<b>${noteName(n.pitch)}</b>`;delete row.cells[7].dataset.heard;}
+        row.cells[9].textContent=formatLength(n.length,state.grid);
       }
     }
     if(n.type||state.lowerView!=='matrix'||!matrixSpec)continue;
@@ -9876,7 +9899,7 @@ function dragInMatrix(e){
       const value=clamp(n.velocity+velDrag.next-velDrag.velocity,1,127);
       $('matrix').querySelector(`.matrix-note[data-velocity-note="${n.id}"]`)?.setAttribute('width',String(Math.max(1,value/127*span)));
       const row=$('eventRows').querySelector(`[data-note="${n.id}"]`);
-      if(row)row.cells[8].textContent=value;
+      if(row){row.cells[8].textContent=value;delete row.cells[8].dataset.heard;}
     }
     return;
   }

@@ -243,3 +243,13 @@ test('The editor shows notes where QUANTIZE and GROOVE put them, and a ghost wha
   assert.ok(!$('eventRows').querySelector('input'));assert.match($('transportMessage').textContent,/EDIT makes it a real track/);
   $('trackList').querySelector('[data-track="1"]').click();assert.ok(!$('eventWindow').classList.contains('of-ghost'));
 }));
+
+test('What the settings of a track make of its notes stands beside them',()=>app(null,async({w,$})=>{
+  const row=()=>$('eventRows').querySelector('[data-note]'),heard=()=>[6,7,8].map(i=>row().cells[i].dataset.heard||'').join('/');
+  const set=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
+  assert.equal(heard(),'//');const name=row().cells[7].textContent,loud=row().cells[8].textContent;
+  set('transpose','12');set('velocityOffset','-20');
+  assert.equal(heard(),`/${name.replace(/\d/,d=>+d+1)}/${loud-20}`);
+  assert.equal(row().cells[7].textContent,name,'what is stored is still there to edit');
+  set('trackLowest','G8');assert.match(heard(),/silent/);
+}));
