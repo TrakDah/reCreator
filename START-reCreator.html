@@ -644,13 +644,17 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #drumsDialog .confirm-body{max-width:none}
 #drumsSuggest,#studioDrums{min-height:26px;height:26px;padding:0 10px;font-size:12px}
 #studioDrums{margin-bottom:8px}
+
+/* v66 */
+.drum-row.here{background:var(--accent-light)}
+.drum-row span b{color:var(--ink)}
 </style>
 </head>
 <body>
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v65</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v66</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -790,6 +794,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <div class="confirm-body"><p>Lets each drum play any key on any port and channel, so every drum can have its own VST. The notes in the song stay as they are.</p>
 <div class="timing-row"><label>CHANNEL<select id="drumsFrom"></select></label><button id="drumsSuggest" title="Kick for BD, snare for SD, and so on">SUGGEST FROM NAMES</button></div>
 <div id="drumsKeys"></div>
+<p id="drumsHere" class="small-note"></p>
 <p id="drumsNote" class="small-note" role="status"></p></div></dialog>
 <dialog id="lineDialog" aria-labelledby="lineTitle"><div class="dialog-header"><h2 id="lineTitle"></h2><button id="lineClose" aria-label="Close">×</button></div>
 <div class="confirm-body"><p id="lineText"></p><div class="timing-row"><label><span id="lineLabel"></span><input id="lineValue" size="18" maxlength="24"></label></div>
@@ -9229,14 +9234,16 @@ function openDrums(port,channel){
 }
 function drawDrums(){
   const {port,channel}=drumsOn,keys=keysOf(state.song,port,channel);
+  // The keys of the track that is open behind the window are marked.
+  const open=currentTrack(),here=new Set((open.port||'A')===port&&open.channel===channel?open.events.map(n=>clamp(n.pitch+(open.transpose||0),0,127)):[]);
   $('drumsFrom').innerHTML=drumChannels().map(r=>`<option value="${r.key}">${r.port} ${r.channel+1}${r.label?` ${esc(r.label)}`:''}</option>`).join('');
   $('drumsFrom').value=channelKey(port,channel);
   const drums=Object.entries(DRUM_NAMES).map(([n,name])=>`<option value="${n}">${noteName(Number(n))} ${name}</option>`).join('');
   const others=Array.from({length:128},(_,n)=>DRUM_NAMES[n]?'':`<option value="${n}">${noteName(n)}</option>`).join('');
   $('drumsKeys').innerHTML='<div class="drum-row drum-legend"><span></span><b>KEY</b><small></small><span>TRACKS</span><span>PLAYS</span><span>PORT</span><span>CHAN</span><span></span></div>'+keys.map(k=>{
-    const name=noteName(k.pitch),names=esc(k.names.join(', ')),to=playsAs(state.song,port,channel,k.pitch);
-    return `<div class="drum-row${k.to?' mapped':''}" data-drum="${k.pitch}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button><b>${name}</b><small>${k.count}\u00d7</small><span title="${names}">${names}</span>`+
-      `<select data-to="pitch" aria-label="Key that ${name} plays"><optgroup label="Drums">${drums}</optgroup><optgroup label="Other keys">${others}</optgroup></select>`+
+    const name=noteName(k.pitch),names=k.names.map(x=>here.has(k.pitch)&&x===open.name.trim()?`<b>${esc(x)}</b>`:esc(x)).join(', '),all=esc(k.names.join(', ')),to=playsAs(state.song,port,channel,k.pitch);
+    return `<div class="drum-row${k.to?' mapped':''}${here.has(k.pitch)?' here':''}" data-drum="${k.pitch}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button><b>${name}</b><small>${k.count}\u00d7</small><span title="${all}">${names}</span>`+
+      `<select data-to="pitch" aria-label="Key that ${name} plays">${k.to?'':`<option value="${k.pitch}">${name}, as before</option>`}<optgroup label="Drums">${drums}</optgroup><optgroup label="Other keys">${others}</optgroup></select>`+
       `<select data-to="port" aria-label="Port of ${name}">${PORTS.map(p=>`<option${p===to.port?' selected':''}>${p}</option>`).join('')}</select>`+
       `<input data-to="channel" type="number" min="1" max="16" value="${to.channel+1}" aria-label="Channel of ${name}">`+
       `<button data-reset title="Play as before" aria-label="${name} plays as before"${k.to?'':' disabled'}>\u21a9</button></div>`;
@@ -9244,6 +9251,7 @@ function drawDrums(){
   for(const k of keys)$('drumsKeys').querySelector(`[data-drum="${k.pitch}"] [data-to=pitch]`).value=String(k.to?.pitch??k.pitch);
   $('drumsSuggest').disabled=!suggest(keys.filter(k=>!k.to)).size;
   const loose=[...new Set(keys.map(k=>playsAs(state.song,port,channel,k.pitch).port))].filter(p=>!portOutput(state.song,p));
+  $('drumsHere').textContent=here.size?`Marked: the open track, ${pad(open.id)} ${open.name.trim()}.`:'';
   $('drumsNote').textContent=loose.length?`Port ${loose.join(' and ')} ${loose.length>1?'have':'has'} no cable yet. Choose it under PORTS OUT in MIDI STUDIO.`:'';
 }
 function hearDrum(pitch){

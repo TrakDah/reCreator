@@ -636,3 +636,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #drumsDialog .confirm-body{max-width:none}
 #drumsSuggest,#studioDrums{min-height:26px;height:26px;padding:0 10px;font-size:12px}
 #studioDrums{margin-bottom:8px}
+
+/* v66 */
+.drum-row.here{background:var(--accent-light)}
+.drum-row span b{color:var(--ink)}

@@ -3924,14 +3924,16 @@ function openDrums(port,channel){
 }
 function drawDrums(){
   const {port,channel}=drumsOn,keys=keysOf(state.song,port,channel);
+  // The keys of the track that is open behind the window are marked.
+  const open=currentTrack(),here=new Set((open.port||'A')===port&&open.channel===channel?open.events.map(n=>clamp(n.pitch+(open.transpose||0),0,127)):[]);
   $('drumsFrom').innerHTML=drumChannels().map(r=>`<option value="${r.key}">${r.port} ${r.channel+1}${r.label?` ${esc(r.label)}`:''}</option>`).join('');
   $('drumsFrom').value=channelKey(port,channel);
   const drums=Object.entries(DRUM_NAMES).map(([n,name])=>`<option value="${n}">${noteName(Number(n))} ${name}</option>`).join('');
   const others=Array.from({length:128},(_,n)=>DRUM_NAMES[n]?'':`<option value="${n}">${noteName(n)}</option>`).join('');
   $('drumsKeys').innerHTML='<div class="drum-row drum-legend"><span></span><b>KEY</b><small></small><span>TRACKS</span><span>PLAYS</span><span>PORT</span><span>CHAN</span><span></span></div>'+keys.map(k=>{
-    const name=noteName(k.pitch),names=esc(k.names.join(', ')),to=playsAs(state.song,port,channel,k.pitch);
-    return `<div class="drum-row${k.to?' mapped':''}" data-drum="${k.pitch}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button><b>${name}</b><small>${k.count}\u00d7</small><span title="${names}">${names}</span>`+
-      `<select data-to="pitch" aria-label="Key that ${name} plays"><optgroup label="Drums">${drums}</optgroup><optgroup label="Other keys">${others}</optgroup></select>`+
+    const name=noteName(k.pitch),names=k.names.map(x=>here.has(k.pitch)&&x===open.name.trim()?`<b>${esc(x)}</b>`:esc(x)).join(', '),all=esc(k.names.join(', ')),to=playsAs(state.song,port,channel,k.pitch);
+    return `<div class="drum-row${k.to?' mapped':''}${here.has(k.pitch)?' here':''}" data-drum="${k.pitch}"><button data-hear title="Hear it" aria-label="Hear ${name}">\u25b6</button><b>${name}</b><small>${k.count}\u00d7</small><span title="${all}">${names}</span>`+
+      `<select data-to="pitch" aria-label="Key that ${name} plays">${k.to?'':`<option value="${k.pitch}">${name}, as before</option>`}<optgroup label="Drums">${drums}</optgroup><optgroup label="Other keys">${others}</optgroup></select>`+
       `<select data-to="port" aria-label="Port of ${name}">${PORTS.map(p=>`<option${p===to.port?' selected':''}>${p}</option>`).join('')}</select>`+
       `<input data-to="channel" type="number" min="1" max="16" value="${to.channel+1}" aria-label="Channel of ${name}">`+
       `<button data-reset title="Play as before" aria-label="${name} plays as before"${k.to?'':' disabled'}>\u21a9</button></div>`;
@@ -3939,6 +3941,7 @@ function drawDrums(){
   for(const k of keys)$('drumsKeys').querySelector(`[data-drum="${k.pitch}"] [data-to=pitch]`).value=String(k.to?.pitch??k.pitch);
   $('drumsSuggest').disabled=!suggest(keys.filter(k=>!k.to)).size;
   const loose=[...new Set(keys.map(k=>playsAs(state.song,port,channel,k.pitch).port))].filter(p=>!portOutput(state.song,p));
+  $('drumsHere').textContent=here.size?`Marked: the open track, ${pad(open.id)} ${open.name.trim()}.`:'';
   $('drumsNote').textContent=loose.length?`Port ${loose.join(' and ')} ${loose.length>1?'have':'has'} no cable yet. Choose it under PORTS OUT in MIDI STUDIO.`:'';
 }
 function hearDrum(pitch){
