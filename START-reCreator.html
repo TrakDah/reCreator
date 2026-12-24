@@ -659,7 +659,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v67</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v68</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -5812,6 +5812,7 @@ async function togglePlay(){
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
+  await connectSong();
   try{await engine.play(state.song,playbackOptions());soundReady();message(playingText());}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 }
@@ -6564,10 +6565,18 @@ syncIn.onstart=async(tick,ms,bpm)=>{
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 };
 // The browser remembers a yes to MIDI, and then the cables are there from the start.
-navigator.permissions?.query?.({name:'midi'}).then(async p=>{
-  if(p.state!=='granted'||midiOut.access)return;
-  await midiOut.request();studioDevices=midiOut.list();bindPorts();
-}).catch(()=>{/* asked for when MIDI STUDIO opens */});
+navigator.permissions?.query?.({name:'midi'}).then(p=>p.state==='granted'?connectCables():null).catch(()=>{/* asked for below */});
+// A song that names its cables needs them. Some browsers forget the yes for a page
+// opened from a file, so opening such a song, or starting it, asks again. Once only:
+// after a no it is MIDI STUDIO that asks.
+let cablesAsked=null;
+function connectCables(){
+  return cablesAsked||=midiOut.request().then(list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();});
+}
+async function connectSong(){
+  if(midiOut.access||cablesAsked||!MidiOut.supported()||!PORTS.some(p=>portOutput(state.song,p)))return;
+  try{await connectCables();}catch(error){message(`${error.message} The built-in synth plays until MIDI STUDIO connects the ports.`);}
+}
 
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
@@ -8805,7 +8814,7 @@ async function openSong(file,handle=null){
       state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
       reserveSongIds(state.song);
     });
-    engine.seek(engine.timeline.start||0);resetEditorScroll();
+    engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();
   }catch(err){message('Open failed: '+err.message);}
 }
 $('exportMidi').onclick=async()=>{
@@ -9433,7 +9442,7 @@ rightClick($('newSong'),()=>[
 ]);
 {
   const found=startSong();
-  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');}
+  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');connectSong();}
 }
 
 render();requestAnimationFrame(frame);

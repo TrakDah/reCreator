@@ -447,6 +447,7 @@ async function togglePlay(){
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
+  await connectSong();
   try{await engine.play(state.song,playbackOptions());soundReady();message(playingText());}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 }
@@ -1199,10 +1200,18 @@ syncIn.onstart=async(tick,ms,bpm)=>{
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 };
 // The browser remembers a yes to MIDI, and then the cables are there from the start.
-navigator.permissions?.query?.({name:'midi'}).then(async p=>{
-  if(p.state!=='granted'||midiOut.access)return;
-  await midiOut.request();studioDevices=midiOut.list();bindPorts();
-}).catch(()=>{/* asked for when MIDI STUDIO opens */});
+navigator.permissions?.query?.({name:'midi'}).then(p=>p.state==='granted'?connectCables():null).catch(()=>{/* asked for below */});
+// A song that names its cables needs them. Some browsers forget the yes for a page
+// opened from a file, so opening such a song, or starting it, asks again. Once only:
+// after a no it is MIDI STUDIO that asks.
+let cablesAsked=null;
+function connectCables(){
+  return cablesAsked||=midiOut.request().then(list=>{studioDevices=list;bindPorts();if($('studioDialog').open)drawStudio();});
+}
+async function connectSong(){
+  if(midiOut.access||cablesAsked||!MidiOut.supported()||!PORTS.some(p=>portOutput(state.song,p)))return;
+  try{await connectCables();}catch(error){message(`${error.message} The built-in synth plays until MIDI STUDIO connects the ports.`);}
+}
 
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
@@ -3440,7 +3449,7 @@ async function openSong(file,handle=null){
       state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
       reserveSongIds(state.song);
     });
-    engine.seek(engine.timeline.start||0);resetEditorScroll();
+    engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();
   }catch(err){message('Open failed: '+err.message);}
 }
 $('exportMidi').onclick=async()=>{
@@ -4068,7 +4077,7 @@ rightClick($('newSong'),()=>[
 ]);
 {
   const found=startSong();
-  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');}
+  if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');connectSong();}
 }
 
 render();requestAnimationFrame(frame);
