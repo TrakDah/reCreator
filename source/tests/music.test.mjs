@@ -191,7 +191,8 @@ test('PATTERN LENGTH moves everything later in the same chain',()=>{
   assert.deepEqual(chainA().map(e=>e.start),startsBefore,'and it goes back');
 
   const last=chainA()[chainA().length-1];
-  assert.throws(()=>setOccurrenceLength(song,last.id,2*bar),/no later entries/);
+  setOccurrenceLength(song,last.id,2*bar);assert.equal(last.length,2*bar,'the last entry gets a length of its own');
+  delete last.length;
 });
 
 test('An entry can be nudged back to bar 1 from anywhere',()=>{

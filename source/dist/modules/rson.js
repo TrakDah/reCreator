@@ -52,7 +52,7 @@ function validate(project){
   spot=`Arrange entry ${e?.id}`;
   if(!object(e)||!id(e.id)||entryIds.has(e.id)||!patterns.has(e.patternId)||!CHAINS.includes(e.chain)||
      !Number.isSafeInteger(e.start)||!mutes(e.muted)||
-     (e.offset!==undefined&&!integer(e.offset,-1e7,1e7))||(e.transpose!==undefined&&!integer(e.transpose,-127,127))||
+     (e.offset!==undefined&&!integer(e.offset,-1e7,1e7))||(e.length!==undefined&&!integer(e.length,1,1e7))||(e.transpose!==undefined&&!integer(e.transpose,-127,127))||
      (e.name!==undefined&&(typeof e.name!=='string'||e.name.length>24)))fail();
   entryIds.add(e.id);
  }

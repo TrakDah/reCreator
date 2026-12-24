@@ -539,7 +539,7 @@ button.mute-label:hover,button.mute-label[aria-expanded=true]{color:var(--ink)}
 .tl-beam.dragging{opacity:.85;cursor:grabbing;outline:2px solid var(--amber);z-index:4}
 .tl-name{display:block;padding:0 3px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tl-upbeat{display:block;background:repeating-linear-gradient(135deg,#0003 0 3px,transparent 3px 6px)}
-.tl-top,.tl-end{position:absolute;left:0;right:0;height:5px;cursor:ns-resize}
+.tl-top,.tl-end{position:absolute;left:0;right:0;height:6px;cursor:ns-resize}
 .tl-top{top:0;height:4px}.tl-end{bottom:0}
 .tl-top:hover,.tl-end:hover{background:var(--amber)}
 .tl-rest{position:absolute;left:1px;right:1px;border:1px dashed #b4bcb1;border-top:0;pointer-events:none}

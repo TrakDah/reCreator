@@ -24,7 +24,7 @@ export function spans(song) {
     row.forEach((entry, i) => {
       const point = entryPoint(entry), next = row.slice(i + 1).find(e => entryPoint(e) > point);
       const {ticks, loops} = about(entry.patternId);
-      const own = loops ? Math.max(whole, entry.start + loopHorizon(song)) : entry.start + ticks;
+      const own = entry.length ? entryFrom(entry) + entry.length : loops ? Math.max(whole, entry.start + loopHorizon(song)) : entry.start + ticks;
       const twins = row.filter(e => entryPoint(e) === point);
       out.set(entry.id, {point, from: entryFrom(entry), slot: next ? entryPoint(next) : null, twin: twins.indexOf(entry), twins: twins.length,
         end: Math.max(point, Math.min(own, next ? entryPoint(next) : Infinity, Math.max(stop, point)))});
@@ -65,7 +65,7 @@ export function timelineHTML(song, view, {selected = null, left = null, right = 
       `style="top:${top}px;height:${tall}px;left:${s.twin * width}%;width:calc(${width}% - 2px);--hue:${pattern.number * 47 % 360}">` +
       (offset < 0 ? `<i class="tl-upbeat" style="height:${-offset / bar * zoom}px"></i>` : '') +
       `<span class="tl-name" data-name-edit>${isStop ? 'END' : `<b>${pad(pattern.number)}</b> ${esc(name)}`}${entry.transpose ? ` ${entry.transpose > 0 ? '+' : ''}${entry.transpose}` : ''}</span>` +
-      (isStop || low ? '' : '<i class="tl-top" data-trim></i>') + (s.slot === null || isStop || low || rest ? '' : '<i class="tl-end" data-length></i>') + '</div>' +
+      (isStop || low ? '' : '<i class="tl-top" data-trim></i>') + (isStop || low || rest ? '' : '<i class="tl-end" data-length></i>') + '</div>' +
       (rest > 3 ? `<div class="tl-rest" style="top:${y(end)}px;height:${rest - 1}px"><i class="tl-end" data-length="${entry.id}"></i></div>` : '');
   };
   return `<div class="tl-ruler" style="height:${height}px">${band}${numbers.join('')}</div>` + CHAINS.map(chain =>

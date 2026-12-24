@@ -15,7 +15,12 @@ export function followers(song, entry) {
 // ---- one entry ------------------------------------------------------------
 const tidy = (entry, key, value) => { if (value) entry[key] = value; else delete entry[key]; };
 export const setEntryTranspose = (entry, value) => tidy(entry, 'transpose', value);
-export const setEntryOffset = (entry, value) => tidy(entry, 'offset', value);
+// An entry with a length of its own goes on ending where it did.
+export function setEntryOffset(entry, value) {
+  const end = entryFrom(entry) + (entry.length || 0);
+  tidy(entry, 'offset', value);
+  if (entry.length) entry.length = Math.max(1, end - entryFrom(entry));
+}
 export const setEntryName = (song, entry, name) =>
   tidy(entry, 'name', name === patternOf(song, entry.patternId)?.name ? '' : name.trim().slice(0, 24));
 
@@ -82,7 +87,8 @@ export function removeAndClose(song, entry) {
 // ---- the song between two places, on all four chains ----------------------
 // A pattern that goes on over a border is carried across it with a CUT, so every
 // note on either side still starts where it did. A note held over it stops there.
-const resumed = (entry, at, shift) => ({...clone(entry), id: uid('arr'), start: entry.start + shift, offset: at - entry.start});
+const resumed = (entry, at, shift) => ({...clone(entry), id: uid('arr'), start: entry.start + shift, offset: at - entry.start,
+  ...(entry.length ? {length: entryFrom(entry) + entry.length - at} : {})});
 // The entry of a chain that is still sounding when the song reaches `at`.
 function soundingAt(song, chain, at) {
   const entry = orderedChain(song, chain).filter(e => entryFrom(e) < at).at(-1);

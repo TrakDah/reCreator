@@ -171,13 +171,13 @@ function renderArrange(){
   for(const b of $('arrangeGrid').closest('section').querySelectorAll('[data-chain-mute]'))
     b.setAttribute('aria-pressed',String(chainMuted(song,b.dataset.chainMute)));
   renderMuteStrip();renderTimeline();
-  // With nothing after it on the chain, an entry has no defined length.
-  const next=selected&&nextInChain(song,selected),openEnded=selected&&!next;
+  // The last entry of a chain plays its pattern to the end unless it has a length.
+  const next=selected&&nextInChain(song,selected),stopper=selected&&patternOf(song,selected.patternId).number===0;
   if(document.activeElement!==$('patLength'))
     $('patLength').value=!selected?''
-      :openEnded?'\u2014'
-      :lengthText(entryFrom(next)-entryFrom(selected));
-  $('patLength').disabled=!selected||openEnded;
+      :stopper?'\u2014'
+      :lengthText((next?entryFrom(next):effectiveEnd(song,selected))-entryFrom(selected));
+  $('patLength').disabled=!selected||stopper;
   if(document.activeElement!==$('patPosition'))
     $('patPosition').value=selected?steadyPosition(entryFrom(selected)):'';
   $('patPosition').disabled=!selected;
@@ -664,7 +664,7 @@ $('timeline').addEventListener('pointerdown',e=>{
     if(rec)return message('Stop recording first.');
     const id=beam?.dataset.beam||length.dataset.length,entry=entryOf(state.song,id);
     beamDrag={...base,kind:length?'length':e.target.closest('[data-trim]')?'trim':'move',id,entry:clone(entry),grab:at.tick-entryFrom(entry),
-      length:followOn(entry)-entryFrom(entry)};
+      length:followOn(entry)-entryFrom(entry),span:(nextInChain(state.song,entry)?followOn(entry):effectiveEnd(state.song,entry))-entryFrom(entry)};
   }else{
     if(e.shiftKey&&at.chain)addAt(at.chain,barAt(at.tick));
     return;
@@ -692,8 +692,8 @@ function dragBeam(e){
         label:`Entry ${d.copy?'copied':'moved'} to bar ${Number((to/bar+1).toFixed(3))}, chain ${chain.toLowerCase()}.`};
   }else if(d.kind==='length'){
     const wanted=Math.max(bar,snapTo(at.tick-entryFrom(entry),bar));
-    if(wanted!==d.length)d.op={run:song=>{setOccurrenceLength(song,d.id,wanted);return entryOf(song,d.id);},
-      label:`Entry spans ${wanted/bar} bar${wanted===bar?'':'s'}; later entries in this chain moved.`};
+    if(wanted!==d.span)d.op={run:song=>{setOccurrenceLength(song,d.id,wanted);return entryOf(song,d.id);},
+      label:spanLabel(entry,wanted/bar)};
   }else{
     const offset=snapTo(at.tick,step)-entry.start;
     if(offset!==entryOffset(entry)&&!offsetError(entry,offset))d.op={run:song=>{const own=entryOf(song,d.id);setEntryOffset(own,offset);return own;},label:offsetLabel(offset)};
@@ -1535,11 +1535,13 @@ $('ghostGrid').addEventListener('click',e=>{
     if(!track.name||/^\*GHOST /.test(track.name))track.name=`*GHOST ${pad(number)}/${pad(trackId)}*`;
   });
 });
+const spanLabel=(entry,bars)=>nextInChain(state.song,entry)?`Entry spans ${counting(bars)}; later entries in this chain moved.`:`Entry ends after ${counting(bars)}.`;
+const counting=bars=>`${bars} bar${bars===1?'':'s'}`;
 $('patLength').onchange=e=>{
   const entry=currentEntry();if(!entry)return render();
   const bars=Math.round(Number(String(e.target.value).split(/[^0-9]+/).filter(Boolean)[0]));
   if(!(bars>=1&&bars<=256)){message('Length must be 1–256 bars.');return render();}
-  change(`Entry spans ${bars} bars; later entries in this chain moved.`,
+  change(spanLabel(entry,bars),
     ()=>setOccurrenceLength(state.song,entry.id,bars*barTicks(state.song)));
 };
 // Shift+scroll nudges the selected entry a bar at a time. Ctrl is left alone
@@ -2108,6 +2110,7 @@ function entryActions(){
     ['Rename','',none,()=>editEntryName(entryNameCell(),state.entryId)],
     ['Duplicate','after itself',stop,()=>change('Entry duplicated.',()=>{state.entryId=duplicateEntry(state.song,state.entryId).id;})],
     [`Copy to chain ${beside?beside.toLowerCase():'\u2014'}, same bar`,'Insert',stop||(beside?'':'All four chains have an entry here.'),entryBeside],
+    ['Clear its set length','plays to its own end',none||(e.length?'':'It has none.'),()=>change('The entry plays to its own end.',()=>{delete currentEntry().length;})],
     ['Remove','Delete',none,removeEntry],
     ['Remove, close the gap','',none||(next?'':'Nothing follows on this chain.'),()=>change('Entry removed, and the gap closed.',()=>{
       const gone=currentEntry(),then=removeAndClose(state.song,gone);state.entryId=then?.id??null;})],

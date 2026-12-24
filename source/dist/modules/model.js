@@ -480,7 +480,15 @@ export function setOccurrenceLength(song, entryId, ticks) {
   const bar = barTicks(song);
   const wanted = Math.max(bar, Math.round(ticks / bar) * bar);
   const later = orderedChain(song, entry.chain).filter(e => entryPoint(e) > entryPoint(entry));
-  if (!later.length) throw Error('The final entry has no later entries to move.');
+  if (!later.length) {
+    // Nothing comes after it, so it gets a length of its own, unless that is
+    // simply what its pattern plays anyway.
+    const before = entry.length;
+    delete entry.length;
+    if (entryLoops(song, entry) || entryFrom(entry) + wanted !== entryEnd(song, entry)) entry.length = wanted;
+    return entry.length === before ? 0 : wanted;
+  }
+  delete entry.length;   // from here on the next entry decides
   const delta = entryFrom(entry) + wanted - entryFrom(later[0]);
   if (!delta) return 0;
   if (later.some(e => e.start + delta < MIN_START_BARS * bar)) throw Error('This would move an entry before the earliest allowed position.');
@@ -496,7 +504,12 @@ export const entryPoint = entry => entry.start + entryOffset(entry);
 export const entryFrom = entry => entry.start + Math.max(0, entryOffset(entry));
 export const entryName = (song, entry) => entry.name || patternOf(song, entry.patternId)?.name || '';
 export const nextInChain = (song, entry) => orderedChain(song, entry.chain).find(e => entryPoint(e) > entryPoint(entry));
-export const entryEnd = (song, entry) => entry.start + patternTicks(song, patternOf(song, entry.patternId));
+// `length` is set on the last entry of a chain when it is to end somewhere else than
+// its pattern does. It counts from `entryFrom`.
+export const entryEnd = (song, entry) => entry.length ? entryFrom(entry) + entry.length
+  : entry.start + patternTicks(song, patternOf(song, entry.patternId));
+export const entryLoops = (song, entry) =>
+  patternOf(song, entry.patternId).tracks.some(t => trackLoopTicks(song, t) > 0 && eventsOf(song, t).length);
 export function orderedChain(song, chain) { return song.arrangement.filter(e => e.chain === chain).sort((a,b) => entryPoint(a) - entryPoint(b)); }
 // The slot an occurrence owns: up to the next entry on its chain.
 export function slotEnd(song, entry) {
@@ -505,8 +518,7 @@ export function slotEnd(song, entry) {
 }
 export function effectiveEnd(song, entry) {
   const next = nextInChain(song, entry);
-  const pattern=patternOf(song,entry.patternId);
-  const looping=pattern.tracks.some(t=>trackLoopTicks(song,t)>0&&eventsOf(song,t).length);
+  const looping = !entry.length && entryLoops(song, entry);
   const open = Math.max(songTicks(song), entry.start + loopHorizon(song));
   return Math.min(looping ? open : entryEnd(song, entry), next ? entryPoint(next) : Infinity);
 }
