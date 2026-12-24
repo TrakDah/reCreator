@@ -721,3 +721,6 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 
 /* v95: the notes held down now, as columns in the matrix */
 .matrix-held{fill:var(--amber,#b8860b);fill-opacity:.3;pointer-events:none}
+
+/* v99: a song with changes that are in no file yet. The room for the mark is always there. */
+#sessionName::after{content:' \25CF';color:var(--amber,#b8860b);visibility:hidden}#sessionName.unsaved::after{visibility:visible}

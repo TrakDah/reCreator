@@ -18,6 +18,7 @@ import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTr
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
+import {WORK,BEFORE,keptSongs,keepSong,keepBefore,takeSetup,onTheirOwn,bringPattern,patternAlone} from './modules/keep.js';
 import {readMidiFile,placeMidi} from './modules/midifile.js';
 import {justShort,resizeHeld,eventBar,editEvent} from './modules/event-editor.js';
 
@@ -192,7 +193,7 @@ function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eve
 function soundReady(){}
 function render(){
   normalizeSelection();showTempo();$('notesButton').classList.toggle('written',Boolean(state.song.notes));
-  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();renderMixer();
+  renderArrange();renderTracks();renderSettings();renderEvents();renderTransport();renderMixer();noteWork();
 }
 function renderArrange(){
   const song=state.song,p=currentPattern(),selected=currentEntry();
@@ -2018,8 +2019,7 @@ rightClick($('arrangeGrid').parentElement,e=>{
     const {chain,tick}=timelineAt(e),bar=barAt(tick),place=`bar ${bar/barTicks(state.song)+1}, chain ${chain?.toLowerCase()}`;
     return [...(chain?[[place],[`Add pattern ${pad(currentPattern().number)} here`,'double-click','',()=>addAt(chain,bar)],
       [`Tempo change at bar ${bar/barTicks(state.song)+1}\u2026`,'','',()=>openTempo(bar)],
-      ['Paste entry here','',clip?.kind==='entry'&&patternOf(state.song,clip.entry.patternId)?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>{
-        state.entryId=placeEntry(state.song,clip.entry,chain,bar,clip.length).id;state.patternId=clip.entry.patternId;})]]:[]),...arrangeParts(),...chainParts()];
+      ['Paste entry here','',canPasteEntry()?'':'nothing copied',()=>change(`Entry pasted at ${place}.`,()=>putEntry(chain,bar))]]:[]),...arrangeParts(),...chainParts()];
   }
   return id?entryFunctionList():arrangeListRows();
 });
@@ -2141,32 +2141,41 @@ function copyToClip(events){
     const track=currentTrack(),real=ghostSource(state.song,track)||track;
     const picked=[...real.events,...(real.controls||[])].filter(n=>selection.has(n.id));
     if(!picked.length){message('Select the notes to copy first.');return false;}
-    clip={kind:'events',events:clone(picked),home:`${state.patternId}/${state.trackId}`,span:clipSpan(state.song,picked),pasted:[]};
+    clip={kind:'events',file:state.file,events:clone(picked),home:`${state.patternId}/${state.trackId}`,span:clipSpan(state.song,picked),pasted:[]};
     message(`${picked.length} event${picked.length===1?'':'s'} copied. Ctrl V puts them in the bars that follow, or at the same place in another track.`);
   }else{
     const track=currentTrack(),ids=pickedTracks().filter(n=>!slotIsFree(trackOf(currentPattern(),n)));
     if(pickedTracks().length>1&&ids.length>1){
-      clip={kind:'tracks',tracks:ids.map(n=>clone(trackOf(currentPattern(),n)))};
+      clip={kind:'tracks',file:state.file,song:state.song,tracks:ids.map(n=>clone(trackOf(currentPattern(),n)))};
       message(`${ids.length} tracks copied. Select where the first one goes, in any pattern, and press Ctrl V.`);return true;
     }
     if(slotIsFree(track)){message(`Track ${pad(track.id)} is empty.`);return false;}
-    clip={kind:'track',track:clone(track),from:`${pad(currentPattern().number)} / ${pad(track.id)}`};
+    clip={kind:'track',file:state.file,song:state.song,track:clone(track),from:`${pad(currentPattern().number)} / ${pad(track.id)}`};
     message(`Track ${pad(track.id)} copied. Select a track, in any pattern, and press Ctrl V.`);
   }
   return true;
 }
 function copyEntry(){
   const entry=currentEntry();
-  clip={kind:'entry',entry:clone(entry),length:Math.max(barTicks(state.song),Math.min(followOn(entry),entryEnd(state.song,entry))-entryFrom(entry))};
+  clip={kind:'entry',file:state.file,song:state.song,pattern:clone(patternOf(state.song,entry.patternId)),entry:clone(entry),length:Math.max(barTicks(state.song),Math.min(followOn(entry),entryEnd(state.song,entry))-entryFrom(entry))};
   message(`${entryPlace(entry)}, copied. Ctrl V puts it after the selected entry.`);
 }
 function pasteEntry(){
-  if(!patternOf(state.song,clip.entry.patternId))return message('Its pattern is no longer in this song.');
+  if(!canPasteEntry())return message('Its pattern is no longer in this song.');
   const target=currentEntry(),chain=target?.chain||clip.entry.chain;
   const at=target?followOn(target):Math.max(0,...orderedChain(state.song,chain).map(followOn));
-  change(`Entry pasted at bar ${Number((at/barTicks(state.song)+1).toFixed(3))}, chain ${chain.toLowerCase()}.`,()=>{
-    state.entryId=placeEntry(state.song,clip.entry,chain,at,clip.length).id;state.patternId=clip.entry.patternId;});
+  change(`Entry pasted at bar ${Number((at/barTicks(state.song)+1).toFixed(3))}, chain ${chain.toLowerCase()}.`,()=>putEntry(chain,at));
 }
+const canPasteEntry=()=>clip?.kind==='entry'&&(clip.file!==state.file||Boolean(patternOf(state.song,clip.entry.patternId)));
+// Copied in another song, an entry brings its pattern along, once.
+function putEntry(chain,at){
+  const foreign=clip.file!==state.file;
+  if(foreign&&clip.brought?.file!==state.file)clip.brought=null;
+  const pattern=patternOf(state.song,foreign?clip.brought?.id:clip.entry.patternId)||bringPattern(state.song,clip.song,clip.pattern);
+  if(foreign)clip.brought={file:state.file,id:pattern.id};
+  state.entryId=placeEntry(state.song,{...clip.entry,patternId:pattern.id},chain,at,clip.length).id;state.patternId=pattern.id;
+}
+
 function cutToClip(events){
   if(events&&ghostSource(state.song,currentTrack()))return message('A ghost has no events of its own. EDIT makes it a real track.');
   if(!copyToClip(events))return;
@@ -2180,7 +2189,7 @@ function pasteClip(x,y){
   const id=state.trackId,track=currentTrack();
   if(clip.kind==='events'){
     if(track.ghostOf)return message('A ghost has no events of its own. EDIT makes it a real track.');
-    const home=clip.home===`${state.patternId}/${id}`;
+    const home=clip.file===state.file&&clip.home===`${state.patternId}/${id}`;
     // Each paste goes after the last one that is still there, so UNDO steps back.
     while(clip.pasted.length&&!track.events.some(n=>n.id===clip.pasted.at(-1))&&!track.controls?.some(n=>n.id===clip.pasted.at(-1)))clip.pasted.pop();
     const shift=home?(clip.pasted.length+1)*clip.span:0,first=Math.min(...clip.events.map(n=>n.tick))+shift;
@@ -2190,11 +2199,13 @@ function pasteClip(x,y){
     });
     return revealSelectedRow();
   }
+  // A ghost is a pointer into its own song. In another it goes in as real notes.
+  const settled=tracks=>clip.file===state.file?tracks:onTheirOwn(clip.song,tracks);
   if(clip.kind==='tracks'){
     const ids=clip.tracks.map(t=>t.id),offset=fitOffset(ids,id-ids[0]),row=$('trackList').querySelector('.track-row.selected')?.getBoundingClientRect();
-    return placePicked(clip.tracks,offset,ids[0]+offset,x??(row?row.left+60:80),y??(row?row.bottom:80));
+    return placePicked(settled(clip.tracks),offset,ids[0]+offset,x??(row?row.left+60:80),y??(row?row.bottom:80));
   }
-  const from=clip.from,copy=clip.track;
+  const from=clip.from,[copy]=settled([clip.track]);
   const place=()=>change(`Track ${from} copied to ${pad(id)}.`,()=>placeTrack(state.song,currentPattern(),id,copy));
   if(slotIsFree(track))return place();
   const row=$('trackList').querySelector('.track-row.selected')?.getBoundingClientRect();
@@ -3634,17 +3645,78 @@ async function saveSong(elsewhere=false){
   let text;
   try{text=saveRson(state.song,{localMutes:{},leftLocator:songLocators().left,rightLocator:songLocators().right});}
   catch(error){return message('Save failed: '+error.message);}
-  const file=state.file,name=`${songName()}.rson`;
+  const file=state.file,name=`${songName()}.rson`,saved=workText();
   const handle=!elsewhere&&file.handle||await askWhere(name,RSON_TYPE);
   if(handle===null)return message('Not saved.');
   try{
-    if(handle){await writeFile(handle,text);file.handle=handle;}
+    if(handle){await keepWhatWas(handle,text);await writeFile(handle,text);file.handle=handle;}
     else download(text,name,'application/json');
   }catch(error){return message(`Save failed: ${error.message} Save As lets you choose another place.`);}
+  file.saved=saved;keepWork();
   setSessionName(handle?.name||name);
   // The time shows that a save without a dialog did happen.
   message(handle?`Saved in ${handle.name} at ${new Date().toTimeString().slice(0,8)}.`:`Saved as ${name} among your downloads.`);
 }
+// UNSAVED WORK. A tab can be closed by mistake, and a computer can stop. So the browser
+// keeps what is not in a file yet, and it is back when reCreator opens again.
+let workTimer=null,workKey=null,workKept=true;
+const store=(()=>{try{return window.localStorage;}catch{return null;}})();
+// Which cables are connected is not the user's work, so that does not count.
+function workText(){
+  const {song}=JSON.parse(saveRson(state.song));
+  if(song.studio)delete song.studio.outputs;
+  return JSON.stringify(song);
+}
+const wholeText=()=>JSON.stringify(JSON.parse(saveRson(state.song,{localMutes:{},leftLocator:songLocators().left,rightLocator:songLocators().right})));
+function noteWork(){
+  try{state.file.saved??=workText();}catch{return;}
+  workTimer??=setTimeout(keepWork,1500);
+}
+function keepWork(){
+  clearTimeout(workTimer);workTimer=null;
+  try{
+    const changed=workText()!==state.file.saved;
+    $('sessionName').classList.toggle('unsaved',changed);$('sessionName').title=changed?'Changed since it was saved. The browser keeps it until then.':'';
+    if(!changed){workKept=true;if(workKey)store?.removeItem(workKey);return;}
+    workKept=Boolean(workKey&&store&&keepSong(store,workKey,{name:$('sessionName').textContent,text:wholeText()}));
+  }catch{workKept=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepWork();});
+window.addEventListener('beforeunload',e=>{keepWork();if(!workKept)e.preventDefault();});
+// What a file held goes to the earlier versions before it is written over.
+async function keepWhatWas(handle,text){
+  try{
+    const file=await handle.getFile(),was=await file.text();
+    if(store&&was&&was!==text){openRson(was);keepBefore(store,{name:handle.name.replace(/\.rson$/i,''),at:file.lastModified,text:JSON.stringify(JSON.parse(was))});}
+  }catch{/* a new file, or not a song */}
+}
+// Each tab has a place of its own and holds a lock on it, so another tab can tell what
+// was left behind from what is being worked on.
+async function findWork(){
+  if(!store)return;
+  const locks=navigator.locks,mine=()=>`tab${Date.now().toString(36)}${Math.random().toString(36).slice(2,8)}`;
+  let id=null;try{id=sessionStorage.getItem('recreator.tab');}catch{/* no storage */}
+  const known=id,hold=name=>new Promise(done=>{
+    if(!locks)return done(true);
+    const wait=new AbortController(),timer=setTimeout(()=>wait.abort(),1000);
+    locks.request(WORK+name,{signal:wait.signal},()=>{clearTimeout(timer);done(true);return new Promise(()=>{});}).catch(()=>done(false));
+  });
+  // A duplicated tab begins with the name of the first.
+  if(!id||!await hold(id)){id=mine();await hold(id);}
+  try{sessionStorage.setItem('recreator.tab',id);}catch{/* no storage */}
+  const held=locks?new Set((await locks.query()).held.map(l=>l.name)):null;
+  const left=keptSongs(store,WORK).filter(x=>x.key===WORK+id||held&&!held.has(x.key));
+  workKey=WORK+id;
+  // Whoever has begun on something else already is not interrupted.
+  const back=past.length?null:left[0];
+  for(const item of left)if(item!==back){keepBefore(store,item);store.removeItem(item.key);}
+  if(!back)return keepWork();
+  try{showSong(openRson(back.text),{saved:''},back.name,'Your song is back as you left it.');}
+  catch{store.removeItem(back.key);return;}
+  keepWork();if(back.key!==workKey)store.removeItem(back.key);
+  message(`Not saved last time, so here it is as you left it ${stamp(back.at)}. UNDO starts without it.`);
+}
+const stamp=at=>{const d=new Date(at);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 $('saveRson').onclick=()=>saveSong();
 $('saveAs').onclick=()=>saveSong(true);
 document.addEventListener('keydown',e=>{
@@ -3652,6 +3724,10 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();if(document.querySelector('dialog[open]'))return;
   if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();   // take what was just typed
   saveSong(e.shiftKey);
+});
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='o')return;
+  e.preventDefault();if(!document.querySelector('dialog[open]')&&!rec)$('openSong').click();
 });
 let sonPending=null;
 $('closeSon').onclick=()=>{sonPending=null;$('sonDialog').close();};
@@ -3775,29 +3851,59 @@ $('songFile').onchange=e=>{
 };
 async function openSong(file,handle=null){
   try{
-    const loaded=openRson(await file.text()); // Validate before touching the current project.
-    setSessionName(file.name);
-    engine.stop();engine.setLoop(false);
-    change('RSON project opened. Undo restores the previous project.',()=>{
-      state.song=loaded.song;state.file={handle};
-      Object.assign(state,freshLocators);state.leftLocator=loaded.session.leftLocator;state.rightLocator=loaded.session.rightLocator;
-      state.entryId=state.song.arrangement[0]?.id||null;
-      state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
-      state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
-      reserveSongIds(state.song);
-    });
-    engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();showWantedNotes();
+    showSong(openRson(await file.text()),{handle},file.name); // Validated before anything is touched.
   }catch(err){message('Open failed: '+err.message);}
 }
-$('exportMidi').onclick=async()=>{
+function showSong(loaded,file,name,label='RSON project opened. Undo restores the previous project.'){
+  setSessionName(name);
+  engine.stop();engine.setLoop(false);
+  change(label,()=>{
+    state.song=loaded.song;state.file=file;
+    Object.assign(state,freshLocators);state.leftLocator=loaded.session.leftLocator;state.rightLocator=loaded.session.rightLocator;
+    state.entryId=state.song.arrangement[0]?.id||null;
+    state.patternId=currentEntry()?.patternId||state.song.patterns[0].id;
+    state.trackId=1;state.noteId=null;selection=new Set();state.scope='arrange';
+    reserveSongIds(state.song);
+  });
+  engine.seek(engine.timeline.start||0);resetEditorScroll();connectSong();showWantedNotes();
+}
+// The manual's Load System: another song's setup, without its music.
+async function pickSong(run){
+  if(window.showOpenFilePicker)try{const [handle]=await window.showOpenFilePicker({types:[{description:'Songs',accept:{'application/json':['.rson'],'application/octet-stream':['.son']}}]});return run(await handle.getFile());}
+  catch(error){if(error.name==='AbortError')return;}
+  const input=document.createElement('input');input.type='file';input.accept='.rson,.son';
+  input.onchange=()=>{if(input.files[0])run(input.files[0]);};input.click();
+}
+async function setupFrom(file){
   try{
-    const bytes=exportMidi(state.song),name=`${songName()}.mid`;
+    const from=/\.son$/i.test(file.name)?inspectSon(new Uint8Array(await file.arrayBuffer()),file.name).song:openRson(await file.text()).song;
+    let taken=[];
+    change('Setup taken from another song.',()=>{taken=takeSetup(state.song,from);});
+    connectSong();
+    message(taken.length?`From ${file.name}: ${taken.join(', ')}. The music is untouched.`:`${file.name} has no setup to take.`);
+  }catch(error){message('Open failed: '+error.message);}
+}
+rightClick($('openSong'),()=>[
+  ['BEFORE THE LAST SAVE'],
+  ...(store?keptSongs(store,BEFORE):[]).map(x=>[x.name,stamp(x.at),rec?'stop recording first':'',()=>{
+    try{showSong(openRson(x.text),{saved:''},`${x.name} earlier`);message(`${x.name} as it was ${stamp(x.at)}. Save asks where to put it.`);}catch(error){message('Open failed: '+error.message);}}]),
+  ['FROM ANOTHER SONG'],
+  ['Take its setup\u2026','no music',rec?'stop recording first':'',()=>pickSong(setupFrom)],
+]);
+$('exportMidi').onclick=()=>saveMidi(state.song,songName(),'with the current Arrange mutes');
+rightClick($('exportMidi'),()=>{
+  const p=currentPattern();
+  return [['MIDI FILE OF'],[`Pattern ${pad(p.number)}`,p.name||'',p.tracks.some(t=>trackHasEvents(t)||t.ghostOf)?'':'it is empty',()=>saveMidi(patternAlone(state.song,p),`${songName()} ${pad(p.number)}${p.name?` ${p.name}`:''}`.replace(/[\\/:*?"<>|]+/g,'_'),'with all the tracks of the pattern')]];
+});
+async function saveMidi(song,called,how){
+  try{
+    const bytes=exportMidi(song),name=`${called}.mid`;
     const handle=await askWhere(name,[{description:'MIDI file',accept:{'audio/midi':['.mid']}}]);
     if(handle===null)return message('Not exported.');
     if(handle)await writeFile(handle,bytes);else download(bytes,name,'audio/midi');
-    message(`MIDI exported ${handle?`to ${handle.name}`:'to your downloads'}, with the current Arrange mutes.`);
+    message(`MIDI exported ${handle?`to ${handle.name}`:'to your downloads'}, ${how}.`);
   }catch(e){message('Export failed: '+e.message);}
-};
+}
 let typedIn=null;
 document.addEventListener('input',e=>{typedIn=e.target.matches?.('input:not([type=checkbox]),textarea')?e.target:null;},true);
 document.addEventListener('change',()=>{typedIn=null;},true);
@@ -4613,4 +4719,4 @@ rightClick($('newSong'),()=>[
   if(found){useStart(found);normalizeSelection();selection=new Set(state.noteId?[state.noteId]:[]);syncPorts();engine.setSong(state.song,playbackOptions());setSessionName('NEW SONG');connectSong();}
 }
 
-useLiveRules();render();requestAnimationFrame(frame);
+useLiveRules();render();requestAnimationFrame(frame);findWork();

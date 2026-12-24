@@ -12,16 +12,23 @@ src = root / 'dist'
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
 
+exported = {}
+
 def transform(code):
+    # Only the first name of an `export const a = 1, b = 2` is found, so check them all.
+    for names, module in re.findall(r"^import \{([^}]+)\} from '[^']*/([^/']+)\.js';$", code, re.M):
+        missing = {n.strip().split(':')[0].split(' as ')[0].strip() for n in names.split(',')} - set(exported[module])
+        assert not missing, f'{module} does not export {missing}'
     return re.sub(
         r"^import \{([^}]+)\} from '[^']*/([^/']+)\.js';$",
         lambda m: 'const {' + m[1] + '} = modules["' + m[2] + '"];',
         code, flags=re.M)
 
 parts = ['(()=>{\n"use strict";\nconst modules={};']
-for name in ['model', 'drums', 'hyper', 'mixer', 'tempo', 'rson', 'midiout', 'sync', 'timing', 'son', 'demo', 'audio', 'midi', 'midifile', 'midiin', 'recorder', 'copy', 'notes', 'transform', 'arrange', 'timeline', 'importers', 'event-editor']:
+for name in ['model', 'drums', 'hyper', 'mixer', 'tempo', 'rson', 'midiout', 'sync', 'timing', 'son', 'demo', 'audio', 'midi', 'midifile', 'midiin', 'recorder', 'copy', 'notes', 'transform', 'arrange', 'keep', 'timeline', 'importers', 'event-editor']:
     code = (src / 'modules' / (name + '.js')).read_text()
     exports = re.findall(r'^export (?:async )?(?:const|function|class) (\w+)', code, re.M)
+    exported[name] = exports
     code = transform(re.sub(r'^export ', '', code, flags=re.M))
     parts.append('modules["' + name + '"] = (()=>{\n' + code + '\nreturn {' + ','.join(exports) + '};\n})();')
 parts.extend([transform((src / 'app.js').read_text()), '})();'])
