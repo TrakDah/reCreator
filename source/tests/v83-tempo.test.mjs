@@ -85,12 +85,12 @@ test('The TEMPO window adds, moves, glides, fits and removes, each with UNDO',()
     const put=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));},field=n=>d.querySelector(`[data-tempo="${n}"]`),rows=()=>d.querySelectorAll('#tempoRows .tempo-row').length;
     put($('tempo'),'98,5');assert.equal($('tempo').value,'98.5');$('undo').click();assert.equal($('tempo').value,'104');
     $('tempoOpen').click();assert.ok($('tempoDialog').open);const whole=$('tempoWhole').textContent;
-    $('tempoAdd').click();assert.equal(rows(),2);assert.equal(d.activeElement.dataset.tempo,'0.bpm');assert.match($('tempoOpen').textContent,/\u00b7 2$/);
+    $('tempoAdd').click();assert.equal(rows(),2);assert.equal(d.activeElement.dataset.tempo,'0.bpm');assert.match($('tempoSummary').textContent,/2 TEMPOS$/);
     put(field('0.bpm'),'52');assert.notEqual($('tempoWhole').textContent,whole);put(field('0.bpm'),'x');assert.match($('tempoNote').textContent,/Write a tempo/);
     put(field('0.at'),'5 1');put(field('0.how'),'glide');assert.equal(field('0.how').value,'glide');assert.equal(field('0.bpm').value,'52');
     put($('tempoFit'),'1:00');assert.match($('tempoFit').value,/^(1:00\.000|0:59\.999|1:00\.001)$/);
-    d.querySelector('[data-tempo-off="0"]').click();assert.equal(rows(),1);assert.equal($('tempoOpen').textContent,'TEMPO');
-    $('undo').click();assert.match($('tempoOpen').textContent,/\u00b7 2$/);
+    d.querySelector('[data-tempo-off="0"]').click();assert.equal(rows(),1);assert.equal($('tempoSummary').textContent,'BPM');
+    $('undo').click();assert.match($('tempoSummary').textContent,/2 TEMPOS$/);
     assert.ok([...d.querySelectorAll('.mute-cell[aria-pressed=false]')].every(c=>c.textContent==='\u00b7'),'every unmuted track has its dot');
   }finally{w.close();}
 });

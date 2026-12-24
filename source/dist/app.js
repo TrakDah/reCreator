@@ -2662,8 +2662,8 @@ function rulingTempo(){
 const barName=tick=>`bar ${Number((tick/barTicks(state.song)+1).toFixed(3))}`;
 function showTempo(){
   if(document.activeElement!==$('tempo')){const text=bpmText(playedTempo());if($('tempo').value!==text)$('tempo').value=text;}
-  const count=state.song.tempos?.length||0,label=count?`TEMPO \u00b7 ${count+1}`:'TEMPO';
-  if($('tempoOpen').textContent!==label){$('tempoOpen').textContent=label;$('tempoOpen').title=count?`The song has ${count+1} tempos. Click to see them`:'Tempo changes in the song';}
+  const count=state.song.tempos?.length||0,label=count?`BPM \u00b7 ${count+1} TEMPOS`:'BPM';
+  if($('tempoSummary').textContent!==label)$('tempoSummary').textContent=label;
 }
 function writeTempo(bpm,wheel=false){
   const t=rulingTempo(),run=()=>{if(t)setTempo(state.song,t.tick,bpm);else state.song.bpm=bpm;};
