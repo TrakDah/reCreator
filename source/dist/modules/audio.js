@@ -38,6 +38,10 @@ export class AudioEngine {
   constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.map=tempoMap({bpm:104});this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
     this.preroll=null;       // a count-in may start this far ahead of the song
     this.metronome=null;     // (accent, seconds on the clock in use) or null
+    this.sync=null;          // a SyncOut: what starts and stops along with this
+    this.outside=null;       // the tempo of a clock that is followed, or null
+    this.startAt=null;       // when that clock said the first note is, in ms
+    this.shift=0;            // how far places fell back when a cycle was set anew
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
   }
   // Chrome and Windows give a silent program in the background coarse timers and
@@ -75,22 +79,22 @@ export class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=options.bpm??song.bpm;this.map=tempoMap(song,options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
   setSong(song,options){
-    const wasPlaying=this.playing,at=this.getPosition();
-    this.pause();this.loadTimeline(song,options);
+    const wasPlaying=this.playing;this.pause(true);const at=this.position;
+    this.loadTimeline(song,options);
     this.position=at;this.prepareSequence();
-    if(wasPlaying)this.begin();
+    if(wasPlaying)this.begin(true);
   }
   setCycleRange(start,end){
-    const on=this.playing,at=this.getPosition();this.pause();
+    const on=this.playing;this.pause(true);const at=this.position;
     this.cycleStart=start??this.timeline.start??0;
     this.cycleEnd=end??this.timeline.end;
     this.position=at;this.prepareSequence();
-    if(on)this.begin();else this.onstate();
+    if(on)this.begin(true);else this.onstate();
   }
   prepareSequence(){
     this.pickSequence();
@@ -133,14 +137,24 @@ export class AudioEngine {
     if(this.position>=this.sequence.end)this.position=this.sequence.start||0;
     this.begin();
   }
-  begin(){
+  // `onward` when it only goes on after a change: what follows us is not told.
+  begin(onward=false){
     if(!this.sink&&!this.context)return;
     this.prepareSequence();
     this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
     // The first click of a count-in needs a little longer to be on time.
-    const wait=this.preroll===null?.04:.2;
+    const wait=onward?0:this.preroll===null?.04:.2;
     this.baseTime=this.now()+wait-this.secondsAt(this.position);
+    // The beat stays exactly where it was, or whatever follows us would drift away.
+    if(onward){this.baseTime=this.lastTime-this.secondsAt(this.position);this.shift+=this.lastRaw-this.position;}
+    else{
+      this.shift=0;
+      // The other clock is already running, so the first note does not wait.
+      if(this.startAt!==null)this.baseTime=this.fromSystem(this.startAt)-this.secondsAt(this.position);
+      this.sync?.start(this.position);
+    }
+    this.startAt=null;
     this.clickNext=Math.ceil(this.position/this.beatTicks)*this.beatTicks;this.horizon=this.position;
     this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
@@ -218,15 +232,51 @@ export class AudioEngine {
     const span=this.sequence.end-(this.sequence.start||0);
     this.next=after(this.items,this.horizon-this.cycleIndex*(this.loop?span:0));
   }
-  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.letSleep();this.silence();this.onstate();}
+  // `onward` when it starts again at once.
+  pause(onward=false){
+    if(this.playing){
+      this.lastTime=this.now();this.lastRaw=this.ticksIn(this.lastTime-this.baseTime);
+      // In the first moment nothing has sounded yet, and the start is not to be lost.
+      if(this.lastRaw<this.position){this.lastRaw=this.position;this.lastTime=this.baseTime+this.secondsAt(this.position);}
+      this.position=this.fold(this.lastRaw);
+    }
+    this.playing=false;this.ticker.stop();this.letSleep();
+    if(!onward)this.sync?.stop();
+    this.silence();
+    if(onward&&typeof this.sync?.device?.clear==='function'&&this.sink?.devices?.().has(this.sync.device))this.sync.emptied();
+    this.onstate();
+  }
+  // A moment on the system clock, on the clock the notes are timed by, and back.
+  fromSystem(ms){return this.sink?ms/1000:this.audioTime(ms);}
+  toSystem(seconds){return this.sink?seconds*1000:performance.now()+(seconds-this.context.currentTime)*1000;}
+  // The place and the tempo as another clock has them: the moment of tick 0, and how
+  // long a tick is, in ms. null goes back to the song's own tempo.
+  follow(zero,perTick,bpm){
+    if(zero===null){
+      if(this.outside===null)return;
+      if(this.playing)this.pause();
+      this.outside=null;return;
+    }
+    this.outside=this.bpm=bpm;
+    if(!this.playing)return;
+    const was=this.ticksIn(this.now()-this.baseTime);
+    this.map=tempoMap({bpm});this.secondsPerTick=perTick/1000;
+    this.baseTime=this.fromSystem(zero+this.shift*perTick);
+    // Moved by hand, here or there: a real jump has to pick up its notes anew.
+    const is=this.ticksIn(this.now()-this.baseTime);
+    if(Math.abs(is-was)<PPQ/2)return;
+    const place=is+this.shift;
+    this.pause(true);this.position=this.fold(place);this.shift=0;this.lastRaw=place;
+    this.begin(true);
+  }
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
   seek(tick){
     const on=this.playing;this.pause();this.position=tick;this.prepareSequence();
     if(on)this.begin();else this.onstate();
   }
   setLoop(value){
-    const at=this.getPosition(),on=this.playing;this.pause();this.loop=value;this.position=at;this.prepareSequence();
-    if(on)this.begin();else this.onstate();
+    const on=this.playing;this.pause(true);const at=this.position;this.loop=value;this.position=at;this.prepareSequence();
+    if(on)this.begin(true);else this.onstate();
   }
   schedule(){
     if(!this.playing)return;
@@ -234,6 +284,7 @@ export class AudioEngine {
     if(!this.playing)return;
     const now=this.now(),limit=now+.13;
     this.horizon=Math.max(this.horizon,this.ticksIn(limit-this.baseTime));
+    this.sync?.run(this.toSystem(limit),tick=>this.toSystem(this.baseTime+this.secondsAt(tick-this.shift)));
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){

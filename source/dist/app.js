@@ -8,6 +8,7 @@ import {AudioEngine} from './modules/audio.js';
 import {MidiIn,ALL_INPUTS,pianoStep} from './modules/midiin.js';
 import {Recorder,PUSH} from './modules/recorder.js';
 import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
+import {SyncOut,SyncIn} from './modules/sync.js';
 import {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
 import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
 import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
@@ -404,6 +405,7 @@ function startPlayback(){
   // START while recording comes out of record and lets the music go on.
   if(rec?.recorder.capturing&&!rec.window)return dropOut();
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
+  if(following()&&!syncIn.running)return message(clockText());
   played.length=0;
   engine.seek(startPosition());
   if(engine.playing)return message('Restarted.');
@@ -425,6 +427,7 @@ function stopPlayback(){
 async function togglePlay(){
   if(state.starting)return;
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
+  if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
@@ -1029,10 +1032,10 @@ function drawStudio(){
 }
 async function openStudio(){
   if(!$('studioDialog').open)$('studioDialog').showModal();
-  drawStudio();drawRecordSetup();
+  drawStudio();drawRecordSetup();drawSync();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
   catch(error){ studioDevices=[]; message(error.message); }
-  bindPorts();bindInput();drawStudio();
+  bindPorts();bindInput();drawStudio();drawSync();
 }
 $('openStudio').onclick=openStudio;
 $('closeStudio').onclick=()=>$('studioDialog').close();
@@ -1048,7 +1051,7 @@ $('studioPorts').addEventListener('change',e=>{
     ()=>{setPortGM(state.song,gm.dataset.gm,gm.checked);drawStudio();});
   const out=e.target.closest('[data-port-out]');
   if(out)return change(`Port ${out.dataset.portOut} ${out.value?`\u2192 ${out.value}`:'unassigned'}.`,
-    ()=>{setPortOutput(state.song,out.dataset.portOut,out.value);bindPorts();drawStudio();});
+    ()=>{setPortOutput(state.song,out.dataset.portOut,out.value);bindPorts();drawStudio();drawSync();});
 });
 $('studioChannels').addEventListener('change',e=>{
   const field=e.target.closest('[data-label]');
@@ -1096,13 +1099,13 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
 const midiIn=new MidiIn();
 let hearing=[];                 // names of the inputs that are open
-const busyCables=()=>new Set([...midiOut.devices()].map(d=>d.name));
+const busyCables=()=>new Set([...midiOut.devices(),...(syncOut.device?[syncOut.device]:[])].map(d=>d.name));
 // Another reCreator tab may be playing into a cable. Heard as a keyboard, that
 // music would sound a second time here, so ALL INPUTS leaves such a cable out.
 // Every tab tells the others which cables it plays into.
@@ -1123,6 +1126,7 @@ if(tabs){
   window.addEventListener('pageshow',e=>{if(e.persisted){tellCables();tabs.postMessage({id:tabId,ask:true});}});
 }
 function bindInput(){
+  bindSync();
   const cables=JSON.stringify([...busyCables()]);
   if(cables!==toldCables){toldCables=cables;tellCables();}
   const busy=busyCables();
@@ -1130,6 +1134,61 @@ function bindInput(){
   hearing=midiIn.listen(midiOut.access,prefs.input,busy);
   if($('studioDialog').open)drawRecordSetup();
 }
+// ---- SYNC, chapter 26 of the manual ---------------------------------------
+// Which cable is the clock's belongs to the room, like the other MIDI choices.
+const syncOut=new SyncOut(),syncIn=new SyncIn();
+engine.sync=syncOut;
+const following=()=>Boolean(syncIn.input);
+const clockText=()=>`Following the clock from ${syncIn.input.name}. Press start there.`;
+function bindSync(){
+  const by=(kind,name)=>name?Array.from(midiOut.access?.[kind]?.values()||[]).find(p=>p.name===name&&p.state!=='disconnected')||null:null;
+  // A clock sent into the cable that is listened to would come straight back.
+  const busy=busyCables();if(prefs.clockOut)busy.add(prefs.clockOut);
+  syncOut.delay=prefs.clockDelay;syncOut.connect(by('outputs',prefs.clockOut));
+  syncIn.connect(busy.has(prefs.clockIn)?null:by('inputs',prefs.clockIn));
+  if(!following())engine.follow(null);
+  $('syncMode').textContent=following()?'MIDI':'INTERNAL';
+  $('syncMode').title=following()?clockText():syncOut.device?`START and STOP also go to ${syncOut.device.name}`:'';
+}
+function drawSync(){
+  const busy=busyCables(),names=(kind,chosen)=>[...new Set([...midiOut[kind]().map(d=>d.name),...(chosen?[chosen]:[])])];
+  if(prefs.clockOut)busy.add(prefs.clockOut);
+  $('clockOut').innerHTML='<option value="">\u2014 nothing</option>'+names('list',prefs.clockOut).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('clockIn').innerHTML='<option value="">\u2014 nothing, INTERNAL</option>'+names('inputs',prefs.clockIn).map(n=>
+    `<option value="${esc(n)}"${busy.has(n)?' disabled':''}>${esc(n)}${busy.has(n)?' (used for output)':''}</option>`).join('');
+  $('clockOut').value=prefs.clockOut;$('clockIn').value=prefs.clockIn;$('clockDelay').value=prefs.clockDelay;
+  $('clockNote').textContent=[
+    prefs.clockOut&&(syncOut.device?`START, STOP, the position and the tempo go to ${prefs.clockOut}.`:`${prefs.clockOut} is not connected.`),
+    prefs.clockIn&&(following()?clockText():busy.has(prefs.clockIn)?`${prefs.clockIn} is used for output, so its clock is not followed.`:`${prefs.clockIn} is not connected.`),
+  ].filter(Boolean).join(' ');
+}
+$('studioSync').addEventListener('change',e=>{
+  if(e.target.id==='clockOut')prefs.clockOut=e.target.value;
+  else if(e.target.id==='clockIn'){prefs.clockIn=e.target.value;if(engine.playing)engine.pause();}
+  else if(e.target.id==='clockDelay')prefs.clockDelay=clamp(Math.round(Number(e.target.value.replace('\u2212','-')))||0,-100,500);
+  savePrefs();bindSync();drawSync();
+});
+syncIn.onplace=tick=>{if(!rec&&!engine.playing)engine.seek(tick);};
+syncIn.onstop=()=>{if(!engine.playing)return;engine.pause();message(`Stopped by ${syncIn.input?.name||'the clock'}.`);};
+syncIn.ontime=(zero,perTick,bpm)=>engine.follow(zero,perTick,bpm);
+syncIn.onstart=async(tick,ms,bpm)=>{
+  if(state.starting||$('timingDialog').open)return;
+  const again=state.armed||state.autodrop;
+  if(engine.playing&&!rec){engine.startAt=ms;engine.seek(tick);return;}
+  if(rec)return;
+  engine.follow(null);engine.outside=bpm||engine.outside||bpmAt(state.song,tick);
+  engine.startAt=ms;engine.position=tick;
+  if(again){const clear=state.armed==='clear';return record({clear,countIn:false,from:tick});}
+  played.length=0;state.starting=true;
+  try{await engine.play(state.song,playbackOptions());message(`Started by ${syncIn.input?.name}.`);}
+  catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
+};
+// The browser remembers a yes to MIDI, and then the cables are there from the start.
+navigator.permissions?.query?.({name:'midi'}).then(async p=>{
+  if(p.state!=='granted'||midiOut.access)return;
+  await midiOut.request();studioDevices=midiOut.list();bindPorts();
+}).catch(()=>{/* asked for when MIDI STUDIO opens */});
+
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
 const ringing=new Map();
@@ -1355,6 +1414,11 @@ async function recordKey(clear){
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
   if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
+  // Following a clock, the recording begins when that clock does.
+  if(following()&&!engine.playing){
+    state.armed=state.armed?false:clear?'clear':true;renderTransport();
+    return message(state.armed?`Ready to record track ${pad(state.trackId)}. It begins with the clock from ${syncIn.input.name}.`:'Out of record.');
+  }
   return record({clear});
 }
 $('record').onclick=()=>recordKey(true);
@@ -2653,7 +2717,7 @@ $('trackLoop').onchange=e=>{
 // TEMPO, chapter 25 of the manual. The field shows the tempo where the song is, and
 // changes the one that rules there. The window has all of them.
 const patternTempo=()=>{const e=currentEntry();return e&&e.patternId===state.patternId?bpmAt(state.song,entryFrom(e)):state.song.bpm;};
-const playedTempo=()=>state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
+const playedTempo=()=>engine.outside!==null?engine.outside:state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
 // The change behind the tempo on show, or null for the one the song starts with.
 function rulingTempo(){
   if(state.scope==='arrange')return tempoRuling(state.song,engine.getPosition());

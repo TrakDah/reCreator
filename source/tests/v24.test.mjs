@@ -74,7 +74,7 @@ test('Empty locator ranges remain silent and wrap, and seek respects a changed r
     e.timeline={start:0,end:1000,notes:[]};e.setCycleRange(200,400);e.setLoop(true);e.begin();e.ticker.stop();
     e.context.currentTime=e.baseTime+410*e.secondsPerTick;e.schedule();
     assert.ok(Math.abs(e.getPosition()-210)<1e-8);assert.equal(calls.length,0);
-    e.setCycleRange(500,600);e.ticker.stop();assert.equal(e.getPosition(),500);
+    e.setCycleRange(500,600);e.ticker.stop();assert.ok(Math.abs(e.getPosition()-500)<1e-8);
     e.seek(900);e.ticker.stop();assert.equal(e.getPosition(),500);
   }finally{e.pause();}
 });

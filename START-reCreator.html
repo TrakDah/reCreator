@@ -610,10 +610,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v61</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v62</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start an empty song. MIDI STUDIO stays as it is.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
-      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
+      <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><div><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">TEMPO</button></div><span class="eyebrow" id="tempoSummary">BPM</span></div>
       <label class="status-cell"><span class="eyebrow">FORMAT</span><select id="format" aria-label="Grid"><option value="24">1/32</option><option value="48" selected>1/16</option><option value="96">1/8</option><option value="192">1/4</option></select></label>
       <div class="status-cell signature-cell"><span class="eyebrow">SIGNATURE</span><div class="sig"><input id="sigBeats" inputmode="numeric" value="3" aria-label="Beats per bar"><span>/</span><input id="sigUnit" inputmode="numeric" value="4" aria-label="Beat unit"></div></div>
@@ -707,6 +707,11 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <p class="small-note">A port is a cable. Tick GM only for a General MIDI device — program changes are sent to those ports and nowhere else, so a synth with its own patches is left alone.</p>
 <h3 class="studio-heading">PORTS OUT</h3>
 <div id="studioPorts"></div>
+<div id="studioSync">
+<h3 class="studio-heading">SYNC</h3>
+<div class="timing-row"><label>START ALSO STARTS<select id="clockOut"></select></label><label title="Makes up for a program that is slow to react. Minus is earlier">DELAY, MS<input id="clockDelay" size="5" inputmode="numeric"></label><label>FOLLOW THE CLOCK FROM<select id="clockIn"></select></label></div>
+<p id="clockNote" class="small-note" role="status"></p>
+</div>
 <div id="studioRecording">
 <h3 class="studio-heading">MIDI IN</h3>
 <div class="timing-row"><label>MIDI INPUT<select id="recInput"></select></label></div>
@@ -770,7 +775,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>BPM</b> shows the tempo where the song is. The TEMPO button is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. The TEMPO button is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -2101,6 +2106,134 @@ class MidiOut {
 
 return {DRUM_CHANNEL,MidiOut};
 })();
+modules["sync"] = (()=>{
+const {PPQ} = modules["model"];
+
+// SYNCHRONIZATION, chapter 26 of the manual. MIDI Clock counts 24 to a quarter note,
+// and a Song Position Pointer counts sixteenths, six clocks each.
+const CLOCK = PPQ / 24, SIXTEENTH = PPQ / 4;
+const START = 0xfa, GO_ON = 0xfb, STOP = 0xfc, PULSE = 0xf8, POINTER = 0xf2;
+
+// Starts and stops another program or machine together with reCreator, and gives it
+// the tempo. Ticks here count on through a CYCLE: what is recording at the other end
+// is not to be thrown back every time round.
+class SyncOut {
+  constructor() { this.device = null; this.delay = 0; this.running = false; this.sent = []; }
+  connect(device) { if (device !== this.device) { this.stop(); this.device = device; } }
+  start(tick) {
+    this.stop();
+    if (!this.device) return;
+    this.running = true; this.begun = false; this.sent = [];
+    // The clock has nothing before bar 1, so a count-in there is waited out.
+    this.next = Math.max(0, Math.ceil(tick / SIXTEENTH)) * SIXTEENTH;
+    this.command = this.next ? GO_ON : START;
+    if (this.next) {
+      const place = Math.min(16383, this.next / SIXTEENTH);
+      this.device.send([POINTER, place & 127, place >> 7]);
+    }
+  }
+  // Hands over every pulse up to `limit`. `timeOf` gives the moment of a tick in
+  // milliseconds on the system clock.
+  run(limit, timeOf) {
+    if (!this.running) return;
+    const now = performance.now();
+    for (let at; (at = timeOf(this.next) + this.delay) < limit; this.next += CLOCK) {
+      if (!this.begun) { this.device.send([this.command], Math.max(now, at - 2)); this.begun = true; }
+      this.device.send([PULSE], Math.max(now, at));
+      this.sent.push([this.next, at]);
+    }
+    while (this.sent.length && this.sent[0][1] < now) this.sent.shift();
+  }
+  // The queue of the device was emptied, by silencing notes on the same cable. The
+  // pulses that were in it are sent again.
+  emptied() {
+    const now = performance.now(), lost = this.sent.find(([, at]) => at > now);
+    if (lost) { this.next = lost[0]; this.sent = this.sent.filter(([tick]) => tick < lost[0]); }
+  }
+  stop() {
+    if (!this.running) return;
+    this.running = false;
+    if (typeof this.device.clear === 'function') this.device.clear();
+    this.device.send([STOP]);
+  }
+}
+
+// Follows the clock of another program or machine. The place and the tempo come from
+// a line drawn through the latest pulses, so that a pulse which is a little early or
+// late does not shake the music.
+const WINDOW = 24, SILENT_MS = 1000;
+class SyncIn {
+  constructor() {
+    this.input = null; this.running = false; this.armed = false; this.pulses = []; this.at = 0;
+    this.onstart = () => {};    // (tick, ms, bpm or null)
+    this.ontime = () => {};     // (ms at tick 0, ms per tick, bpm)
+    this.onplace = () => {};    // (tick), while stopped
+    this.onstop = () => {};
+    this.heard = e => this.receive(e.data, e.timeStamp > 0 ? e.timeStamp : performance.now());
+  }
+  connect(input) {
+    if (input === this.input) return;
+    this.input?.removeEventListener('midimessage', this.heard);
+    if (this.running) this.end();
+    this.input = input; this.armed = false; this.pulses = [];
+    if (!input) return;
+    input.addEventListener('midimessage', this.heard);
+    if (input.open) Promise.resolve(input.open()).catch(() => {});
+  }
+  receive(data, ms) {
+    const [status] = data;
+    if (status === POINTER) {
+      this.at = (data[1] | data[2] << 7) * SIXTEENTH;
+      // Moved while it runs: go on from there at the next pulse.
+      if (this.running) this.armed = true; else this.onplace(this.at);
+    } else if (status === START || status === GO_ON) {
+      if (status === START) this.at = 0;
+      this.armed = true;
+    } else if (status === STOP) {
+      this.armed = false;
+      if (this.running) this.end();
+    } else if (status === PULSE) this.pulse(ms);
+  }
+  pulse(ms) {
+    if (this.pulses.length && ms - this.pulses.at(-1) > SILENT_MS) this.pulses = [];
+    this.pulses.push(ms);
+    if (this.pulses.length > WINDOW + 1) this.pulses.shift();
+    this.last = performance.now();
+    if (this.armed) {
+      this.armed = false; this.tick = this.at;
+      const line = this.line();
+      this.running = true; this.watch();
+      this.onstart(this.tick, ms, line && line.bpm);
+      return;
+    }
+    if (!this.running) return;
+    this.tick += CLOCK; this.at = this.tick;
+    const line = this.line();
+    if (line) this.ontime(line.zero, line.perTick, line.bpm);
+  }
+  // The best straight line through the latest pulses.
+  line() {
+    const n = this.pulses.length;
+    if (n < 4) return null;
+    const middle = (n - 1) / 2, mean = this.pulses.reduce((a, b) => a + b) / n;
+    let up = 0, across = 0;
+    this.pulses.forEach((ms, i) => { up += (i - middle) * (ms - mean); across += (i - middle) ** 2; });
+    const perPulse = up / across;
+    if (!(perPulse > 0)) return null;
+    const now = mean + perPulse * middle, perTick = perPulse / CLOCK;
+    return {perTick, bpm: 60000 / (perPulse * 24), zero: now - this.tick * perTick};
+  }
+  // A cable that is pulled out sends no Stop.
+  watch() {
+    clearInterval(this.watching);
+    this.watching = setInterval(() => { if (performance.now() - this.last > SILENT_MS) this.end(); }, 250);
+    this.watching.unref?.();
+  }
+  end() { clearInterval(this.watching); this.running = false; this.onstop(); }
+}
+
+return {SyncOut,SyncIn};
+})();
 modules["timing"] = (()=>{
 // MIDI timing measurement. Sends notes to an output on a fixed grid, listens on
 // an input, and reports how far each arrival fell from the instant it was
@@ -3148,6 +3281,10 @@ class AudioEngine {
   constructor(){this.context=null;this.master=null;this.voices=new Set();this.playing=false;this.loop=false;this.volume=.65;this.position=0;this.timeline={notes:[],end:PPQ,start:0};this.bpm=104;this.map=tempoMap({bpm:104});this.ticker=new Ticker();this.cycleIndex=0;this.next=0;this.sink=null;this.hum=null;this.onstate=()=>{};
     this.preroll=null;       // a count-in may start this far ahead of the song
     this.metronome=null;     // (accent, seconds on the clock in use) or null
+    this.sync=null;          // a SyncOut: what starts and stops along with this
+    this.outside=null;       // the tempo of a clock that is followed, or null
+    this.startAt=null;       // when that clock said the first note is, in ms
+    this.shift=0;            // how far places fell back when a cycle was set anew
     this.onpass=()=>{};      // called on every look-ahead, for work that must keep up
   }
   // Chrome and Windows give a silent program in the background coarse timers and
@@ -3185,22 +3322,22 @@ class AudioEngine {
   }
   setVolume(value){this.volume=Math.max(0,Math.min(1,value));if(this.master)this.master.gain.setTargetAtTime(this.volume*.65,this.context.currentTime,.015);}
   loadTimeline(song,options={}){
-    this.timeline=compile(song,options);this.bpm=options.bpm??song.bpm;this.map=tempoMap(song,options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
+    this.timeline=compile(song,options);this.bpm=this.outside??options.bpm??song.bpm;this.map=tempoMap(song,this.outside||options.scope==='pattern'?this.bpm:null);this.beatTicks=beatTicks(song);this.barTicks=barTicks(song);
     this.cycleStart=options.cycleStart??this.timeline.start??0;
     this.cycleEnd=options.cycleEnd??this.timeline.end;
   }
   setSong(song,options){
-    const wasPlaying=this.playing,at=this.getPosition();
-    this.pause();this.loadTimeline(song,options);
+    const wasPlaying=this.playing;this.pause(true);const at=this.position;
+    this.loadTimeline(song,options);
     this.position=at;this.prepareSequence();
-    if(wasPlaying)this.begin();
+    if(wasPlaying)this.begin(true);
   }
   setCycleRange(start,end){
-    const on=this.playing,at=this.getPosition();this.pause();
+    const on=this.playing;this.pause(true);const at=this.position;
     this.cycleStart=start??this.timeline.start??0;
     this.cycleEnd=end??this.timeline.end;
     this.position=at;this.prepareSequence();
-    if(on)this.begin();else this.onstate();
+    if(on)this.begin(true);else this.onstate();
   }
   prepareSequence(){
     this.pickSequence();
@@ -3243,14 +3380,24 @@ class AudioEngine {
     if(this.position>=this.sequence.end)this.position=this.sequence.start||0;
     this.begin();
   }
-  begin(){
+  // `onward` when it only goes on after a change: what follows us is not told.
+  begin(onward=false){
     if(!this.sink&&!this.context)return;
     this.prepareSequence();
     this.ticker.stop();this.silence();this.playing=true;
     this.secondsPerTick=60/this.bpm/PPQ;
     // The first click of a count-in needs a little longer to be on time.
-    const wait=this.preroll===null?.04:.2;
+    const wait=onward?0:this.preroll===null?.04:.2;
     this.baseTime=this.now()+wait-this.secondsAt(this.position);
+    // The beat stays exactly where it was, or whatever follows us would drift away.
+    if(onward){this.baseTime=this.lastTime-this.secondsAt(this.position);this.shift+=this.lastRaw-this.position;}
+    else{
+      this.shift=0;
+      // The other clock is already running, so the first note does not wait.
+      if(this.startAt!==null)this.baseTime=this.fromSystem(this.startAt)-this.secondsAt(this.position);
+      this.sync?.start(this.position);
+    }
+    this.startAt=null;
     this.clickNext=Math.ceil(this.position/this.beatTicks)*this.beatTicks;this.horizon=this.position;
     this.next=this.items.findIndex(n=>n.tick>=this.position);if(this.next<0)this.next=this.items.length;
     this.cycleIndex=0;
@@ -3328,15 +3475,51 @@ class AudioEngine {
     const span=this.sequence.end-(this.sequence.start||0);
     this.next=after(this.items,this.horizon-this.cycleIndex*(this.loop?span:0));
   }
-  pause(){if(this.playing)this.position=this.getPosition();this.playing=false;this.ticker.stop();this.letSleep();this.silence();this.onstate();}
+  // `onward` when it starts again at once.
+  pause(onward=false){
+    if(this.playing){
+      this.lastTime=this.now();this.lastRaw=this.ticksIn(this.lastTime-this.baseTime);
+      // In the first moment nothing has sounded yet, and the start is not to be lost.
+      if(this.lastRaw<this.position){this.lastRaw=this.position;this.lastTime=this.baseTime+this.secondsAt(this.position);}
+      this.position=this.fold(this.lastRaw);
+    }
+    this.playing=false;this.ticker.stop();this.letSleep();
+    if(!onward)this.sync?.stop();
+    this.silence();
+    if(onward&&typeof this.sync?.device?.clear==='function'&&this.sink?.devices?.().has(this.sync.device))this.sync.emptied();
+    this.onstate();
+  }
+  // A moment on the system clock, on the clock the notes are timed by, and back.
+  fromSystem(ms){return this.sink?ms/1000:this.audioTime(ms);}
+  toSystem(seconds){return this.sink?seconds*1000:performance.now()+(seconds-this.context.currentTime)*1000;}
+  // The place and the tempo as another clock has them: the moment of tick 0, and how
+  // long a tick is, in ms. null goes back to the song's own tempo.
+  follow(zero,perTick,bpm){
+    if(zero===null){
+      if(this.outside===null)return;
+      if(this.playing)this.pause();
+      this.outside=null;return;
+    }
+    this.outside=this.bpm=bpm;
+    if(!this.playing)return;
+    const was=this.ticksIn(this.now()-this.baseTime);
+    this.map=tempoMap({bpm});this.secondsPerTick=perTick/1000;
+    this.baseTime=this.fromSystem(zero+this.shift*perTick);
+    // Moved by hand, here or there: a real jump has to pick up its notes anew.
+    const is=this.ticksIn(this.now()-this.baseTime);
+    if(Math.abs(is-was)<PPQ/2)return;
+    const place=is+this.shift;
+    this.pause(true);this.position=this.fold(place);this.shift=0;this.lastRaw=place;
+    this.begin(true);
+  }
   stop(){this.pause();this.position=this.loop?(this.sequence?.start??0):(this.timeline.start||0);this.onstate();}
   seek(tick){
     const on=this.playing;this.pause();this.position=tick;this.prepareSequence();
     if(on)this.begin();else this.onstate();
   }
   setLoop(value){
-    const at=this.getPosition(),on=this.playing;this.pause();this.loop=value;this.position=at;this.prepareSequence();
-    if(on)this.begin();else this.onstate();
+    const on=this.playing;this.pause(true);const at=this.position;this.loop=value;this.position=at;this.prepareSequence();
+    if(on)this.begin(true);else this.onstate();
   }
   schedule(){
     if(!this.playing)return;
@@ -3344,6 +3527,7 @@ class AudioEngine {
     if(!this.playing)return;
     const now=this.now(),limit=now+.13;
     this.horizon=Math.max(this.horizon,this.ticksIn(limit-this.baseTime));
+    this.sync?.run(this.toSystem(limit),tick=>this.toSystem(this.baseTime+this.secondsAt(tick-this.shift)));
     const sequence=this.sequence,from=sequence.start||0,span=Math.max(1,sequence.end-from);
     // Skip expired cycles after a suspended/background tab without a note burst.
     if(this.loop){
@@ -4781,6 +4965,7 @@ const {AudioEngine} = modules["audio"];
 const {MidiIn,ALL_INPUTS,pianoStep} = modules["midiin"];
 const {Recorder,PUSH} = modules["recorder"];
 const {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} = modules["tempo"];
+const {SyncOut,SyncIn} = modules["sync"];
 const {FIELD_NAMES,TESTS,READY,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} = modules["transform"];
 const {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} = modules["notes"];
 const {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} = modules["copy"];
@@ -5177,6 +5362,7 @@ function startPlayback(){
   // START while recording comes out of record and lets the music go on.
   if(rec?.recorder.capturing&&!rec.window)return dropOut();
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
+  if(following()&&!syncIn.running)return message(clockText());
   played.length=0;
   engine.seek(startPosition());
   if(engine.playing)return message('Restarted.');
@@ -5198,6 +5384,7 @@ function stopPlayback(){
 async function togglePlay(){
   if(state.starting)return;
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
+  if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
@@ -5802,10 +5989,10 @@ function drawStudio(){
 }
 async function openStudio(){
   if(!$('studioDialog').open)$('studioDialog').showModal();
-  drawStudio();drawRecordSetup();
+  drawStudio();drawRecordSetup();drawSync();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
   catch(error){ studioDevices=[]; message(error.message); }
-  bindPorts();bindInput();drawStudio();
+  bindPorts();bindInput();drawStudio();drawSync();
 }
 $('openStudio').onclick=openStudio;
 $('closeStudio').onclick=()=>$('studioDialog').close();
@@ -5821,7 +6008,7 @@ $('studioPorts').addEventListener('change',e=>{
     ()=>{setPortGM(state.song,gm.dataset.gm,gm.checked);drawStudio();});
   const out=e.target.closest('[data-port-out]');
   if(out)return change(`Port ${out.dataset.portOut} ${out.value?`\u2192 ${out.value}`:'unassigned'}.`,
-    ()=>{setPortOutput(state.song,out.dataset.portOut,out.value);bindPorts();drawStudio();});
+    ()=>{setPortOutput(state.song,out.dataset.portOut,out.value);bindPorts();drawStudio();drawSync();});
 });
 $('studioChannels').addEventListener('change',e=>{
   const field=e.target.closest('[data-label]');
@@ -5869,13 +6056,13 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
 const midiIn=new MidiIn();
 let hearing=[];                 // names of the inputs that are open
-const busyCables=()=>new Set([...midiOut.devices()].map(d=>d.name));
+const busyCables=()=>new Set([...midiOut.devices(),...(syncOut.device?[syncOut.device]:[])].map(d=>d.name));
 // Another reCreator tab may be playing into a cable. Heard as a keyboard, that
 // music would sound a second time here, so ALL INPUTS leaves such a cable out.
 // Every tab tells the others which cables it plays into.
@@ -5896,6 +6083,7 @@ if(tabs){
   window.addEventListener('pageshow',e=>{if(e.persisted){tellCables();tabs.postMessage({id:tabId,ask:true});}});
 }
 function bindInput(){
+  bindSync();
   const cables=JSON.stringify([...busyCables()]);
   if(cables!==toldCables){toldCables=cables;tellCables();}
   const busy=busyCables();
@@ -5903,6 +6091,61 @@ function bindInput(){
   hearing=midiIn.listen(midiOut.access,prefs.input,busy);
   if($('studioDialog').open)drawRecordSetup();
 }
+// ---- SYNC, chapter 26 of the manual ---------------------------------------
+// Which cable is the clock's belongs to the room, like the other MIDI choices.
+const syncOut=new SyncOut(),syncIn=new SyncIn();
+engine.sync=syncOut;
+const following=()=>Boolean(syncIn.input);
+const clockText=()=>`Following the clock from ${syncIn.input.name}. Press start there.`;
+function bindSync(){
+  const by=(kind,name)=>name?Array.from(midiOut.access?.[kind]?.values()||[]).find(p=>p.name===name&&p.state!=='disconnected')||null:null;
+  // A clock sent into the cable that is listened to would come straight back.
+  const busy=busyCables();if(prefs.clockOut)busy.add(prefs.clockOut);
+  syncOut.delay=prefs.clockDelay;syncOut.connect(by('outputs',prefs.clockOut));
+  syncIn.connect(busy.has(prefs.clockIn)?null:by('inputs',prefs.clockIn));
+  if(!following())engine.follow(null);
+  $('syncMode').textContent=following()?'MIDI':'INTERNAL';
+  $('syncMode').title=following()?clockText():syncOut.device?`START and STOP also go to ${syncOut.device.name}`:'';
+}
+function drawSync(){
+  const busy=busyCables(),names=(kind,chosen)=>[...new Set([...midiOut[kind]().map(d=>d.name),...(chosen?[chosen]:[])])];
+  if(prefs.clockOut)busy.add(prefs.clockOut);
+  $('clockOut').innerHTML='<option value="">\u2014 nothing</option>'+names('list',prefs.clockOut).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('clockIn').innerHTML='<option value="">\u2014 nothing, INTERNAL</option>'+names('inputs',prefs.clockIn).map(n=>
+    `<option value="${esc(n)}"${busy.has(n)?' disabled':''}>${esc(n)}${busy.has(n)?' (used for output)':''}</option>`).join('');
+  $('clockOut').value=prefs.clockOut;$('clockIn').value=prefs.clockIn;$('clockDelay').value=prefs.clockDelay;
+  $('clockNote').textContent=[
+    prefs.clockOut&&(syncOut.device?`START, STOP, the position and the tempo go to ${prefs.clockOut}.`:`${prefs.clockOut} is not connected.`),
+    prefs.clockIn&&(following()?clockText():busy.has(prefs.clockIn)?`${prefs.clockIn} is used for output, so its clock is not followed.`:`${prefs.clockIn} is not connected.`),
+  ].filter(Boolean).join(' ');
+}
+$('studioSync').addEventListener('change',e=>{
+  if(e.target.id==='clockOut')prefs.clockOut=e.target.value;
+  else if(e.target.id==='clockIn'){prefs.clockIn=e.target.value;if(engine.playing)engine.pause();}
+  else if(e.target.id==='clockDelay')prefs.clockDelay=clamp(Math.round(Number(e.target.value.replace('\u2212','-')))||0,-100,500);
+  savePrefs();bindSync();drawSync();
+});
+syncIn.onplace=tick=>{if(!rec&&!engine.playing)engine.seek(tick);};
+syncIn.onstop=()=>{if(!engine.playing)return;engine.pause();message(`Stopped by ${syncIn.input?.name||'the clock'}.`);};
+syncIn.ontime=(zero,perTick,bpm)=>engine.follow(zero,perTick,bpm);
+syncIn.onstart=async(tick,ms,bpm)=>{
+  if(state.starting||$('timingDialog').open)return;
+  const again=state.armed||state.autodrop;
+  if(engine.playing&&!rec){engine.startAt=ms;engine.seek(tick);return;}
+  if(rec)return;
+  engine.follow(null);engine.outside=bpm||engine.outside||bpmAt(state.song,tick);
+  engine.startAt=ms;engine.position=tick;
+  if(again){const clear=state.armed==='clear';return record({clear,countIn:false,from:tick});}
+  played.length=0;state.starting=true;
+  try{await engine.play(state.song,playbackOptions());message(`Started by ${syncIn.input?.name}.`);}
+  catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
+};
+// The browser remembers a yes to MIDI, and then the cables are there from the start.
+navigator.permissions?.query?.({name:'midi'}).then(async p=>{
+  if(p.state!=='granted'||midiOut.access)return;
+  await midiOut.request();studioDevices=midiOut.list();bindPorts();
+}).catch(()=>{/* asked for when MIDI STUDIO opens */});
+
 // Thru follows the selected track, with everything the track does on playback.
 // A key keeps the ending it began with, so changing track never leaves it hanging.
 const ringing=new Map();
@@ -6128,6 +6371,11 @@ async function recordKey(clear){
     return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
   }
   if(!state.keys&&!hearing.length)$('keyboard').scrollIntoView({block:'nearest'});
+  // Following a clock, the recording begins when that clock does.
+  if(following()&&!engine.playing){
+    state.armed=state.armed?false:clear?'clear':true;renderTransport();
+    return message(state.armed?`Ready to record track ${pad(state.trackId)}. It begins with the clock from ${syncIn.input.name}.`:'Out of record.');
+  }
   return record({clear});
 }
 $('record').onclick=()=>recordKey(true);
@@ -7426,7 +7674,7 @@ $('trackLoop').onchange=e=>{
 // TEMPO, chapter 25 of the manual. The field shows the tempo where the song is, and
 // changes the one that rules there. The window has all of them.
 const patternTempo=()=>{const e=currentEntry();return e&&e.patternId===state.patternId?bpmAt(state.song,entryFrom(e)):state.song.bpm;};
-const playedTempo=()=>state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
+const playedTempo=()=>engine.outside!==null?engine.outside:state.scope==='pattern'?patternTempo():bpmAt(state.song,engine.getPosition());
 // The change behind the tempo on show, or null for the one the song starts with.
 function rulingTempo(){
   if(state.scope==='arrange')return tempoRuling(state.song,engine.getPosition());
