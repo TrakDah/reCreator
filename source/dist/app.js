@@ -411,9 +411,9 @@ function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
   $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));$('follow').textContent=`CATCH ${state.follow?'●':'○'}`;
-  $('contLabel').textContent=engine.playing?'PAUSE':'CONT';
-  $('cont').setAttribute('aria-label',engine.playing?'Pause playback':'Continue playback');
-  $('play').disabled=$('cont').disabled=state.starting;
+  $('play').classList.toggle('playing',engine.playing);$('play').setAttribute('aria-label',engine.playing?'Pause':'Play');
+  $('play').title=engine.playing?'Pause here (Space)':'Play from here (Space)';
+  $('play').disabled=state.starting;
   $('undo').disabled=$('undoTransport').disabled=!rec&&!past.length;$('redo').disabled=Boolean(rec)||!future.length;
   renderRecord();
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
@@ -423,8 +423,9 @@ function renderTransport(){
     $('leftLocator').value=locatorText(left);}
 }
 engine.onstate=()=>{if(rec&&!engine.playing&&!state.starting)finishRecording();renderTransport();};
-// Notator's transport. START always begins at its start position: the left
-// locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
+// The transport is that of a tape recorder: play and pause are one key, which shows
+// what it does next, then stop and record. Where Notator's START begins, STOP goes: the
+// left locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
 function startPosition(){
   if(engine.loop)return state.leftLocator??engine.timeline.start??0;
   const entry=state.scope==='arrange'?currentEntry():null;
@@ -434,21 +435,12 @@ function startPosition(){
   if(entryOffset(entry)<0)return entryPoint(entry);
   return Math.floor(entryFrom(entry)/bar)*bar;
 }
-function startPlayback(){
-  if(state.starting)return;
-  // START while recording comes out of record and lets the music go on.
-  if(rec?.recorder.capturing&&!rec.window)return dropOut();
-  if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
-  if(following()&&!syncIn.running)return message(clockText());
-  played.length=0;midiOut.startOver();
-  engine.seek(startPosition());
-  if(engine.playing)return message('Restarted.');
-  return togglePlay();
-}
-// The first STOP stays where it is, so CONT can go on from there. STOP again
-// returns to 1 1 1 1, and with CATCH on the list goes with it.
+// The first STOP goes back to where play begins; to stay where it is there is pause.
+// STOP again returns to 1 1 1 1, and with CATCH on the list goes with it.
+let paused=false;
 function stopPlayback(){
-  if(engine.playing){engine.pause();return message('Stopped. CONT goes on from here, STOP again returns to 1 1 1 1.');}
+  paused=false;
+  if(engine.playing){engine.pause();engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
   engine.seek(0);
   if(state.arrangeCatch&&state.scope==='arrange'){
     const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
@@ -457,14 +449,15 @@ function stopPlayback(){
   }
   renderTransport();message('Back at 1 1 1 1.');
 }
-// CONT and the space bar: pause, or go on from the current position.
+// The play key and the space bar: pause, or play from the current position.
 async function togglePlay(){
   if(state.starting)return;
-  if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
+  if(engine.playing){engine.pause();paused=true;message('Paused.');return;}
   if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
-  // From the very beginning the space bar is a START too.
-  if(engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
+  // After a pause the MIDI figures go on; otherwise this is a new run.
+  if(!paused||engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
+  paused=false;
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
@@ -1291,7 +1284,7 @@ function keepPlayed(){
   if(rec)return message('This is being recorded already.');
   const place=recordPlace();if(place.error)return message(place.error);
   const mine=played.map(p=>{const tick=p.tick-place.offset;return {...p,tick:tick<0&&tick>=-PUSH?0:tick};}).filter(p=>p.tick>=0);
-  if(!mine.length)return message('Nothing played since START to keep.');
+  if(!mine.length)return message('Nothing played since the song started to keep.');
   const notes=mine.filter(p=>!p.type),others=mine.filter(p=>p.type);
   change(`${counted(notes.length)} kept in track ${pad(state.trackId)}.`,()=>{
     const track=currentTrack();
@@ -1476,7 +1469,7 @@ $('drop').onclick=()=>{
   if(rec?.recorder.capturing)return dropOut();
   if(engine.playing)return dropIn();
   state.armed=!state.armed;renderTransport();
-  message(state.armed?'Ready to record. START or CONT begins, without a count-in.':'Out of record.');
+  message(state.armed?'Ready to record. Play begins, without a count-in.':'Out of record.');
 };
 $('punch').onclick=()=>{
   if(rec)return message('Stop first, then change PUNCH.');
@@ -1488,7 +1481,7 @@ $('punch').onclick=()=>{
 $('autodrop').onclick=()=>{
   if(rec)return message('Stop first, then change AUTODROP.');
   state.autodrop=!state.autodrop;renderTransport();
-  message(state.autodrop?'AUTODROP: START records between the locators.':'AUTODROP is off.');
+  message(state.autodrop?'AUTODROP: play records between the locators.':'AUTODROP is off.');
 };
 $('keepPlayed').onclick=keepPlayed;
 $('midiThru').onclick=()=>{prefs.thru=!prefs.thru;savePrefs();if(!prefs.thru)endAllRinging();renderTransport();
@@ -1496,7 +1489,7 @@ $('midiThru').onclick=()=>{prefs.thru=!prefs.thru;savePrefs();if(!prefs.thru)end
 function renderRecord(){
   const on=Boolean(rec?.recorder.capturing);
   const show=(id,pressed)=>$(id).setAttribute('aria-pressed',String(Boolean(pressed)));
-  show('record',on);$('record').classList.toggle('recording',on);
+  show('record',on);$('record').classList.toggle('recording',on);$('record').classList.toggle('armed',Boolean(state.armed));
   show('drop',on||state.armed);show('punch',state.punch);show('autodrop',state.autodrop);
   show('midiThru',prefs.thru);show('keysPiano',state.keys);
 }
@@ -1705,7 +1698,6 @@ $('rightLocator').onchange=e=>{
   state.rightLocator=tick;keepPatternLocators();engine.setCycleRange(state.leftLocator??0,tick);render();
 };
 $('forward').onclick=()=>engine.seek(engine.getPosition()+barTicks(state.song));
-$('cont').onclick=togglePlay;
 $('undoTransport').onclick=()=>$('undo').click();
 $('patternNumber').onchange=e=>{
   const number=Math.round(Number(e.target.value));
@@ -2867,7 +2859,7 @@ $('tempoFit').onchange=e=>{
 };
 $('tempoClose').onclick=$('tempoDone').onclick=()=>$('tempoDialog').close();
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
-$('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
+$('play').onclick=togglePlay;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);

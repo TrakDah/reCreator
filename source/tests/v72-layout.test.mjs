@@ -16,7 +16,7 @@ test('The top bar and the transport stand outside the panels that scroll',()=>{
   const dom=open(),d=dom.window.document;
   try{
     const stage=d.querySelector('.stage');
-    for(const id of ['play','stop','cont','record','rewind','forward','leftLocator','rightLocator','cycle','drop','punch',
+    for(const id of ['play','stop','record','rewind','forward','leftLocator','rightLocator','cycle','drop','punch',
       'autodrop','undoTransport','keepPlayed','transportMessage']){
       assert.equal(d.querySelectorAll('#'+id).length,1,id);
       assert.ok(d.getElementById(id).closest('.transport-panel'),id);

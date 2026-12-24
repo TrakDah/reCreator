@@ -447,7 +447,15 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 30px);overflow-y:auto;scrollbar-width:thin}
 .transport-group{display:grid;gap:5px;padding:9px;border-bottom:1px solid var(--soft)}
 .transport-group button{width:100%;height:31px;min-height:0;padding:0 4px;font-size:13px}
-.transport-group .play-button{height:42px;grid-column:auto;flex-wrap:nowrap}
+.tape-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.transport-group .tape-keys button{height:42px;display:grid;place-items:center}
+.tape-keys svg{width:20px;height:20px;fill:currentColor}
+.tape-keys .shows-pause,.tape-keys .playing .shows-play{display:none}.tape-keys .playing .shows-pause{display:inline}
+#play{background:var(--accent);color:var(--white)}
+#record:not(.recording){color:#b3261e}
+#record.armed:not(.recording) svg{animation:armed 1s steps(2,jump-none) infinite}
+@keyframes armed{to{opacity:.2}}
+@media(prefers-reduced-motion:reduce){#record.armed:not(.recording) svg{animation:none;opacity:.5}}
 .transport-group .pair{margin:0;gap:5px}
 .transport-group.locators{flex-direction:column}
 .transport-group.locators label{margin:0}
@@ -458,7 +466,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 @media(max-height:800px){
   .transport-group{padding:6px 9px;gap:3px}
   .transport-group button{height:25px;font-size:12px}
-  .transport-group .play-button{height:30px}
+  .transport-group .tape-keys button{height:32px}
   .transport-group.locators input{height:23px;font-size:13px}
   .transport-panel .panel-title{display:none}
   .transport-message{padding:6px 9px;min-height:46px}
@@ -661,7 +669,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v73</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v74</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
@@ -725,10 +733,11 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
   <aside class="window transport-panel" aria-labelledby="transportHeading">
     <div class="panel-title"><h2 id="transportHeading">TRANSPORT</h2></div>
     <div class="transport-group">
-      <button id="play" class="play-button"><span class="play-icon">&#9654;</span><span id="playLabel">START</span></button>
-      <button id="stop">STOP</button>
-      <button id="cont"><span id="contLabel">CONT</span> <kbd>Space</kbd></button>
-      <button id="record" aria-pressed="false" title="Click: replace this track (*). Right-click: add to this track (R)">RECORD</button>
+      <div class="tape-keys" role="group" aria-label="Transport">
+        <button id="play" aria-label="Play" title="Play from here (Space)"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="shows-play" d="M4 2.5 17 10 4 17.5z"/><path class="shows-pause" d="M4 3h4.5v14H4zM11.5 3H16v14h-4.5z"/></svg></button>
+        <button id="stop" aria-label="Stop" title="Stop, and go back to where play begins. Again: to 1 1 1 1"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 3.5h13v13h-13z"/></svg></button>
+        <button id="record" aria-label="Record" aria-pressed="false" title="Record. Click: replace this track (*). Right-click: add to this track (R)"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/></svg></button>
+      </div>
       <div class="pair"><button id="rewind" title="Return to start">&#171;</button><button id="forward" title="One bar forward">&#187;</button></div>
     </div>
     <div class="transport-group locators">
@@ -834,7 +843,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 </div></dialog>
 <dialog id="soundDialog" aria-labelledby="soundTitle"><div class="dialog-header"><h2 id="soundTitle">CHANNEL SOUND</h2><button id="closeSound" aria-label="Close">×</button></div><div id="soundGrid" class="ghost-grid"></div></dialog>
 <dialog id="ghostDialog" aria-labelledby="ghostTitle"><div class="dialog-header"><h2 id="ghostTitle">GHOST OF</h2><button id="closeGhost" aria-label="Close">×</button></div><div id="ghostGrid" class="ghost-grid"></div></dialog>
-<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>START</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> pauses or continues from the current position. START begins at the selected Arrange entry, or at LEFT LOCATOR in CYCLE. STOP stays where it is, and STOP again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
+<dialog id="help"><p>Matrix: Shift + left-click adds a note. Left-click selects; Ctrl/Cmd-click toggles selection. Drag empty space to select a group; Ctrl/Cmd makes it additive. Drag selected notes to move the group; the end of a note changes its length, and on a short note the handle hangs just below it. In the list, Ctrl-click adds a row and Shift-click selects everything between. Shift while dragging keeps to one direction. Escape cancels a drag. <b>HYPER EDIT</b> (J) has a lane for each drum or controller. Draw to add on the lane's grid, or start on an event to change its value; Shift keeps the value level. Right-drag deletes, with Alt only what is exactly on the grid. Ctrl-drag moves the whole lane up or down. Drag a name onto another lane to copy, or between lanes to change the order. <b>Right-click New</b> to choose what reCreator starts with: your setup, a whole song or the demo. <b>SYNC</b>, in MIDI STUDIO, starts and stops another program or machine together with reCreator, or lets reCreator follow one, by MIDI Clock. <b>BPM</b> shows the tempo where the song is. EDIT beside it is for changes during the song, at once or gradually, and to make a part last a given time. <b>Transform</b> (Alt T, or right-click) picks events by rules, in one track or the whole song, and changes, copies or deletes them. The right-click menu changes lengths, tidies up and humanizes the selected notes, or the whole track when none or only one is selected. Drag the bar between the list and the matrix to share the height. <b>Right-click is where the functions are:</b> on a note, a track, the pattern, an entry or the mute column. Ctrl/Cmd X, C and V cut, copy and paste what you clicked last. DELETE SELECTED removes the selected notes. So does the Delete key while you work in the Event Editor. In the track list, Delete clears the selected track.</p><div class="dialog-header"><h2>reCreator controls</h2><button id="closeHelp" aria-label="Close help">×</button></div><p>Press <b>play</b> to listen using the built-in sounds.</p><ol><li>Select an Arrange entry to view its pattern. Mutes apply to that occurrence.</li><li>Drag an entry to column A, B, C or D to change its chain, keeping its start time. Dropping on an occupied chain at the same time exchanges the two entries.</li><li><b>+ ENTRY</b> inserts the selected pattern after the selected entry, keeping its mute settings when the pattern matches. PATTERN POSITION moves an entry: type a place, or click it and turn the wheel. Delete removes the selected entry, and Insert copies it to the next chain.</li><li><b>TIMELINE</b> shows the arrangement as bars. Drag a bar to move it, Ctrl-drag to copy it, Alt for beats instead of whole bars. The lower edge sets the length and the upper edge sets UPBEAT / CUT. Double-click an empty place to add the pattern, or a bar to name it. In the bar numbers, click to go there and drag to set the locators. Ctrl and the wheel zoom.</li><li>Click a selected event's value to edit it. LENGTH/INFO is always sixteenths plus 0–47 ticks. Drag an upper note body to change time, or its right edge to change length.</li></ol><p><b>CYCLE</b> repeats the range from LEFT LOCATOR up to RIGHT LOCATOR. Pattern mode uses pattern-relative positions. <b>Space</b> or the play key plays from the current position, and pauses. Stop goes back to where play begins: the selected Arrange entry, or LEFT LOCATOR in CYCLE. Stop again returns to 1 1 1 1. <b>E</b> toggles the editor; <b>Ctrl/⌘ Z</b> undoes.</p><p><b>RECORD</b> (or *) counts in and replaces the selected track; right-click it (or R) to add to the track instead. With CYCLE on, each time round adds a layer and UNDO removes the latest. <b>DROP</b> (Shift Space) goes in and out of record while the song plays. With <b>PUNCH</b> (/) on, it replaces what is there. <b>AUTODROP</b> (D) records only between the locators. <b>KEEP PLAYED</b> (Shift Enter) saves what you just played without recording. <b>MIDI THRU</b> sounds your keyboard on the selected track, and <b>KEYS</b> turns the computer keyboard into a piano. MIDI STUDIO has the MIDI input, count-in and metronome.</p><p><b>Mouse wheel:</b> click PATTERN, TRACK, TRANSPOSE, VELOCITY, QUANTIZE, DELAY, LOOP, HIGHEST, LOWEST, a locator or the CHANNEL of the selected track, then turn the wheel with the pointer over it. One turn is one UNDO. Locators move by bars, or by beats with Alt.</p><p><b>Copying:</b> drag a track to an empty slot to move it, or hold Ctrl to copy it. Dropped on a track in use, it can merge, replace or swap. <b>Ctrl/⌘ C</b>, <b>X</b> and <b>V</b> work on the selected track, also between patterns. In the Event Editor they work on the selected notes: in the same track the copy goes into the bars that follow, in another track to the same position. Alt-drag copies notes in the matrix. Right-click a track for Copy bars, which repeats bars on any number of tracks, and the functions that empty, reverse and split. The pattern has its own menu: right-click its title, or choose it last in the menu of a track.</p><p><b>MIDI ↓</b> exports the arrangement with its mutes. Use Save to keep the editable project and Open RSON to continue later. MIDI does not preserve the editable pattern structure.</p><p>Für Elise is freely arranged into 100 melody notes in 3/4. The disabled controls are not implemented.</p></dialog>
 <script>(()=>{
 "use strict";
 const modules={};
@@ -5759,9 +5768,9 @@ function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
   $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));$('follow').textContent=`CATCH ${state.follow?'●':'○'}`;
-  $('contLabel').textContent=engine.playing?'PAUSE':'CONT';
-  $('cont').setAttribute('aria-label',engine.playing?'Pause playback':'Continue playback');
-  $('play').disabled=$('cont').disabled=state.starting;
+  $('play').classList.toggle('playing',engine.playing);$('play').setAttribute('aria-label',engine.playing?'Pause':'Play');
+  $('play').title=engine.playing?'Pause here (Space)':'Play from here (Space)';
+  $('play').disabled=state.starting;
   $('undo').disabled=$('undoTransport').disabled=!rec&&!past.length;$('redo').disabled=Boolean(rec)||!future.length;
   renderRecord();
   const right=state.rightLocator??engine.timeline.end,left=state.leftLocator??0;
@@ -5771,8 +5780,9 @@ function renderTransport(){
     $('leftLocator').value=locatorText(left);}
 }
 engine.onstate=()=>{if(rec&&!engine.playing&&!state.starting)finishRecording();renderTransport();};
-// Notator's transport. START always begins at its start position: the left
-// locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
+// The transport is that of a tape recorder: play and pause are one key, which shows
+// what it does next, then stop and record. Where Notator's START begins, STOP goes: the
+// left locator in CYCLE, otherwise the selected Arrange entry, otherwise bar 1.
 function startPosition(){
   if(engine.loop)return state.leftLocator??engine.timeline.start??0;
   const entry=state.scope==='arrange'?currentEntry():null;
@@ -5782,21 +5792,12 @@ function startPosition(){
   if(entryOffset(entry)<0)return entryPoint(entry);
   return Math.floor(entryFrom(entry)/bar)*bar;
 }
-function startPlayback(){
-  if(state.starting)return;
-  // START while recording comes out of record and lets the music go on.
-  if(rec?.recorder.capturing&&!rec.window)return dropOut();
-  if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
-  if(following()&&!syncIn.running)return message(clockText());
-  played.length=0;midiOut.startOver();
-  engine.seek(startPosition());
-  if(engine.playing)return message('Restarted.');
-  return togglePlay();
-}
-// The first STOP stays where it is, so CONT can go on from there. STOP again
-// returns to 1 1 1 1, and with CATCH on the list goes with it.
+// The first STOP goes back to where play begins; to stay where it is there is pause.
+// STOP again returns to 1 1 1 1, and with CATCH on the list goes with it.
+let paused=false;
 function stopPlayback(){
-  if(engine.playing){engine.pause();return message('Stopped. CONT goes on from here, STOP again returns to 1 1 1 1.');}
+  paused=false;
+  if(engine.playing){engine.pause();engine.seek(startPosition());return message('Stopped. Stop again returns to 1 1 1 1.');}
   engine.seek(0);
   if(state.arrangeCatch&&state.scope==='arrange'){
     const first=state.song.arrangement.filter(e=>entryPoint(e)<=0&&effectiveEnd(state.song,e)>0)
@@ -5805,14 +5806,15 @@ function stopPlayback(){
   }
   renderTransport();message('Back at 1 1 1 1.');
 }
-// CONT and the space bar: pause, or go on from the current position.
+// The play key and the space bar: pause, or play from the current position.
 async function togglePlay(){
   if(state.starting)return;
-  if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
+  if(engine.playing){engine.pause();paused=true;message('Paused.');return;}
   if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
-  // From the very beginning the space bar is a START too.
-  if(engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
+  // After a pause the MIDI figures go on; otherwise this is a new run.
+  if(!paused||engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
+  paused=false;
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
@@ -6639,7 +6641,7 @@ function keepPlayed(){
   if(rec)return message('This is being recorded already.');
   const place=recordPlace();if(place.error)return message(place.error);
   const mine=played.map(p=>{const tick=p.tick-place.offset;return {...p,tick:tick<0&&tick>=-PUSH?0:tick};}).filter(p=>p.tick>=0);
-  if(!mine.length)return message('Nothing played since START to keep.');
+  if(!mine.length)return message('Nothing played since the song started to keep.');
   const notes=mine.filter(p=>!p.type),others=mine.filter(p=>p.type);
   change(`${counted(notes.length)} kept in track ${pad(state.trackId)}.`,()=>{
     const track=currentTrack();
@@ -6824,7 +6826,7 @@ $('drop').onclick=()=>{
   if(rec?.recorder.capturing)return dropOut();
   if(engine.playing)return dropIn();
   state.armed=!state.armed;renderTransport();
-  message(state.armed?'Ready to record. START or CONT begins, without a count-in.':'Out of record.');
+  message(state.armed?'Ready to record. Play begins, without a count-in.':'Out of record.');
 };
 $('punch').onclick=()=>{
   if(rec)return message('Stop first, then change PUNCH.');
@@ -6836,7 +6838,7 @@ $('punch').onclick=()=>{
 $('autodrop').onclick=()=>{
   if(rec)return message('Stop first, then change AUTODROP.');
   state.autodrop=!state.autodrop;renderTransport();
-  message(state.autodrop?'AUTODROP: START records between the locators.':'AUTODROP is off.');
+  message(state.autodrop?'AUTODROP: play records between the locators.':'AUTODROP is off.');
 };
 $('keepPlayed').onclick=keepPlayed;
 $('midiThru').onclick=()=>{prefs.thru=!prefs.thru;savePrefs();if(!prefs.thru)endAllRinging();renderTransport();
@@ -6844,7 +6846,7 @@ $('midiThru').onclick=()=>{prefs.thru=!prefs.thru;savePrefs();if(!prefs.thru)end
 function renderRecord(){
   const on=Boolean(rec?.recorder.capturing);
   const show=(id,pressed)=>$(id).setAttribute('aria-pressed',String(Boolean(pressed)));
-  show('record',on);$('record').classList.toggle('recording',on);
+  show('record',on);$('record').classList.toggle('recording',on);$('record').classList.toggle('armed',Boolean(state.armed));
   show('drop',on||state.armed);show('punch',state.punch);show('autodrop',state.autodrop);
   show('midiThru',prefs.thru);show('keysPiano',state.keys);
 }
@@ -7053,7 +7055,6 @@ $('rightLocator').onchange=e=>{
   state.rightLocator=tick;keepPatternLocators();engine.setCycleRange(state.leftLocator??0,tick);render();
 };
 $('forward').onclick=()=>engine.seek(engine.getPosition()+barTicks(state.song));
-$('cont').onclick=togglePlay;
 $('undoTransport').onclick=()=>$('undo').click();
 $('patternNumber').onchange=e=>{
   const number=Math.round(Number(e.target.value));
@@ -8215,7 +8216,7 @@ $('tempoFit').onchange=e=>{
 };
 $('tempoClose').onclick=$('tempoDone').onclick=()=>$('tempoDialog').close();
 $('scopeArrange').onclick=()=>setScope('arrange');$('scopePattern').onclick=()=>setScope('pattern');
-$('play').onclick=startPlayback;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
+$('play').onclick=togglePlay;$('stop').onclick=stopPlayback;$('rewind').onclick=()=>{engine.seek(0);message('Return to start.');};
 $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(engine.loop?'Cycle is on.':'Cycle is off.');};
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);

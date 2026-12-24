@@ -63,18 +63,19 @@ function app(){
   const bar=()=>{tickFrame(now+=1000);return parseInt($('#position').value);};
   return {$,d:dom.window.document,bar,wait:s=>{clock+=s;},settle:()=>new Promise(r=>setTimeout(r,5)),close:()=>{$('#stop').click();dom.window.close();}};
 }
-test('STOP stays put, CONT goes on from there, and STOP twice returns to 1 1 1 1',async()=>{
+test('One key plays and pauses, STOP goes back to where play began, and then to 1 1 1 1',async()=>{
   const a=app();
   try{
     a.$('#play').click();await a.settle();a.wait(5);
     const at=a.bar();assert.ok(at>1,'it is playing');
-    a.$('#stop').click();a.wait(5);assert.equal(a.bar(),at,'the first STOP stays');
-    a.$('#cont').click();await a.settle();a.wait(.1);assert.ok(a.bar()>=at,'CONT goes on');
-    a.$('#cont').click();assert.equal(a.$('#contLabel').textContent,'CONT','and pauses');
+    assert.equal(a.$('#play').getAttribute('aria-label'),'Pause','it shows what comes next');
+    a.$('#play').click();a.wait(5);assert.equal(a.bar(),at,'a pause stays');
+    assert.equal(a.$('#play').getAttribute('aria-label'),'Play');
+    a.$('#play').click();await a.settle();a.wait(.1);assert.ok(a.bar()>=at,'and goes on from there');
     a.$('#stop').click();assert.equal(a.bar(),1,'STOP while stopped returns to bar 1');
   }finally{a.close();}
 });
-test('START begins at the selected Arrange entry, also while playing',async()=>{
+test('Play begins at the selected Arrange entry, and STOP goes back to it',async()=>{
   const a=app();
   try{
     a.$('#arrangeCatch').click();                 // keep the selection still
@@ -83,6 +84,7 @@ test('START begins at the selected Arrange entry, also while playing',async()=>{
     row.click();
     a.$('#play').click();await a.settle();assert.equal(a.bar(),want);
     a.wait(6);assert.ok(a.bar()>want);
-    a.$('#play').click();await a.settle();assert.equal(a.bar(),want,'START again restarts there');
+    a.$('#stop').click();assert.equal(a.bar(),want,'STOP goes back there');
+    a.$('#play').click();await a.settle();assert.equal(a.bar(),want);
   }finally{a.close();}
 });

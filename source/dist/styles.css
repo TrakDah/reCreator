@@ -439,7 +439,15 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .transport-panel{position:sticky;top:calc(var(--bar) + 14px);max-height:calc(100vh - var(--bar) - 30px);overflow-y:auto;scrollbar-width:thin}
 .transport-group{display:grid;gap:5px;padding:9px;border-bottom:1px solid var(--soft)}
 .transport-group button{width:100%;height:31px;min-height:0;padding:0 4px;font-size:13px}
-.transport-group .play-button{height:42px;grid-column:auto;flex-wrap:nowrap}
+.tape-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.transport-group .tape-keys button{height:42px;display:grid;place-items:center}
+.tape-keys svg{width:20px;height:20px;fill:currentColor}
+.tape-keys .shows-pause,.tape-keys .playing .shows-play{display:none}.tape-keys .playing .shows-pause{display:inline}
+#play{background:var(--accent);color:var(--white)}
+#record:not(.recording){color:#b3261e}
+#record.armed:not(.recording) svg{animation:armed 1s steps(2,jump-none) infinite}
+@keyframes armed{to{opacity:.2}}
+@media(prefers-reduced-motion:reduce){#record.armed:not(.recording) svg{animation:none;opacity:.5}}
 .transport-group .pair{margin:0;gap:5px}
 .transport-group.locators{flex-direction:column}
 .transport-group.locators label{margin:0}
@@ -450,7 +458,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 @media(max-height:800px){
   .transport-group{padding:6px 9px;gap:3px}
   .transport-group button{height:25px;font-size:12px}
-  .transport-group .play-button{height:30px}
+  .transport-group .tape-keys button{height:32px}
   .transport-group.locators input{height:23px;font-size:13px}
   .transport-panel .panel-title{display:none}
   .transport-message{padding:6px 9px;min-height:46px}
