@@ -44,7 +44,7 @@ The **?** button explains the rest. The functions are on right-click, wherever y
 
 ## Your old songs
 
-**Open** reads .SON songs and their .BON backups straight from a disk or an archive. Patterns, arrangement, ghosts, track settings, controllers and SysEx come along.
+**Open** reads .SON songs and their .BON backups. Patterns, arrangement, ghosts, track settings, controllers and SysEx come along.
 
 Not read yet: grooves, tempo changes and mute events inside a song. Notation is left out. If something in a song could not be read, reCreator says what and where.
 
