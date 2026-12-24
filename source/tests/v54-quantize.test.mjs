@@ -144,3 +144,17 @@ test('a ghost and a merge take the followed timing with them to another pattern'
   other.tracks[1].events=[note('z',100)];mergeTrack(song,other,2,b);
   assert.deepEqual(resolvedEvents(song,other.tracks[1]).map(n=>n.tick).sort((p,q)=>p-q),[55,100]);
 });
+test('a track that follows another can take its accents too',()=>{
+  const song=createDemo(),pattern=song.patterns[0],[a,b]=pattern.tracks;
+  for(const track of pattern.tracks)Object.assign(track,{events:[],groove:null,quantize:1,loop:0,delay:0});
+  const notes=(...list)=>list.map(([tick,velocity,pitch=60],i)=>({id:`n${tick}-${i}`,pitch,tick,length:10,velocity}));
+  a.events=notes([2,120],[2,60,64],[50,40]);a.loop=1;b.events=notes([0,90],[48,90],[96,90],[192,90],[230,90]);b.groove='like 1';
+  const heard=()=>resolvedEvents(song,b).map(n=>n.velocity);
+  assert.deepEqual(heard(),[90,90,90,90,90],'only the timing, unless asked');
+  b.accents=true;assert.deepEqual(heard(),[120,40,90,120,40],'the loudest of a chord; a note with nothing near it keeps its own');
+  a.events[2].velocity=55;assert.equal(heard()[1],55,'live');
+  assert.ok(b.events.every(n=>n.velocity===90));
+  const other=ensurePattern(song,77);other.tracks[1].events=notes([0,80]);mergeTrack(song,other,2,b);
+  assert.deepEqual(resolvedEvents(song,other.tracks[1]).map(n=>n.velocity).sort((x,y)=>x-y),[55,55,80,90,120,120]);
+  b.groove='16 C';assert.deepEqual(heard(),[90,90,90,90,90],'a preset has no accents');
+});

@@ -154,15 +154,20 @@ function grooveLike(song, pattern, id, seen) {
   const track = trackOf(pattern, id);
   if (!track || seen.includes(track)) return null;
   const period = trackLoopTicks(song, track) || patternTicks(song, pattern);
-  const heard = resolvedEvents(song, track, pattern, seen).map(n => n.tick).filter(t => t >= 0 && t < period);
-  const at = [...new Set(heard)].sort((a, b) => a - b);
-  return at.length ? {id: `like ${id}`, group: 'LIKE TRACK', label: `${id}  ${track.name || ''}`.trim(), period, at, within: FOLLOW_RANGE} : null;
+  // Of notes at one place the loudest gives the accent.
+  const accents = new Map();
+  for (const {tick, velocity} of resolvedEvents(song, track, pattern, seen))
+    if (tick >= 0 && tick < period) accents.set(tick, Math.max(accents.get(tick) || 1, velocity));
+  const at = [...accents.keys()].sort((a, b) => a - b);
+  return at.length ? {id: `like ${id}`, group: 'LIKE TRACK', label: `${id}  ${track.name || ''}`.trim(), period, at, accents, within: FOLLOW_RANGE} : null;
 }
 export function grooveOf(song, track, pattern = null, seen = []) {
   const id = followedTrack(track);
   if (!id) return GROOVES.find(g => g.id === trackGroove(track)) || null;
   return grooveLike(song, pattern || homeOf(song, track), id, [...seen, track]);
 }
+// Whether a track takes the velocities of the track it follows, besides its timing.
+export const takesAccents = track => Boolean(track && track.accents);
 // The tracks this one can follow: those with notes that do not follow it themselves.
 export function followable(song, track) {
   const pattern = homeOf(song, track);
@@ -251,7 +256,12 @@ export function resolvedEvents(song, track, pattern = null, seen = []) {
   const mode = (song && song.quantizeMode) || 'musical2';
   const settings = captureSettings(song, mode);
   if (step.within && mode !== 'capture') settings.range = step.within;
-  return quantizeEvents(eventsOf(song, track), {step, mode, ...settings});
+  const events = eventsOf(song, track), moved = quantizeEvents(events, {step, mode, ...settings});
+  if (step.accents && takesAccents(owner)) moved.forEach((note, i) => {
+    const place = groovePlace(events[i].tick, step);
+    if (Math.abs(place - events[i].tick) <= settings.range) note.velocity = step.accents.get(place % step.period);
+  });
+  return moved;
 }
 
 
@@ -728,6 +738,7 @@ export function materialiseGhost(song, pattern, trackId) {
   track.loop = trackLoopBeats(source);
   track.quantize = trackQuantize(source);
   track.groove = away ? null : trackGroove(source);
+  track.accents = takesAccents(source);
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -899,7 +910,7 @@ export function clearTrack(song, pattern, id) {
   // Every parameter goes back to its default. A leftover HIDE or zone would keep
   // whatever is written here next from being heard.
   Object.assign(track, {name:'', instrument:'piano', channel:0, port:'A', transpose:0, velocityOffset:0,
-    compress:1, quantize:1, groove:null, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[], controls:[]});
+    compress:1, quantize:1, groove:null, accents:false, loop:0, delay:0, lowest:null, highest:null, hidden:false, events:[], controls:[]});
   delete track.ghostOf;
   for (const entry of song.arrangement)
     if (entry.patternId === pattern.id) entry.muted = entry.muted.filter(x => x !== id);
