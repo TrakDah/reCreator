@@ -713,7 +713,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v86</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v87</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song, or a .SON from the Atari">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,application/json" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
       <div class="menu-group windows" role="group" aria-label="Windows"><button id="openStudio" title="Ports, devices, channel names and recording">MIDI STUDIO</button><button id="openMixer" aria-pressed="false" title="A fader for each channel (M)">MIXER</button><button id="menuEditor" aria-pressed="false" title="The Event Editor (E)">EDIT</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">NOTES</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help" title="Shortcuts and help">?</button></div>
@@ -748,7 +748,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
           
           <label class="inline-param">TRANSPOSE<input id="transpose" type="number" min="-127" max="127" step="1" value="0"></label>
           <label class="inline-param">VELOCITY ±<input id="velocityOffset" type="number" min="-64" max="64" step="1" value="0"></label>
-          <label class="inline-param">QUANTIZE<span class="delay-wrap"><select id="trackQuantize" class="num-box" style="width:74px" aria-label="Quantize value"></select><button id="quantizeSetup" type="button" class="unit-toggle" title="Quantize mode and capture">MODE</button></span></label><label class="inline-param">GROOVE<span class="delay-wrap"><select id="trackGroove" class="num-box" style="width:116px" aria-label="Groove"></select><button id="trackAccents" type="button" class="unit-toggle" aria-pressed="false" title="Takes the velocities of the followed track too, not only its timing (V)">VEL</button></span></label><label class="inline-param">DELAY<span class="delay-wrap"><input id="trackDelay" class="num-box" inputmode="text" value="0" aria-label="Delay in 1/768ths, or a fraction like 1/8"><button id="delayUnit" type="button" class="unit-toggle" aria-pressed="false" title="Show delay in milliseconds">1/768</button></span></label><label class="inline-param">COMPRESS<select id="trackCompress" class="num-box" style="width:74px" aria-label="Velocity compression"></select></label><label class="inline-param">LOWEST<input id="trackLowest" class="num-box" style="width:74px" aria-label="Lowest note played, blank for no limit"></label><label class="inline-param">HIGHEST<input id="trackHighest" class="num-box" style="width:74px" aria-label="Highest note played, blank for no limit"></label><label class="inline-param">LOOP<input id="trackLoop" class="num-box" inputmode="numeric" value="0" aria-label="Loop length in beats, 0 for none"></label>
+          <label class="inline-param">QUANTIZE<span class="delay-wrap"><select id="trackQuantize" class="num-box" style="width:74px" aria-label="Quantize value"></select><button id="quantizeSetup" type="button" class="unit-toggle" title="Quantize mode and capture">MODE</button></span></label><label class="inline-param">GROOVE<span class="delay-wrap"><select id="trackGroove" class="num-box" style="width:116px" aria-label="Groove"></select><span>VEL</span><select id="trackAccents" class="num-box" style="width:56px" aria-label="Velocities from"></select></span></label><label class="inline-param">DELAY<span class="delay-wrap"><input id="trackDelay" class="num-box" inputmode="text" value="0" aria-label="Delay in 1/768ths, or a fraction like 1/8"><button id="delayUnit" type="button" class="unit-toggle" aria-pressed="false" title="Show delay in milliseconds">1/768</button></span></label><label class="inline-param">COMPRESS<select id="trackCompress" class="num-box" style="width:74px" aria-label="Velocity compression"></select></label><label class="inline-param">LOWEST<input id="trackLowest" class="num-box" style="width:74px" aria-label="Lowest note played, blank for no limit"></label><label class="inline-param">HIGHEST<input id="trackHighest" class="num-box" style="width:74px" aria-label="Highest note played, blank for no limit"></label><label class="inline-param">LOOP<input id="trackLoop" class="num-box" inputmode="numeric" value="0" aria-label="Loop length in beats, 0 for none"></label>
           <label class="inline-param">GHOST OF<button id="ghostOf" class="field-box" style="width:110px;margin-top:0" aria-haspopup="dialog" aria-label="Select ghost source">—</button></label>
           
         </div>
@@ -1101,19 +1101,28 @@ function setLaneGroove(track, pitch, id) {
   if (id) all[pitch] = id; else delete all[pitch];
   if (Object.keys(all).length) track.laneGrooves = all; else delete track.laneGrooves;
 }
-// Once the timing is written into the notes.
+// Once the timing and the accents are written into the notes.
 function clearTiming(track) {
-  if (beatAccents(track)) track.accents = false;
+  track.accents = false;
   Object.assign(track, {quantize: 1, groove: null});
   delete track.laneGrooves;
 }
 // The feel of a track in one value, to tell whether two tracks have the same.
 const laneGroovesOf = track => JSON.stringify(Object.entries(track.laneGrooves || {}).sort());
-// Whether a track takes the velocities of the track it follows, besides its timing.
-const takesAccents = track => track?.accents === true;
-// A track that follows nobody can be accented by the beat instead: what stands between
-// the beats is softer.
-const beatAccents = track => track?.accents === 'beat' && !followedTrack(track);
+// VEL gives the notes the velocities of another track, whatever GROOVE does with their
+// timing: 'like 3'. Or 'beat', where what stands between the beats is softer. In older
+// songs it is true, for the track that GROOVE follows.
+const accentTrack = track => track?.accents === true ? followedTrack(track)
+  : Number(/^like (\d+)$/.exec(track?.accents || '')?.[1]) || null;
+const beatAccents = track => track?.accents === 'beat';
+const trackAccents = track => beatAccents(track) ? 'beat' : accentTrack(track) ? `like ${accentTrack(track)}` : null;
+const accentSources = (song, track) => (homeOf(song, track)?.tracks || []).filter(t => t !== track && eventsOf(song, t).length);
+// What follows track `from` follows `to` from now on, or nothing.
+function followInstead(track, from, to) {
+  const accents = accentTrack(track) === from, value = to && to !== track.id ? `like ${to}` : null;
+  if (followedTrack(track) === from) track.groove = value;
+  if (accents) track.accents = value || false;
+}
 const byTheBeat = tick => {
   const inside = ((tick % PPQ) + PPQ) % PPQ, near = place => Math.abs(inside - place) <= FOLLOW_RANGE;
   return near(0) || near(PPQ) ? 1 : near(PPQ / 2) ? .85 : .7;
@@ -1265,6 +1274,11 @@ function resolvedEvents(song, track, pattern = null, seen = []) {
     out = events.map(n => moved.get(n.id));
   } else if (step !== 1) out = timed(song, owner, events, step);
   if (beatAccents(owner)) out = out.map((note, i) => ({...note, velocity: Math.max(1, Math.round(note.velocity * byTheBeat(events[i].tick)))}));
+  const leader = accentTrack(owner) && grooveLike(song, (owner === track && pattern) || homeOf(song, owner), accentTrack(owner), [...seen, owner]);
+  if (leader) out = out.map(note => {
+    const place = groovePlace(note.tick, leader);
+    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get(place % leader.period)} : note;
+  });
   return out;
 }
 function timed(song, owner, events, step) {
@@ -1272,12 +1286,7 @@ function timed(song, owner, events, step) {
   const mode = (song && song.quantizeMode) || 'musical2';
   const settings = captureSettings(song, mode);
   if (step.within && mode !== 'capture') settings.range = step.within;
-  const moved = quantizeEvents(events, {step, mode, ...settings});
-  if (step.accents && takesAccents(owner)) moved.forEach((note, i) => {
-    const place = groovePlace(events[i].tick, step);
-    if (Math.abs(place - events[i].tick) <= settings.range) note.velocity = step.accents.get(place % step.period);
-  });
-  return moved;
+  return quantizeEvents(events, {step, mode, ...settings});
 }
 
 
@@ -1749,16 +1758,15 @@ function materialiseGhost(song, pattern, trackId) {
   // own parameters. Playback applies them just as it did for the ghost, so
   // nothing is written into the notes and the copy sounds the same.
   // A groove that follows a track of another pattern has nothing to follow here,
-  // so that timing is written into the copy.
-  const away = followedTrack(source) && homeOf(song, source) !== pattern;
+  // so that timing is written into the copy. So are the velocities of VEL.
+  const away = (followedTrack(source) || accentTrack(source)) && homeOf(song, source) !== pattern;
   track.events = (away ? resolvedEvents(song, track) : source.events).map(event => ({...event, id: uid('note')}));
   track.controls = controlsOf(song, track).map(event => ({...event, id: uid('event')}));
   // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
-  track.quantize = trackQuantize(source);
-  track.groove = away ? null : trackGroove(source);
-  track.accents = source.accents || false;
-  if (source.laneGrooves && !away) track.laneGrooves = {...source.laneGrooves}; else delete track.laneGrooves;
+  clearTiming(track);
+  if (!away) Object.assign(track, {quantize: trackQuantize(source), groove: trackGroove(source), accents: trackAccents(source) || false},
+    source.laneGrooves && {laneGrooves: {...source.laneGrooves}});
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -1962,8 +1970,8 @@ function swapTracks(song, pattern, a, b) {
     if (held === undefined) delete second[key]; else second[key] = held;
   }
   for (const t of pattern.tracks) {
-    if (followedTrack(t) === a) t.groove = `like ${b}`;
-    else if (followedTrack(t) === b) t.groove = `like ${a}`;
+    // By way of a slot there is not, so that the two do not meet.
+    followInstead(t, a, 99); followInstead(t, b, a); followInstead(t, 99, b);
   }
   for (const entry of song.arrangement) {
     if (entry.patternId !== pattern.id) continue;
@@ -1975,7 +1983,7 @@ function swapTracks(song, pattern, a, b) {
   }
 }
 
-return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,GROOVES,grooveOffered,trackGroove,followedTrack,homeOf,grooveOf,laneGroove,hasLaneGrooves,setLaneGroove,clearTiming,laneGroovesOf,takesAccents,beatAccents,followable,trackTimed,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,playsAs,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,entryLoops,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
+return {MIN_START_BARS,PPQ,CHAINS,INSTRUMENTS,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,channelKey,channelProgram,setChannelProgram,programName,previewVoice,drumByName,channelSound,uid,reserveSongIds,clone,beatUnit,beatTicks,barTicks,setSignature,patternOf,entryOf,trackOf,patternTicks,QUANTIZE_STEPS,QUANTIZE_MODES,CAPTURE_MAX,quantizeLabel,trackQuantize,GROOVES,grooveOffered,trackGroove,followedTrack,homeOf,grooveOf,laneGroove,hasLaneGrooves,setLaneGroove,clearTiming,laneGroovesOf,accentTrack,beatAccents,trackAccents,accentSources,followInstead,followable,trackTimed,captureSettings,quantizeTick,quantizeEvents,resolvedEvents,PORTS,playsAs,PORT_NOTES,channelLabel,setChannelLabel,channelUnmapped,BUILT_IN,portIsGM,setPortGM,sendsProgram,portOutput,setPortOutput,studioRows,channelFixed,setChannelFixed,repatchChannel,portsInUse,portRouting,resolveOutputs,trackHidden,toggleHidden,soloSilences,COMPRESS_MIDDLE,COMPRESS_STEPS,trackCompress,compressLabel,compressVelocity,trackLowest,trackHighest,inZone,WHOLE_NOTE,trackDelay,formatDelay,parseDelay,trackLoopBeats,LOOP_HORIZON_BARS,loopHorizon,loopOwner,trackLoopTicks,EDITOR_HEADROOM_BARS,editorTicks,editorBars,patternBars,setOccurrenceLength,entryOffset,entryPoint,entryFrom,entryName,nextInChain,entryEnd,entryLoops,orderedChain,slotEnd,effectiveEnd,songTicks,songStop,songStart,noteName,noteNumber,position,createPattern,ensurePattern,ghostCandidates,addEntry,duplicateEntry,relocateEntry,toggleMute,chainMuted,toggleChainMute,ghostSource,delayAllowed,materialiseGhost,CONTROL_TYPES,CONTROLLER_NAMES,controlName,controlBytes,controlsOf,trackHasEvents,eventsOf,canGhost,compile,validateSong,divisionsPerBar,positionParts,formatPosition,positionLegend,parsePosition,formatLength,parseLength,clearTrack,initTrack,swapTracks};
 })();
 modules["drums"] = (()=>{
 const {noteName,channelKey,trackHasEvents,inZone,PORTS,studioRows,channelFixed,channelLabel} = modules["model"];
@@ -2559,7 +2567,7 @@ function validate(project){
    if(!object(t)||!integer(t.id,1,16)||slots.has(t.id)||typeof t.name!=='string'||
       !Object.hasOwn(INSTRUMENTS,t.instrument)||!integer(t.channel,0,15)||
       !integer(t.transpose,-127,127)||!integer(t.velocityOffset,-127,127)||
-      (t.loop!==undefined&&!(Number.isInteger(t.loop)&&t.loop>=0)&&typeof t.loop!=='boolean')||(t.delay!==undefined&&!Number.isInteger(t.delay))||(t.quantize!==undefined&&!(Number.isInteger(t.quantize)&&t.quantize>=1))||(t.groove!==undefined&&t.groove!==null&&typeof t.groove!=='string')||(t.accents!==undefined&&typeof t.accents!=='boolean'&&t.accents!=='beat')||(t.laneGrooves!==undefined&&!(object(t.laneGrooves)&&Object.entries(t.laneGrooves).every(([k,g])=>/^\d+$/.test(k)&&Number(k)<128&&typeof g==='string')))||(t.compress!==undefined&&!Number.isFinite(t.compress))||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.lowest!==undefined&&t.lowest!==null&&!Number.isInteger(t.lowest))||(t.highest!==undefined&&t.highest!==null&&!Number.isInteger(t.highest))||!Array.isArray(t.events))fail();
+      (t.loop!==undefined&&!(Number.isInteger(t.loop)&&t.loop>=0)&&typeof t.loop!=='boolean')||(t.delay!==undefined&&!Number.isInteger(t.delay))||(t.quantize!==undefined&&!(Number.isInteger(t.quantize)&&t.quantize>=1))||(t.groove!==undefined&&t.groove!==null&&typeof t.groove!=='string')||(t.accents!==undefined&&typeof t.accents!=='boolean'&&!/^(beat|like \d+)$/.test(t.accents))||(t.laneGrooves!==undefined&&!(object(t.laneGrooves)&&Object.entries(t.laneGrooves).every(([k,g])=>/^\d+$/.test(k)&&Number(k)<128&&typeof g==='string')))||(t.compress!==undefined&&!Number.isFinite(t.compress))||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.hidden!==undefined&&typeof t.hidden!=='boolean')||(t.lowest!==undefined&&t.lowest!==null&&!Number.isInteger(t.lowest))||(t.highest!==undefined&&t.highest!==null&&!Number.isInteger(t.highest))||!Array.isArray(t.events))fail();
    slots.add(t.id);
    for(const n of t.events){
     if(!object(n)||!id(n.id)||eventIds.has(n.id)||!integer(n.tick,0)||!integer(n.length,1)||
@@ -4963,7 +4971,7 @@ class Recorder {
 return {PUSH,Recorder};
 })();
 modules["copy"] = (()=>{
-const {clearTiming,beatAccents,laneGroovesOf,uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,takesAccents,followedTrack,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} = modules["model"];
+const {clearTiming,trackAccents,accentTrack,followInstead,followedTrack,laneGroovesOf,uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} = modules["model"];
 
 // Chapter 18 of the manual: copy, merge, insert, cut, delete, move, swap.
 // Everything here changes stored events. Ranges are ticks from the start of the
@@ -5025,7 +5033,7 @@ function mergeTrack(song, pattern, id, source) {
   real(from); real(target);
   const length = Math.max(patternTicks(song, pattern), patternTicks(song, {tracks: [from]}));
   const differ = (...reads) => reads.some(read => read(from) !== read(target));
-  const time = differ(trackQuantize, trackGroove, laneGroovesOf, beatAccents, trackLoopBeats, trackDelay) || Boolean(followedTrack(from) && (home !== pattern || takesAccents(from) !== takesAccents(target)));
+  const time = differ(trackQuantize, trackGroove, laneGroovesOf, trackAccents, trackLoopBeats, trackDelay) || Boolean((followedTrack(from) || accentTrack(from)) && home !== pattern);
   const pitch = differ(t => t.transpose || 0, trackLowest, trackHighest);
   const velocity = differ(trackCompress, t => t.velocityOffset || 0);
   const unrolled = time && [from, target].some(track => trackLoopBeats(track) > 0);
@@ -5053,7 +5061,7 @@ function dropTrack(song, pattern, from, to, how, keep = false) {
     const kept = keep || hasGhosts(song, pattern, from);
     if (!kept) {
       clearTrack(song, pattern, from);
-      for (const t of pattern.tracks) if (followedTrack(t) === from) t.groove = t.id === to ? null : `like ${to}`;
+      for (const t of pattern.tracks) followInstead(t, from, to);
     }
     return {...result, kept: !keep && kept};
   }
@@ -5199,7 +5207,7 @@ function pasteEvents(track, events, shift) {
 return {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,MOST_EVENTS,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents};
 })();
 modules["notes"] = (()=>{
-const {clearTiming,hasLaneGrooves,beatAccents,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} = modules["model"];
+const {clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} = modules["model"];
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -5296,11 +5304,14 @@ function deleteDuplicates(song, track, ids) {
 }
 
 // ---- track settings into the notes ----------------------------------------------
-function fixQuantize(song, track) {
+// VEL goes on by itself afterwards, unless `accents` writes it in as well.
+function fixQuantize(song, track, accents = false) {
   const before = new Map(track.events.map(n => [n.id, n]));
-  const events = resolvedEvents(song, track).map(n => ({...n}));
+  const vel = accents ? false : trackAccents(track) || false;
+  const events = resolvedEvents(song, vel ? {...track, accents: false} : track, homeOf(song, track)).map(n => ({...n}));
   track.events = events;
   clearTiming(track);
+  track.accents = vel;
   return events.filter(n => n.tick !== before.get(n.id).tick || n.length !== before.get(n.id).length).length;
 }
 // Every note is moved by chance, at most `most` ticks either way. QUANTIZE would
@@ -5315,7 +5326,7 @@ function humanize(song, track, ids, most, end, random = Math.random) {
   return count;
 }
 const SETTINGS = {
-  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => beatAccents(t), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
+  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => Boolean(trackAccents(t)), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
   TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
   COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
 };
@@ -5324,7 +5335,7 @@ const settingsInUse = (song, track) => Object.keys(SETTINGS).filter(name => SETT
 // same. LOOP stays, and so does the DELAY of a looped track: written into the
 // notes it would push some of them out of the loop.
 function fixSettings(song, track) {
-  fixQuantize(song, track);
+  fixQuantize(song, track, true);
   const delay = trackLoopBeats(track) ? 0 : trackDelay(track), before = track.events.length;
   // What an early track plays before 1 1 1 1 cannot be stored there.
   if (track.events.some(n => n.tick + delay < 0) || (track.controls || []).some(c => c.tick + delay < 0))
@@ -5948,7 +5959,7 @@ const {saveRson,openRson} = modules["rson"];
 const {MidiOut} = modules["midiout"];
 const {inspectSon,applyPortPlan} = modules["son"];
 const {TimingRun,expectedControlSd} = modules["timing"];
-const {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,beatAccents,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
+const {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} = modules["model"];
 const {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} = modules["hyper"];
 const {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} = modules["drums"];
 const {createDemo} = modules["demo"];
@@ -8736,7 +8747,7 @@ zoneHandler('trackLowest','lowest','Lowest');
 zoneHandler('trackHighest','highest','Highest');
 // QUANTIZE and GROOVE both decide where the notes stand, so choosing one lets go of
 // the other. Q and G put the value used last on this track, and take it off again.
-let lastTiming={quantize:48,groove:'16 C'};
+let lastTiming={quantize:48,groove:'16 C',accents:'beat'};
 function timingLabel(key,value){
   if(key==='quantize')return value>1?`Track quantized to ${quantizeLabel(value)}.`:'Track left unquantized.';
   if(!value)return 'No groove.';
@@ -8771,18 +8782,36 @@ function drawGroove(track,ghost){
   // An open list would close if it were written anew.
   if(field.dataset.for!==html){field.innerHTML=html;field.dataset.for=html;}
   field.value=trackGroove(track)||'';field.disabled=ghost;
-  const id=followedTrack(track);
-  $('trackAccents').disabled=ghost;
-  $('trackAccents').setAttribute('aria-pressed',String(id?takesAccents(track):beatAccents(track)));
-  $('trackAccents').title=id?`Takes the velocities of track ${id} too, not only its timing (V)`:'Accents the beat: the notes between the beats play softer (V)';
+  const vel=$('trackAccents'),choices=accentsFor(track);
+  const list='<option value="">\u2014</option><option value="beat">Beat</option>'+(choices.length>1?`<optgroup label="LIKE TRACK">${choices.slice(1).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</optgroup>`:'');
+  if(vel.dataset.for!==list){vel.innerHTML=list;vel.dataset.for=list;}
+  vel.value=trackAccents(track)||'';vel.disabled=ghost;
+  vel.title=ghost?'The source track dictates VEL for a ghost.':'The velocities of another track, or Beat: softer between the beats. V puts the last one on, and takes it off again';
   field.title=ghost?'The source track dictates GROOVE for a ghost.':'Swing and other feels, or the timing of another track. G puts the last one on, and takes it off again';
 }
-$('trackAccents').onclick=()=>{
-  const track=currentTrack(),id=followedTrack(track);
-  if(ghostSource(state.song,track))return message('The source track dictates GROOVE for a ghost.');
-  const on=!(id?takesAccents(track):beatAccents(track));
-  change(!on?'The notes have their own velocities again.':id?`The notes take the velocities of track ${id} too.`:'The notes between the beats play softer.',()=>{currentTrack().accents=on&&(id?true:'beat');},false,true);
-};
+// What VEL can take: the beat, or any other track with notes. A chosen track without
+// notes stays in the list.
+function accentsFor(track){
+  const from=accentSources(state.song,track).map(t=>[`like ${t.id}`,`${t.id}  ${t.name||''}`.trim()]),now=trackAccents(track);
+  if(now&&now!=='beat'&&!from.some(([id])=>id===now))from.push([now,`${now.slice(5)}  (no notes)`]);
+  return [['beat','Beat'],...from];
+}
+const accentsLabel=value=>!value?'The notes have their own velocities.':value==='beat'?'The notes between the beats play softer.':`The notes take the velocities of track ${value.slice(5)}.`;
+function putAccents(value){if(value)lastTiming.accents=value;currentTrack().accents=value||false;}
+const setAccents=value=>change(accentsLabel(value),()=>putAccents(value),false,true);
+function accentsKey(){
+  const track=currentTrack(),last=lastTiming.accents;
+  if(loopOwner(state.song,track)!==track)return message('The source track dictates VEL for a ghost.');
+  if(trackAccents(track)===last)return setAccents(null);
+  if(!accentsFor(track).some(([id])=>id===last))return message(`Track ${pad(track.id)} cannot take velocities from track ${last.slice(5)}.`);
+  setAccents(last);
+}
+$('trackAccents').onchange=e=>setAccents(e.target.value||null);
+onWheel($('trackAccents'),steps=>{
+  const list=[null,...accentsFor(currentTrack()).map(([id])=>id)],now=Math.max(0,list.indexOf(trackAccents(currentTrack())));
+  const to=clamp(now+steps,0,list.length-1);
+  if(to!==now)wheelChange('accents',accentsLabel(list[to]),()=>putAccents(list[to]),true);
+});
 $('trackGroove').onchange=e=>setTiming('groove',e.target.value||null);
 $('trackQuantize').onchange=e=>setTiming('quantize',Number(e.target.value));
 $('quantizeSetup').onclick=()=>{
@@ -9615,7 +9644,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'){e.preventDefault();return $('punch').click();}
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&!e.shiftKey&&['q','g'].includes(e.key.toLowerCase())){e.preventDefault();return timingKey(e.key.toLowerCase()==='q'?'quantize':'groove');}
-  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return $('trackAccents').onclick();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return accentsKey();}
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}

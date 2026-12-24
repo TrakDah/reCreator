@@ -2,7 +2,7 @@ import {saveRson,openRson} from './modules/rson.js';
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,beatAccents,takesAccents,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
@@ -2790,7 +2790,7 @@ zoneHandler('trackLowest','lowest','Lowest');
 zoneHandler('trackHighest','highest','Highest');
 // QUANTIZE and GROOVE both decide where the notes stand, so choosing one lets go of
 // the other. Q and G put the value used last on this track, and take it off again.
-let lastTiming={quantize:48,groove:'16 C'};
+let lastTiming={quantize:48,groove:'16 C',accents:'beat'};
 function timingLabel(key,value){
   if(key==='quantize')return value>1?`Track quantized to ${quantizeLabel(value)}.`:'Track left unquantized.';
   if(!value)return 'No groove.';
@@ -2825,18 +2825,36 @@ function drawGroove(track,ghost){
   // An open list would close if it were written anew.
   if(field.dataset.for!==html){field.innerHTML=html;field.dataset.for=html;}
   field.value=trackGroove(track)||'';field.disabled=ghost;
-  const id=followedTrack(track);
-  $('trackAccents').disabled=ghost;
-  $('trackAccents').setAttribute('aria-pressed',String(id?takesAccents(track):beatAccents(track)));
-  $('trackAccents').title=id?`Takes the velocities of track ${id} too, not only its timing (V)`:'Accents the beat: the notes between the beats play softer (V)';
+  const vel=$('trackAccents'),choices=accentsFor(track);
+  const list='<option value="">\u2014</option><option value="beat">Beat</option>'+(choices.length>1?`<optgroup label="LIKE TRACK">${choices.slice(1).map(([id,label])=>`<option value="${id}">${esc(label)}</option>`).join('')}</optgroup>`:'');
+  if(vel.dataset.for!==list){vel.innerHTML=list;vel.dataset.for=list;}
+  vel.value=trackAccents(track)||'';vel.disabled=ghost;
+  vel.title=ghost?'The source track dictates VEL for a ghost.':'The velocities of another track, or Beat: softer between the beats. V puts the last one on, and takes it off again';
   field.title=ghost?'The source track dictates GROOVE for a ghost.':'Swing and other feels, or the timing of another track. G puts the last one on, and takes it off again';
 }
-$('trackAccents').onclick=()=>{
-  const track=currentTrack(),id=followedTrack(track);
-  if(ghostSource(state.song,track))return message('The source track dictates GROOVE for a ghost.');
-  const on=!(id?takesAccents(track):beatAccents(track));
-  change(!on?'The notes have their own velocities again.':id?`The notes take the velocities of track ${id} too.`:'The notes between the beats play softer.',()=>{currentTrack().accents=on&&(id?true:'beat');},false,true);
-};
+// What VEL can take: the beat, or any other track with notes. A chosen track without
+// notes stays in the list.
+function accentsFor(track){
+  const from=accentSources(state.song,track).map(t=>[`like ${t.id}`,`${t.id}  ${t.name||''}`.trim()]),now=trackAccents(track);
+  if(now&&now!=='beat'&&!from.some(([id])=>id===now))from.push([now,`${now.slice(5)}  (no notes)`]);
+  return [['beat','Beat'],...from];
+}
+const accentsLabel=value=>!value?'The notes have their own velocities.':value==='beat'?'The notes between the beats play softer.':`The notes take the velocities of track ${value.slice(5)}.`;
+function putAccents(value){if(value)lastTiming.accents=value;currentTrack().accents=value||false;}
+const setAccents=value=>change(accentsLabel(value),()=>putAccents(value),false,true);
+function accentsKey(){
+  const track=currentTrack(),last=lastTiming.accents;
+  if(loopOwner(state.song,track)!==track)return message('The source track dictates VEL for a ghost.');
+  if(trackAccents(track)===last)return setAccents(null);
+  if(!accentsFor(track).some(([id])=>id===last))return message(`Track ${pad(track.id)} cannot take velocities from track ${last.slice(5)}.`);
+  setAccents(last);
+}
+$('trackAccents').onchange=e=>setAccents(e.target.value||null);
+onWheel($('trackAccents'),steps=>{
+  const list=[null,...accentsFor(currentTrack()).map(([id])=>id)],now=Math.max(0,list.indexOf(trackAccents(currentTrack())));
+  const to=clamp(now+steps,0,list.length-1);
+  if(to!==now)wheelChange('accents',accentsLabel(list[to]),()=>putAccents(list[to]),true);
+});
 $('trackGroove').onchange=e=>setTiming('groove',e.target.value||null);
 $('trackQuantize').onchange=e=>setTiming('quantize',Number(e.target.value));
 $('quantizeSetup').onclick=()=>{
@@ -3669,7 +3687,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'){e.preventDefault();return $('punch').click();}
   if(!e.repeat&&e.key.toLowerCase()==='r'){e.preventDefault();return recordKey(false);}
   if(!e.repeat&&!e.shiftKey&&['q','g'].includes(e.key.toLowerCase())){e.preventDefault();return timingKey(e.key.toLowerCase()==='q'?'quantize':'groove');}
-  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return $('trackAccents').onclick();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='v'){e.preventDefault();return accentsKey();}
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}

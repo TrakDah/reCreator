@@ -1,4 +1,4 @@
-import {clearTiming,beatAccents,laneGroovesOf,uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,takesAccents,followedTrack,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
+import {clearTiming,trackAccents,accentTrack,followInstead,followedTrack,laneGroovesOf,uid,clone,barTicks,trackOf,patternTicks,ensurePattern,ghostSource,materialiseGhost,trackHasEvents,trackGroove,homeOf,resolvedEvents,trackQuantize,trackLoopBeats,trackLoopTicks,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity,clearTrack,swapTracks} from './model.js';
 
 // Chapter 18 of the manual: copy, merge, insert, cut, delete, move, swap.
 // Everything here changes stored events. Ranges are ticks from the start of the
@@ -60,7 +60,7 @@ export function mergeTrack(song, pattern, id, source) {
   real(from); real(target);
   const length = Math.max(patternTicks(song, pattern), patternTicks(song, {tracks: [from]}));
   const differ = (...reads) => reads.some(read => read(from) !== read(target));
-  const time = differ(trackQuantize, trackGroove, laneGroovesOf, beatAccents, trackLoopBeats, trackDelay) || Boolean(followedTrack(from) && (home !== pattern || takesAccents(from) !== takesAccents(target)));
+  const time = differ(trackQuantize, trackGroove, laneGroovesOf, trackAccents, trackLoopBeats, trackDelay) || Boolean((followedTrack(from) || accentTrack(from)) && home !== pattern);
   const pitch = differ(t => t.transpose || 0, trackLowest, trackHighest);
   const velocity = differ(trackCompress, t => t.velocityOffset || 0);
   const unrolled = time && [from, target].some(track => trackLoopBeats(track) > 0);
@@ -88,7 +88,7 @@ export function dropTrack(song, pattern, from, to, how, keep = false) {
     const kept = keep || hasGhosts(song, pattern, from);
     if (!kept) {
       clearTrack(song, pattern, from);
-      for (const t of pattern.tracks) if (followedTrack(t) === from) t.groove = t.id === to ? null : `like ${to}`;
+      for (const t of pattern.tracks) followInstead(t, from, to);
     }
     return {...result, kept: !keep && kept};
   }

@@ -194,19 +194,28 @@ export function setLaneGroove(track, pitch, id) {
   if (id) all[pitch] = id; else delete all[pitch];
   if (Object.keys(all).length) track.laneGrooves = all; else delete track.laneGrooves;
 }
-// Once the timing is written into the notes.
+// Once the timing and the accents are written into the notes.
 export function clearTiming(track) {
-  if (beatAccents(track)) track.accents = false;
+  track.accents = false;
   Object.assign(track, {quantize: 1, groove: null});
   delete track.laneGrooves;
 }
 // The feel of a track in one value, to tell whether two tracks have the same.
 export const laneGroovesOf = track => JSON.stringify(Object.entries(track.laneGrooves || {}).sort());
-// Whether a track takes the velocities of the track it follows, besides its timing.
-export const takesAccents = track => track?.accents === true;
-// A track that follows nobody can be accented by the beat instead: what stands between
-// the beats is softer.
-export const beatAccents = track => track?.accents === 'beat' && !followedTrack(track);
+// VEL gives the notes the velocities of another track, whatever GROOVE does with their
+// timing: 'like 3'. Or 'beat', where what stands between the beats is softer. In older
+// songs it is true, for the track that GROOVE follows.
+export const accentTrack = track => track?.accents === true ? followedTrack(track)
+  : Number(/^like (\d+)$/.exec(track?.accents || '')?.[1]) || null;
+export const beatAccents = track => track?.accents === 'beat';
+export const trackAccents = track => beatAccents(track) ? 'beat' : accentTrack(track) ? `like ${accentTrack(track)}` : null;
+export const accentSources = (song, track) => (homeOf(song, track)?.tracks || []).filter(t => t !== track && eventsOf(song, t).length);
+// What follows track `from` follows `to` from now on, or nothing.
+export function followInstead(track, from, to) {
+  const accents = accentTrack(track) === from, value = to && to !== track.id ? `like ${to}` : null;
+  if (followedTrack(track) === from) track.groove = value;
+  if (accents) track.accents = value || false;
+}
 const byTheBeat = tick => {
   const inside = ((tick % PPQ) + PPQ) % PPQ, near = place => Math.abs(inside - place) <= FOLLOW_RANGE;
   return near(0) || near(PPQ) ? 1 : near(PPQ / 2) ? .85 : .7;
@@ -358,6 +367,11 @@ export function resolvedEvents(song, track, pattern = null, seen = []) {
     out = events.map(n => moved.get(n.id));
   } else if (step !== 1) out = timed(song, owner, events, step);
   if (beatAccents(owner)) out = out.map((note, i) => ({...note, velocity: Math.max(1, Math.round(note.velocity * byTheBeat(events[i].tick)))}));
+  const leader = accentTrack(owner) && grooveLike(song, (owner === track && pattern) || homeOf(song, owner), accentTrack(owner), [...seen, owner]);
+  if (leader) out = out.map(note => {
+    const place = groovePlace(note.tick, leader);
+    return Math.abs(place - note.tick) <= FOLLOW_RANGE ? {...note, velocity: leader.accents.get(place % leader.period)} : note;
+  });
   return out;
 }
 function timed(song, owner, events, step) {
@@ -365,12 +379,7 @@ function timed(song, owner, events, step) {
   const mode = (song && song.quantizeMode) || 'musical2';
   const settings = captureSettings(song, mode);
   if (step.within && mode !== 'capture') settings.range = step.within;
-  const moved = quantizeEvents(events, {step, mode, ...settings});
-  if (step.accents && takesAccents(owner)) moved.forEach((note, i) => {
-    const place = groovePlace(events[i].tick, step);
-    if (Math.abs(place - events[i].tick) <= settings.range) note.velocity = step.accents.get(place % step.period);
-  });
-  return moved;
+  return quantizeEvents(events, {step, mode, ...settings});
 }
 
 
@@ -842,16 +851,15 @@ export function materialiseGhost(song, pattern, trackId) {
   // own parameters. Playback applies them just as it did for the ghost, so
   // nothing is written into the notes and the copy sounds the same.
   // A groove that follows a track of another pattern has nothing to follow here,
-  // so that timing is written into the copy.
-  const away = followedTrack(source) && homeOf(song, source) !== pattern;
+  // so that timing is written into the copy. So are the velocities of VEL.
+  const away = (followedTrack(source) || accentTrack(source)) && homeOf(song, source) !== pattern;
   track.events = (away ? resolvedEvents(song, track) : source.events).map(event => ({...event, id: uid('note')}));
   track.controls = controlsOf(song, track).map(event => ({...event, id: uid('event')}));
   // LOOP, QUANTIZE and GROOVE were dictated by the source, so they come across.
   track.loop = trackLoopBeats(source);
-  track.quantize = trackQuantize(source);
-  track.groove = away ? null : trackGroove(source);
-  track.accents = source.accents || false;
-  if (source.laneGrooves && !away) track.laneGrooves = {...source.laneGrooves}; else delete track.laneGrooves;
+  clearTiming(track);
+  if (!away) Object.assign(track, {quantize: trackQuantize(source), groove: trackGroove(source), accents: trackAccents(source) || false},
+    source.laneGrooves && {laneGrooves: {...source.laneGrooves}});
   delete track.ghostOf;
   if (/^\*GHOST /.test(track.name || '')) track.name = source.name || '';
   return track;
@@ -1055,8 +1063,8 @@ export function swapTracks(song, pattern, a, b) {
     if (held === undefined) delete second[key]; else second[key] = held;
   }
   for (const t of pattern.tracks) {
-    if (followedTrack(t) === a) t.groove = `like ${b}`;
-    else if (followedTrack(t) === b) t.groove = `like ${a}`;
+    // By way of a slot there is not, so that the two do not meet.
+    followInstead(t, a, 99); followInstead(t, b, a); followInstead(t, 99, b);
   }
   for (const entry of song.arrangement) {
     if (entry.patternId !== pattern.id) continue;

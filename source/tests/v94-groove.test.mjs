@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createDemo} from '../dist/modules/demo.js';
-import {GROOVES,quantizeEvents,resolvedEvents,setLaneGroove,materialiseGhost,trackTimed} from '../dist/modules/model.js';
-import {fixQuantize,settingsInUse} from '../dist/modules/notes.js';
+import {GROOVES,swapTracks,quantizeEvents,resolvedEvents,setLaneGroove,materialiseGhost,trackTimed} from '../dist/modules/model.js';
+import {fixQuantize,fixSettings,settingsInUse} from '../dist/modules/notes.js';
 import {mergeTrack} from '../dist/modules/copy.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
 import {inspectSon} from '../dist/modules/son.js';
@@ -67,7 +67,8 @@ test('VEL without a track to follow accents the beat, and can be written in',()=
   const {s,t}=song(note(0),note(48),note(96),note(144),note(190));t.accents='beat';
   assert.deepEqual(resolvedEvents(s,t).map(n=>n.velocity),[100,70,85,70,100]);
   assert.deepEqual(settingsInUse(s,t),['VEL']);assert.equal(openRson(saveRson(s)).song.patterns[0].tracks[0].accents,'beat');
-  fixQuantize(s,t);assert.deepEqual(resolvedEvents(s,t).map(n=>n.velocity),[100,70,85,70,100]);assert.equal(t.accents,false);
+  fixQuantize(s,t);assert.deepEqual(resolvedEvents(s,t).map(n=>n.velocity),[100,70,85,70,100]);assert.equal(t.accents,'beat','VEL goes on by itself');
+  fixSettings(s,t);assert.equal(t.accents,false);assert.deepEqual(t.events.map(n=>n.velocity),[100,70,85,70,100]);
 });
 test('QUANTIZE comes with an Atari song where it moves nothing',()=>{
   const {song:s}=inspectSon(new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),'CYBER.SON');
@@ -75,4 +76,16 @@ test('QUANTIZE comes with an Atari song where it moves nothing',()=>{
   assert.equal(s.patterns.find(p=>p.number===3).tracks[0].quantize,48);
   assert.ok(tracks.filter(t=>t.quantize>1).length>=20);
   for(const t of tracks)resolvedEvents(s,t).forEach((n,i)=>assert.deepEqual([n.tick,n.length],[t.events[i].tick,t.events[i].length]));
+});
+test('VEL takes the velocities of any track, whatever GROOVE is',()=>{
+  const {s,p,t}=song(note(0),note(50),note(100)),b=p.tracks[1];
+  b.events=[note(0,36,120),note(48,36,40)];t.groove='16 C';t.accents='like 2';
+  const heard=x=>resolvedEvents(s,x).map(n=>[n.tick,n.velocity]);
+  assert.deepEqual(heard(t),[[0,120],[56,40],[96,100]]);
+  t.groove=null;assert.deepEqual(heard(t),[[0,120],[50,40],[100,100]],'the timing stays its own');
+  b.accents='like 1';assert.equal(heard(t).length,3,'two that take from each other come to an end');b.accents=false;
+  assert.equal(openRson(saveRson(s)).song.patterns[0].tracks[0].accents,'like 2');
+  swapTracks(s,p,2,3);assert.equal(t.accents,'like 3');swapTracks(s,p,1,3);
+  assert.equal(p.tracks[2].accents,'like 1');assert.deepEqual(heard(p.tracks[2]),[[0,120],[50,40],[100,100]]);
+  fixSettings(s,p.tracks[2]);assert.deepEqual(p.tracks[2].events.map(n=>n.velocity),[120,40,100]);
 });

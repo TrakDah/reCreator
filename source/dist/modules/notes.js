@@ -1,4 +1,4 @@
-import {clearTiming,hasLaneGrooves,beatAccents,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
+import {clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -95,11 +95,14 @@ export function deleteDuplicates(song, track, ids) {
 }
 
 // ---- track settings into the notes ----------------------------------------------
-export function fixQuantize(song, track) {
+// VEL goes on by itself afterwards, unless `accents` writes it in as well.
+export function fixQuantize(song, track, accents = false) {
   const before = new Map(track.events.map(n => [n.id, n]));
-  const events = resolvedEvents(song, track).map(n => ({...n}));
+  const vel = accents ? false : trackAccents(track) || false;
+  const events = resolvedEvents(song, vel ? {...track, accents: false} : track, homeOf(song, track)).map(n => ({...n}));
   track.events = events;
   clearTiming(track);
+  track.accents = vel;
   return events.filter(n => n.tick !== before.get(n.id).tick || n.length !== before.get(n.id).length).length;
 }
 // Every note is moved by chance, at most `most` ticks either way. QUANTIZE would
@@ -114,7 +117,7 @@ export function humanize(song, track, ids, most, end, random = Math.random) {
   return count;
 }
 const SETTINGS = {
-  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => beatAccents(t), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
+  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => Boolean(trackAccents(t)), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
   TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
   COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
 };
@@ -123,7 +126,7 @@ export const settingsInUse = (song, track) => Object.keys(SETTINGS).filter(name 
 // same. LOOP stays, and so does the DELAY of a looped track: written into the
 // notes it would push some of them out of the loop.
 export function fixSettings(song, track) {
-  fixQuantize(song, track);
+  fixQuantize(song, track, true);
   const delay = trackLoopBeats(track) ? 0 : trackDelay(track), before = track.events.length;
   // What an early track plays before 1 1 1 1 cannot be stored there.
   if (track.events.some(n => n.tick + delay < 0) || (track.controls || []).some(c => c.tick + delay < 0))
