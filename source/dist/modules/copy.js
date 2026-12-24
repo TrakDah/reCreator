@@ -98,6 +98,39 @@ export function dropTrack(song, pattern, from, to, how, keep = false) {
   return {};
 }
 
+// ---- several tracks at once -------------------------------------------------
+// They keep the distance between them. At the edge of the pattern they stop together.
+export const fitOffset = (ids, offset) => Math.max(1 - Math.min(...ids), Math.min(16 - Math.max(...ids), offset));
+// Nothing is lost by a move: what stood in the way takes the places left behind, in
+// the same order. Mutes, ghosts and grooves follow their tracks.
+export function moveTracks(song, pattern, ids, by) {
+  const offset = fitOffset(ids, by), from = [...ids].sort((a, b) => a - b), to = from.map(id => id + offset);
+  const left = from.filter(id => !to.includes(id)), away = to.filter(id => !from.includes(id));
+  const goal = new Map([...from.map((id, i) => [to[i], id]), ...away.map((id, i) => [left[i], id])]);
+  const at = new Map(pattern.tracks.map(t => [t.id, t.id]));   // which track is in each slot by now
+  for (const [slot, wanted] of goal) {
+    const now = [...at].find(([, track]) => track === wanted)[0];
+    if (now === slot) continue;
+    swapTracks(song, pattern, now, slot);
+    at.set(now, at.get(slot)); at.set(slot, wanted);
+  }
+  return to;
+}
+// Copies of tracks, from here or another pattern. One that follows another among them
+// follows the copy of it.
+export function placeTracks(song, pattern, tracks, by) {
+  const ids = tracks.map(t => t.id), offset = fitOffset(ids, by), copies = clone(tracks);
+  for (const copy of copies) {
+    const timing = followedTrack(copy), accents = accentTrack(copy), slot = copy.id + offset;
+    // One that would end up following itself follows nothing.
+    const now = id => { const to = ids.includes(id) ? id + offset : id; return to === slot ? null : `like ${to}`; };
+    if (timing) copy.groove = now(timing);
+    if (accents) copy.accents = now(accents) || false;
+  }
+  for (const copy of copies) placeTrack(song, pattern, copy.id + offset, copy);
+  return ids.map(id => id + offset);
+}
+
 // Copy a pattern with all its tracks to another number.
 export function copyPattern(song, pattern, number) {
   const target = ensurePattern(song, number);

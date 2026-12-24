@@ -14,7 +14,7 @@ import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTem
 import {SyncOut,SyncIn} from './modules/sync.js';
 import {FIELD_NAMES,TESTS,READY,liveTransform,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
 import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixQuantize,fixSettings,settingsInUse,humanize,noteValues} from './modules/notes.js';
-import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
+import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
@@ -126,7 +126,16 @@ function selectPattern(id){
   state.patternId=id;state.noteId=null;normalizeSelection();resetEditorScroll();
   if(state.scope==='pattern')engine.setSong(state.song,playbackOptions());render();
 }
-function selectTrack(id){
+// Several tracks can be picked, with Ctrl or Shift, to be moved, copied, hidden or
+// cleared together. The one with the cursor is always among them; without it, or in
+// another pattern, the picks no longer count.
+let trackPicks={pattern:null,ids:[]};
+const pickedTracks=()=>trackPicks.pattern===state.patternId&&trackPicks.ids.includes(state.trackId)?trackPicks.ids:[state.trackId];
+const pickTracks=ids=>{trackPicks={pattern:state.patternId,ids:[...new Set(ids)].sort((a,b)=>a-b)};};
+const tracksText=ids=>ids.length===1?`Track ${pad(ids[0])}`:`${ids.length} tracks`;
+const slotsText=ids=>ids.length>2&&ids.at(-1)-ids[0]===ids.length-1?`${pad(ids[0])}\u2013${pad(ids.at(-1))}`:ids.map(n=>pad(n)).join(', ');
+function selectTrack(id,picks=[id]){
+  pickTracks(picks);
   selection=new Set();
   // Solo follows the cursored track, so moving it rebuilds what is playing.
   if(state.solo&&!rec)queueMicrotask(()=>engine.setSong(state.song,playbackOptions()));state.trackId=id;state.noteId=null;normalizeSelection();resetEditorScroll();if(rec)moveRecording();render();}
@@ -246,9 +255,10 @@ function renderTracks(){
   if(document.activeElement!==$('patternNumber'))$('patternNumber').value=pad(p.number);
   if(!$('patternMenu').hidden)drawPatternMenu();
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
+  const picks=pickedTracks();
   $('trackList').innerHTML=p.tracks.map(t=>{
     const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
-    return `<div class="track-row ${state.trackId===t.id?'selected':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}${channelUnmapped(state.song,t.port,t.channel)?'. Name from the .SON, not mapped yet':''}">${t.port||'A'}${(l=>l?`<small${channelUnmapped(state.song,t.port,t.channel)?' class="unmapped"':''}> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
+    return `<div class="track-row ${state.trackId===t.id?'selected':picks.includes(t.id)?'picked':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}${channelUnmapped(state.song,t.port,t.channel)?'. Name from the .SON, not mapped yet':''}">${t.port||'A'}${(l=>l?`<small${channelUnmapped(state.song,t.port,t.channel)?' class="unmapped"':''}> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
   }).join('');
 }
 function renderSettings(){
@@ -813,8 +823,17 @@ function addAt(chain,tick){
 $('trackList').addEventListener('click',e=>{
   if(e.target.closest('.cell-edit'))return;
   const row=e.target.closest('[data-track]');if(!row)return;
-  const id=Number(row.dataset.track);
-  if(id===state.trackId){
+  const id=Number(row.dataset.track),picks=pickedTracks();
+  if(e.shiftKey){
+    const [low,high]=[Math.min(id,state.trackId),Math.max(id,state.trackId)];
+    return pickTracks(currentPattern().tracks.map(t=>t.id).filter(n=>n>=low&&n<=high)),renderTracks();
+  }
+  if(e.ctrlKey||e.metaKey){
+    if(!picks.includes(id))return selectTrack(id,[...picks,id]);
+    const rest=picks.filter(n=>n!==id);
+    return rest.length?selectTrack(id===state.trackId?rest[0]:state.trackId,rest):undefined;
+  }
+  if(id===state.trackId&&picks.length===1){
     const nameCell=e.target.closest('[data-edit-name]');
     if(nameCell)return editTrackName(nameCell);
     const soundCell=e.target.closest('[data-edit-sound]');
@@ -1840,6 +1859,7 @@ document.addEventListener('keydown',e=>{
   const id=row?Number(row.dataset.track):state.trackId;
   if(e.key==='Delete'){
     e.preventDefault();
+    if(pickedTracks().length>1&&pickedTracks().includes(id))return clearPicked();
     const track=trackOf(currentPattern(),id);
     if(!track||(!track.name&&!trackHasEvents(track)))return message(`Track ${pad(id)} is already empty.`);
     change(`Track ${pad(id)} cleared.`,()=>clearTrack(state.song,currentPattern(),id));
@@ -1850,21 +1870,31 @@ document.addEventListener('keydown',e=>{
     change(`Track ${pad(id)} created.`,()=>{initTrack(currentPattern(),id);state.trackId=id;});
   }
 });
+function clearPicked(done='cleared.'){
+  const ids=pickedTracks().filter(n=>!slotIsFree(trackOf(currentPattern(),n)));
+  if(!ids.length)return message('They are already empty.');
+  change(`${tracksText(ids)} ${done}`,()=>{for(const n of ids)clearTrack(state.song,currentPattern(),n);});
+}
 function clearSelectedTrack(){
   const id=state.trackId,track=trackOf(currentPattern(),id);
   if(!track||(!track.name&&!trackHasEvents(track)))return message(`Track ${pad(id)} is already empty.`);
   change(`Track ${pad(id)} cleared.`,()=>clearTrack(state.song,currentPattern(),id));
 }
+let dragged=null;
+$('trackList').addEventListener('dragend',()=>{dragged=null;unmarkRows();});
 $('trackList').addEventListener('dragstart',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
-  e.dataTransfer.setData('text/plain',JSON.stringify({kind:'track',id:Number(row.dataset.track)}));
+  const id=Number(row.dataset.track),picks=pickedTracks();
+  dragged={id,ids:picks.includes(id)?picks:[id]};
+  e.dataTransfer.setData('text/plain',JSON.stringify({kind:'track',id}));
   e.dataTransfer.effectAllowed='copyMove';
 });
 $('trackList').addEventListener('dragover',e=>{
   const row=e.target.closest('[data-track]');if(!row)return;
   e.preventDefault();e.dataTransfer.dropEffect=e.ctrlKey||e.metaKey?'copy':'move';
-  for(const el of $('trackList').querySelectorAll('.drop-track'))el.classList.remove('drop-track');
-  row.classList.add('drop-track');
+  unmarkRows();
+  const to=Number(row.dataset.track),ids=dragged?.ids||[],offset=ids.length>1?fitOffset(ids,to-dragged.id):0;
+  for(const n of ids.length>1?ids.map(x=>x+offset):[to])$('trackList').querySelector(`[data-track="${n}"]`)?.classList.add('drop-track');
 });
 $('trackList').addEventListener('dragleave',e=>{
   if(e.target===$('trackList'))for(const el of $('trackList').querySelectorAll('.drop-track'))el.classList.remove('drop-track');
@@ -1877,6 +1907,7 @@ $('trackList').addEventListener('drop',e=>{
   if(data.kind!=='track')return;
   const to=Number(row.dataset.track);
   if(data.id===to)return;
+  if(dragged?.ids.length>1)return dropPicked(dragged.ids,to-data.id,e.ctrlKey||e.metaKey,e.clientX,e.clientY);
   const from=data.id,keep=e.ctrlKey||e.metaKey,target=trackOf(currentPattern(),to);
   if(slotIsFree(target)){
     if(keep)change(`Track ${pad(from)} copied to ${pad(to)}.`,()=>{dropTrack(state.song,currentPattern(),from,to,'copy');state.trackId=to;});
@@ -1895,6 +1926,20 @@ $('trackList').addEventListener('drop',e=>{
       ()=>{swapTracks(state.song,currentPattern(),from,to);state.trackId=to;})]]),
   ]);
 });
+// Several tracks: moved among the others, or copied. Only a copy can cover something.
+function dropPicked(ids,by,copy,x,y){
+  const offset=fitOffset(ids,by);if(!offset)return;
+  const cursor=state.trackId+offset;
+  if(copy)return placePicked(ids.map(n=>clone(trackOf(currentPattern(),n))),offset,cursor,x,y);
+  const to=ids.map(n=>n+offset);
+  change(`${ids.length} tracks moved to ${slotsText(to)}.`,()=>{moveTracks(state.song,currentPattern(),ids,offset);state.trackId=cursor;pickTracks(to);});
+}
+function placePicked(tracks,offset,cursor,x,y){
+  const to=tracks.map(t=>t.id+offset),taken=to.filter(n=>!slotIsFree(trackOf(currentPattern(),n)));
+  const place=()=>change(`${tracks.length} tracks copied to ${slotsText(to)}.`,()=>{placeTracks(state.song,currentPattern(),tracks,offset);state.trackId=cursor;pickTracks(to);});
+  if(!taken.length)return place();
+  askAt(x,y,[[`Replace ${slotsText(taken)} with the cop${taken.length===1?'y':'ies'}`,place]]);
+}
 const mergeNotes=({rerouted,kept,unrolled},id)=>{
   const t=trackOf(currentPattern(),id);
   return (rerouted?` All its notes now play on ${t.port||'A'}${t.channel+1}.`:'')+(unrolled?' LOOP is written out to the end of the pattern.':'')+(kept?' The original stays, because a ghost plays it.':'');
@@ -1967,7 +2012,7 @@ rightClick($('arrangeGrid').parentElement,e=>{
 // On a track: that track. Anywhere else in the panel: the pattern.
 rightClick($('trackList').closest('.tracks-panel'),e=>{
   const id=Number(e.target.closest('[data-track]')?.dataset.track);
-  if(id&&id!==state.trackId)selectTrack(id);
+  if(id&&(id!==state.trackId||pickedTracks().length>1))selectTrack(id);
   return id?trackMenu():patternMenuRows();
 });
 // The same menu from a button drops down under it, and a second click closes it.
@@ -2063,7 +2108,11 @@ function copyToClip(events){
     clip={kind:'events',events:clone(picked),home:`${state.patternId}/${state.trackId}`,span:clipSpan(state.song,picked),pasted:[]};
     message(`${picked.length} event${picked.length===1?'':'s'} copied. Ctrl V puts them in the bars that follow, or at the same place in another track.`);
   }else{
-    const track=currentTrack();
+    const track=currentTrack(),ids=pickedTracks().filter(n=>!slotIsFree(trackOf(currentPattern(),n)));
+    if(pickedTracks().length>1&&ids.length>1){
+      clip={kind:'tracks',tracks:ids.map(n=>clone(trackOf(currentPattern(),n)))};
+      message(`${ids.length} tracks copied. Select where the first one goes, in any pattern, and press Ctrl V.`);return true;
+    }
     if(slotIsFree(track)){message(`Track ${pad(track.id)} is empty.`);return false;}
     clip={kind:'track',track:clone(track),from:`${pad(currentPattern().number)} / ${pad(track.id)}`};
     message(`Track ${pad(track.id)} copied. Select a track, in any pattern, and press Ctrl V.`);
@@ -2086,6 +2135,7 @@ function cutToClip(events){
   if(events&&ghostSource(state.song,currentTrack()))return message('A ghost has no events of its own. EDIT makes it a real track.');
   if(!copyToClip(events))return;
   if(events)return $('deleteNote').click();
+  if(clip.kind==='tracks')return clearPicked('cut. Ctrl V puts them back anywhere.');
   change(`Track ${pad(state.trackId)} cut. Ctrl V puts it back anywhere.`,()=>clearTrack(state.song,currentPattern(),state.trackId));
 }
 function pasteClip(x,y){
@@ -2103,6 +2153,10 @@ function pasteClip(x,y){
       selection=new Set(ids);state.noteId=ids[0];if(home)clip.pasted.push(ids[0]);
     });
     return revealSelectedRow();
+  }
+  if(clip.kind==='tracks'){
+    const ids=clip.tracks.map(t=>t.id),offset=fitOffset(ids,id-ids[0]),row=$('trackList').querySelector('.track-row.selected')?.getBoundingClientRect();
+    return placePicked(clip.tracks,offset,ids[0]+offset,x??(row?row.left+60:80),y??(row?row.bottom:80));
   }
   const from=clip.from,copy=clip.track;
   const place=()=>change(`Track ${from} copied to ${pad(id)}.`,()=>placeTrack(state.song,currentPattern(),id,copy));
@@ -2759,6 +2813,12 @@ onWheel($('patternNumber'),steps=>{
 function toggleHide(id){
   const track=trackOf(currentPattern(),id??state.trackId);
   if(!track)return;
+  const ids=pickedTracks();
+  if(ids.length>1&&ids.includes(track.id)){
+    const hide=!trackHidden(track);
+    return change(`${ids.length} tracks ${hide?'hidden everywhere':'un-hidden'}.`,()=>{
+      for(const n of ids){const t=trackOf(currentPattern(),n);if(trackHidden(t)!==hide)toggleHidden(t);}});
+  }
   change(trackHidden(track)?`Track ${pad(track.id)} un-hidden.`:`Track ${pad(track.id)} hidden everywhere.`,
     ()=>toggleHidden(trackOf(currentPattern(),track.id)));
 }

@@ -715,3 +715,6 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 @media(max-width:1200px){.menubar button,.statusbar .menu-group.windows button{padding:0 6px;font-size:12px}
   .statusbar .menu-group.windows{padding:0 8px}.statusbar .menu-group.windows button{letter-spacing:0}.statusbar .status-cell{padding-inline:8px}
   .settings .delay-wrap{min-width:0}#trackGroove{width:78px!important}#trackAccents{width:48px!important}}
+
+.track-row{user-select:none}
+.track-row.picked{background:#b9c4e4}
