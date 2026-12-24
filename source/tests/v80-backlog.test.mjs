@@ -292,3 +292,24 @@ test('FILTER hides kinds of event from the list, and nothing unseen is deleted',
   if(!w.document.querySelector('.ask-menu'))$('eventFilter').click();
   row('Show all').click();assert.deepEqual(count(),[notes,1]);assert.ok(!$('eventFilter').classList.contains('on'));
 }));
+
+test('Each note of a chord has a bar of its own in the strip',()=>app(null,async({w,$})=>{
+  const song=()=>[...$('levels').querySelectorAll('.beam')].map(b=>({id:b.dataset.beam,y:Number(b.getAttribute('y')),tall:Number(b.getAttribute('height')),value:Number(b.textContent.split(' ').at(-1))}));
+  const row=()=>[...$('eventRows').querySelectorAll('[data-note]')];
+  // The second note goes where the first is.
+  const place=[1,2,3,4].map(i=>row()[0].cells[i].textContent);
+  for(const i of [1,2,3,4]){
+    const id=row()[1].dataset.note,cell=()=>row().find(r=>r.dataset.note===id).cells[i];
+    if(cell().textContent===place[i-1])continue;
+    const click=()=>cell().dispatchEvent(new w.MouseEvent('click',{bubbles:true}));if(!cell().closest('.selected'))click();click();
+    const input=cell().querySelector('input');input.value=place[i-1];input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  }
+  const [a,b]=song();assert.ok(b.y>=a.y+a.tall,'side by side');assert.ok(b.y<a.y+11);
+  $('levels').getBoundingClientRect=()=>({left:0,top:0,width:132,height:Number($('levels').getAttribute('height'))});
+  $('eventRows').querySelectorAll('[data-note]')[2].cells[5].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const point=(type,x)=>{const e=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:b.y+b.tall/2});Object.defineProperty(e,'pointerId',{value:1});$('levels').dispatchEvent(e);};
+  point('pointerdown',20);point('pointermove',50);point('pointerup',50);
+  const now=song();assert.equal(now.find(n=>n.id===a.id).value,a.value);assert.equal(now.find(n=>n.id===b.id).value,50);
+  $('levelsSplit').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  assert.match($('levels').getAttribute('viewBox'),/^0 0 152 /);
+}));

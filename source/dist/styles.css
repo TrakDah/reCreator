@@ -736,20 +736,25 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .event-list td[data-heard]::after{content:'\2192' attr(data-heard);position:absolute;margin-left:5px;font-size:11px;line-height:20px;font-weight:normal;color:var(--elsewhere-ink)}
 .event-list tbody tr.selected td[data-heard]::after{color:var(--elsewhere)}.event-list td[data-heard]:has(input)::after{display:none}
 /* v104: velocity or one controller beside the matrix, and FILTER in the head of the list. */
-.matrix-panel{--levels:0px}.matrix-panel.with-levels{--levels:132px}
+.matrix-panel{--levels:0px}.matrix-panel.with-levels{--levels:min(var(--levels-wide,132px),70%)}
 .matrix-panel.with-levels{background:#d0d8c8}.with-levels .matrix-scroll{background:var(--white)}
 .matrix-scroll:not([hidden]){display:flex;align-items:flex-start}
 .matrix-scroll #matrix{flex:1;min-width:0}
 .matrix-scroll #levels{display:none}.with-levels .matrix-scroll #levels{display:block;flex:none;width:var(--levels);border-right:2px solid var(--ink);cursor:crosshair}
 .event-main #keyboard{width:calc(100% - var(--levels));margin-left:var(--levels)}
-.lower-names{display:flex;min-width:0;white-space:nowrap}.with-levels #levelsHeading{width:calc(var(--levels) - 6px);overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.lower-names{display:flex;min-width:0;white-space:nowrap}.with-levels #levelsHeading{flex:none;width:calc(var(--levels-wide,132px) - 6px);overflow:hidden;text-overflow:ellipsis;padding-right:8px}
 .levels-pick strong{display:block;font-size:12px;margin-bottom:5px}.levels-pick button{width:100%;min-height:27px;padding:4px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .info-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.info-head span{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #eventFilter{flex:none;height:20px;min-height:0;padding:0 7px;font-size:11px;font-weight:normal;margin:-2px 6px -2px 0}#eventFilter.on{background:var(--elsewhere)}
-@media(max-width:650px){.matrix-panel.with-levels{--levels:64px}}
 /* A ghost is the green of the notes, paled, also where a groove has moved it. */
 :root{--ghost:#a8c7bd;--ghost-edge:#6d968b;--ghost-ink:#4b7269}
 #eventWindow.of-ghost :is(.event-time-bar,.event-blip){background:var(--ghost);border-color:var(--ghost-edge)}
 #eventWindow.of-ghost tbody tr:not(.selected) td:nth-child(n){color:var(--ghost-ink)}
 #eventWindow.of-ghost #matrix .matrix-note:not(.selected){fill:var(--ghost);stroke:var(--ghost-edge);stroke-width:1}
 #eventWindow.of-ghost .beam:not(.selected){fill:var(--ghost)}#eventWindow.of-ghost .beam-hold{fill:var(--ghost)}
+/* v105: the strip has an edge to drag, and a note lights up with its bar. */
+.event-main .matrix-panel{position:relative}
+.levels-split{display:none;position:absolute;z-index:4;top:0;bottom:0;left:calc(var(--levels) - 6px);width:10px;cursor:col-resize;touch-action:none}
+.with-levels .levels-split{display:block}
+.levels-split::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px}.levels-split:hover::after,.levels-split.dragging::after,.levels-split:focus-visible::after{background:var(--accent);width:4px;left:3px}.levels-split:focus-visible{outline:none}
+#matrix .matrix-note.lit,#levels .beam.lit{stroke:var(--amber);stroke-width:2;vector-effect:non-scaling-stroke}

@@ -1203,7 +1203,7 @@ $('ghostCopyYes').onclick=()=>{
 
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
-const prefs={editorSplit:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
+const prefs={editorSplit:null,levelsWide:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
   clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:''};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
@@ -4420,8 +4420,8 @@ $('hyperLanes').addEventListener('pointerdown',e=>{
 });
 // A stroke that is for the selected events only leaves the others alone.
 function among(s,held,fn){
-  if(!s.chosen)return fn(held);
-  const mine=n=>s.chosen.has(n.id),done=fn({events:held.events.filter(mine),controls:held.controls.filter(mine)});
+  if(!s.chosen&&!s.apart?.size)return fn(held);
+  const mine=n=>s.chosen?s.chosen.has(n.id):!s.apart.has(n.id),done=fn({events:held.events.filter(mine),controls:held.controls.filter(mine)});
   const now=new Map([...done.events,...done.controls].map(n=>[n.id,n])),put=n=>now.get(n.id)||n;
   return {events:held.events.map(put),controls:held.controls.map(put)};
 }
@@ -4481,30 +4481,40 @@ function writeLanes(held){const track=currentTrack();track.events=held.events;if
 // THE LEVELS beside the matrix: velocity or one controller, on the time of the notes. It is
 // a lane of HYPER EDIT stood on end, with time downward and the value to the right, and is
 // drawn in the same way.
-const LEVELS_STORE='recreator.levels',LEVELS_WIDE=132;
+const LEVELS_STORE='recreator.levels',LEVELS_WIDE=132,CHORD=12;
+let levelsWide=LEVELS_WIDE;
 try{const kept=localStorage.getItem(LEVELS_STORE);if(kept==='off')state.levels=null;else if(kept&&isLaneKey(kept)&&lanePitch(kept)===null)state.levels=kept;}catch{/* no storage: velocity */}
 const levelsLane=()=>lanesOf(state.song,currentTrack()).find(lane=>lane.key===state.levels)||{key:state.levels};
 const levelsName=lane=>lane.key==='note'?'Velocity':laneName(lane);
 // A bend goes to either side of its middle.
 const levelsRest=key=>key==='bend'?64:0;
-const levelsAt=value=>value/127*(LEVELS_WIDE-6);
+const levelsAt=value=>value/127*(levelsWide-6);
+// Where each bar stands. The notes of a chord share the room, the lowest first, so that
+// each has a bar of its own to see and to take hold of.
+function levelBoxes(held,lane){
+  const {scale,tickEnd}=levelSpec,notes=lane.key==='note',rest=levelsRest(lane.key),step=laneGrid(lane)*scale;
+  const events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick),groups=[];
+  for(const n of events)if(notes&&groups.length&&n.tick-groups.at(-1)[0].tick<=CHORD)groups.at(-1).push(n);else groups.push([n]);
+  return groups.flatMap((group,i)=>{
+    const top=group[0].tick*scale,gap=(Math.min(groups.slice(i+1,i+13).find(g=>g[0].tick>group[0].tick)?.[0].tick??Infinity,tickEnd)-group[0].tick)*scale;
+    const wide=group.length>1?Math.max(4,Math.min(group.length*5,Math.max(step*2,9),gap)-1):Math.max(2,Math.min(clamp(step*.8,3,9),gap-1)),each=wide/group.length;
+    return group.sort((a,b)=>a.pitch-b.pitch).map((n,k)=>({n,group,gap,y:top+k*each,tall:group.length>1?Math.max(.8,each-Math.min(1,each*.25)):wide,
+      from:levelsAt(Math.min(rest,valueOf(n))),long:Math.max(2,levelsAt(Math.abs(valueOf(n)-rest)))}));
+  });
+}
 function levelBeams(held,lane){
-  const {scale,tickEnd}=levelSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick||valueOf(b)-valueOf(a)),wide=clamp(laneGrid(lane)*scale*.8,3,9),rest=levelsRest(lane.key);
-  return events.map((n,i)=>{
-    const y=n.tick*scale,next=events.slice(i+1,i+13).find(m=>m.tick>n.tick)?.tick??Infinity,gap=(Math.min(next,tickEnd)-n.tick)*scale;
-    const from=levelsAt(Math.min(rest,valueOf(n))),long=Math.max(2,levelsAt(Math.abs(valueOf(n)-rest)));
-    return (continuous(lane.key)?`<rect class="beam-hold" x="${from}" y="${y}" width="${long}" height="${Math.max(1,gap)}"/>`:'')+
-      `<rect class="beam${selection.has(n.id)?' selected':''}${elsewhere(n)}" data-beam="${n.id}" x="${from}" y="${y}" width="${long}" height="${Math.max(2,Math.min(wide,gap-1))}"><title>${esc(levelsName(lane))} ${valueOf(n)}</title></rect>`;
-  }).join('');
+  return levelBoxes(held,lane).map(({n,gap,y,tall,from,long})=>
+    (continuous(lane.key)?`<rect class="beam-hold" x="${from}" y="${y}" width="${long}" height="${Math.max(1,gap)}"/>`:'')+
+    `<rect class="beam${selection.has(n.id)?' selected':''}${elsewhere(n)}" data-beam="${n.id}" x="${from}" y="${y}" width="${long}" height="${tall}"><title>${n.type?'':`${noteName(n.pitch)} \u00b7 `}${esc(levelsName(lane))} ${valueOf(n)}</title></rect>`).join('');
 }
 function renderLevels(events){
   const svg=$('levels');if(!state.levels){levelSpec=null;svg.innerHTML='';return;}
-  const {height,scale,tickEnd}=matrixSpec,lane=levelsLane(),bar=barTicks(state.song),beat=beatTicks(state.song),out=[`<rect width="${LEVELS_WIDE}" height="${height}" fill="#f5f6ef"/>`];
+  const {height,scale,tickEnd}=matrixSpec,lane=levelsLane(),bar=barTicks(state.song),beat=beatTicks(state.song),out=[`<rect width="${levelsWide}" height="${height}" fill="#f5f6ef"/>`];
   levelSpec={lane,height,scale,tickEnd};
   for(const value of [32,64,96])out.push(`<path class="${value===levelsRest(lane.key)?'lane-beat':'lane-fine'}" d="M${levelsAt(value)} 0V${height}"/>`);
-  for(const tick of gridTicks(Math.max(1,state.grid),beat,tickEnd))out.push(`<path class="${tick%bar===0?'lane-bar':tick%beat===0?'lane-beat':'lane-fine'}" d="M0 ${tick*scale}H${LEVELS_WIDE}"/>`);
-  svg.setAttribute('viewBox',`0 0 ${LEVELS_WIDE} ${height}`);svg.setAttribute('height',String(height));
-  svg.innerHTML=out.join('')+`<g data-beams>${levelBeams({...heardContents(),events},lane)}</g><line id="levelsPlayhead" class="matrix-playhead" x1="0" x2="${LEVELS_WIDE}" visibility="hidden"/>`;
+  for(const tick of gridTicks(Math.max(1,state.grid),beat,tickEnd))out.push(`<path class="${tick%bar===0?'lane-bar':tick%beat===0?'lane-beat':'lane-fine'}" d="M0 ${tick*scale}H${levelsWide}"/>`);
+  svg.setAttribute('viewBox',`0 0 ${levelsWide} ${height}`);svg.setAttribute('height',String(height));
+  svg.innerHTML=out.join('')+`<g data-beams>${levelBeams({...heardContents(),events},lane)}</g><line id="levelsPlayhead" class="matrix-playhead" x1="0" x2="${levelsWide}" visibility="hidden"/>`;
 }
 function moveLevelsPlayhead(y){
   const line=$('levelsPlayhead');if(!line)return;
@@ -4512,14 +4522,13 @@ function moveLevelsPlayhead(y){
 }
 function levelsPoint(e){
   const box=$('levels').getBoundingClientRect(),{lane,height,scale,tickEnd}=levelSpec;
-  const x=(e.clientX-box.left)/box.width*LEVELS_WIDE,y=(e.clientY-box.top)/box.height*height,raw=x/(LEVELS_WIDE-6)*127;
+  const x=(e.clientX-box.left)/box.width*levelsWide,y=(e.clientY-box.top)/box.height*height,raw=x/(levelsWide-6)*127;
   return {lane,x,y,raw,tick:clamp(y/scale,0,tickEnd-1),value:clamp(Math.round(raw),0,127)};
 }
-// Of a chord, the note whose bar shows under the pointer.
+// The bar on the line of the pointer; `held` when the pointer is on the bar itself.
 function levelUnder(point){
-  const {scale}=levelSpec,wide=clamp(laneGrid(point.lane)*scale*.8,3,9)/scale,near=2/scale;
-  const hits=inLane(heardContents(),point.lane.key).filter(n=>point.tick>=n.tick-near&&point.tick<=n.tick+wide).sort((a,b)=>b.tick-a.tick||valueOf(a)-valueOf(b));
-  return hits.find(n=>n.tick===hits[0].tick&&valueOf(n)>=point.value)||hits.filter(n=>n.tick===hits[0].tick).at(-1);
+  const off=b=>Math.max(b.y-point.y,point.y-b.y-b.tall,0),near=levelBoxes(heardContents(),point.lane).filter(b=>off(b)<=2).sort((a,b)=>off(a)-off(b))[0];
+  return near&&{...near,held:point.x<=near.from+near.long+6};
 }
 function levelsReadout(point,s=null){
   const step=laneGrid(point.lane),name=levelsName(point.lane);
@@ -4531,19 +4540,21 @@ $('levels').addEventListener('pointerdown',e=>{
   // Velocity belongs to a note, which the right button has a menu for.
   if(e.button===2&&notes)return;
   e.preventDefault();$('levels').setPointerCapture?.(e.pointerId);
-  const hit=levelUnder(point),grid=laneGrid(lane),start=heardContents(),all=e.button===0&&(e.ctrlKey||e.metaKey);
+  const bar=levelUnder(point),hit=bar?.n,grid=laneGrid(lane),start=heardContents(),all=e.button===0&&(e.ctrlKey||e.metaKey);
   // From one of several selected, all of those follow. A single selected note is changed
   // alone, so that one note of a chord can be.
   const picked=e.button===0&&!all&&hit&&selection.has(hit.id),several=picked&&selection.size>1;
   stroke={track:currentTrack().events,pointer:e.pointerId,lane,start,held:start,last:point,first:point,hit,grid,only:e.altKey?grid:0,
-    mode:e.button===2?'wipe':all||several?'raise':'paint',chosen:several||picked&&notes?new Set(selection):null,draw:!notes&&!(picked&&several),
+    mode:e.button===2?'wipe':all||several?'raise':'paint',chosen:several||picked&&notes?new Set(selection):null,
+    // One bar of a chord, taken hold of, leaves the others of the chord where they are.
+    apart:notes&&bar?.held&&!all?new Set(bar.group.filter(n=>n!==hit).map(n=>n.id)):null,draw:!notes&&!(picked&&several),
     phase:state.snap?0:Math.round(point.tick)%grid,reach:clamp(grid*levelSpec.scale*.8,3,9)/levelSpec.scale,silence:[],name:levelsName(lane),still:Boolean(hit),end:levelSpec.tickEnd,
     leave:renderEvents,readout:levelsReadout,show:s=>{$('levels').querySelector('[data-beams]').innerHTML=levelBeams(s.held,lane);}};
   if(stroke.mode==='wipe'||stroke.mode==='paint'&&!hit)strokeTo(point);
 });
 $('levels').addEventListener('pointermove',e=>{
   if(!levelSpec)return;
-  if(!stroke)return levelsReadout(levelsPoint(e));
+  if(!stroke){const point=levelsPoint(e);light(levelUnder(point)?.n.id);return levelsReadout(point);}
   if(stroke.pointer!==e.pointerId||stroke.readout!==levelsReadout)return;
   const point=levelsPoint(e);
   if(stroke.still){
@@ -4552,7 +4563,7 @@ $('levels').addEventListener('pointermove',e=>{
   }
   strokeTo(point,e.shiftKey);
 });
-$('levels').addEventListener('pointerleave',()=>{if(!stroke)leaveMatrix();});
+$('levels').addEventListener('pointerleave',()=>{if(!stroke){light();leaveMatrix();}});
 $('levels').addEventListener('contextmenu',e=>e.preventDefault());
 rightClick($('levels'),e=>{
   if(state.levels!=='note')return [];
@@ -4571,6 +4582,44 @@ dropDown($('levelsPick'),()=>{
     ['IN THIS TRACK'],...own.map(key=>[mark(key,key.startsWith('keypressure')?laneTitle(key):listKindName(key)),String(count(key)),'',()=>showLevels(key)]),
     ['ANOTHER'],...laneChoices(showLevels,false).filter(([text])=>!own.some(key=>listKindName(key)===text))];
 });
+// A note and its bar belong together: with the pointer on one, both light up.
+let litId=null;
+function light(id=null){
+  if(id===litId&&(!id||$('matrix').querySelector('.lit')||$('levels').querySelector('.lit')))return;
+  litId=id;
+  for(const [area,name] of [['matrix','matrixNote'],['levels','beam']])for(const el of $(area).querySelectorAll('.matrix-note,.beam'))el.classList.toggle('lit',id!==null&&el.dataset[name]===id);
+}
+$('matrix').addEventListener('pointermove',e=>{
+  if(isDragging())return;
+  const on=e.target.closest('[data-matrix-note],[data-matrix-room],[data-matrix-resize]');
+  light(on?on.dataset.matrixNote||on.dataset.matrixRoom||on.dataset.matrixResize:null);
+});
+$('matrix').addEventListener('pointerleave',()=>light());
+// The edge between the strip and the matrix. While it moves the picture only stretches.
+{
+  const edge=$('levelsSplit'),panel=edge.parentElement;let held=null;
+  const wide=(value,draw=true)=>{
+    prefs.levelsWide=value===null?null:Math.round(clamp(value,60,Math.max(132,(panel.clientWidth||900)*.7)));
+    panel.style.setProperty('--levels-wide',`${prefs.levelsWide??LEVELS_WIDE}px`);
+    if(draw){levelsWide=prefs.levelsWide??LEVELS_WIDE;savePrefs();renderMatrix();}
+  };
+  if(Number.isFinite(prefs.levelsWide)){levelsWide=prefs.levelsWide;panel.style.setProperty('--levels-wide',`${levelsWide}px`);}
+  edge.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    e.preventDefault();held={pointer:e.pointerId,moved:false};edge.classList.add('dragging');
+    try{edge.setPointerCapture(e.pointerId);}catch{/* the pointer is gone already */}
+  });
+  edge.addEventListener('pointermove',e=>{if(held?.pointer!==e.pointerId)return;held.moved=true;wide(e.clientX-panel.getBoundingClientRect().left,false);});
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])edge.addEventListener(type,()=>{
+    if(!held)return;
+    const {moved}=held;held=null;edge.classList.remove('dragging');if(moved)wide(prefs.levelsWide);
+  });
+  edge.addEventListener('dblclick',()=>wide(null));
+  edge.addEventListener('keydown',e=>{
+    const step={ArrowLeft:-20,ArrowRight:20}[e.key];if(!step)return;
+    e.preventDefault();e.stopPropagation();wide(levelsWide+step);
+  });
+}
 window.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId)endStroke();});
 window.addEventListener('pointercancel',e=>{if(stroke?.pointer===e.pointerId)endStroke(true);if(laneDrag?.pointer===e.pointerId)endLaneDrag(true);});
 window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
