@@ -18,6 +18,7 @@ import {slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutIn
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
+import {readMidiFile,placeMidi} from './modules/midifile.js';
 import {justShort,resizeHeld,eventBar,editEvent} from './modules/event-editor.js';
 
 const $=id=>document.getElementById(id);
@@ -3618,9 +3619,56 @@ $('sonOpen').onclick=()=>{
   });
   setSessionName(loaded.report.name);showWantedNotes();
 };
-// One Open for both kinds of song. The name says which it is.
-const SONG_TYPES=[{description:'Songs, from reCreator or the Atari',accept:{'application/json':['.rson'],'application/octet-stream':['.son']}}];
-const openAny=(file,handle=null)=>/\.son$/i.test(file.name)?openSonFile(file):openSong(file,handle);
+// One Open for songs and MIDI files. The name says which it is.
+const SONG_TYPES=[{description:'Songs and MIDI files',accept:{'application/json':['.rson'],'application/octet-stream':['.son'],'audio/midi':['.mid','.midi']}}];
+const openAny=(file,handle=null)=>/\.(mid|midi|smf|rmi|kar)$/i.test(file.name)?openMidiFile(file):/\.son$/i.test(file.name)?openSonFile(file):openSong(file,handle);
+// A MIDI file does not replace the song. It comes into the pattern, and UNDO takes it out.
+async function openMidiFile(file){
+  let found;
+  try{found=readMidiFile(new Uint8Array(await file.arrayBuffer()));}
+  catch(error){return message(error.message);}
+  if(rec)return message('Stop recording first.');
+  let placed=null;
+  change('MIDI file brought in.',()=>{
+    placed=null;
+    const result=placeMidi(state.song,currentPattern().id,state.trackId,found,file.name.replace(/\.[^.]+$/,''));
+    state.patternId=result.pattern.id;state.trackId=result.tracks[0];state.noteId=null;selection=new Set();
+    placed=result;
+  });
+  if(!placed)return;
+  // Nothing in the song plays a new pattern yet, so PATTERN is where it is heard.
+  if(state.scope==='arrange'&&!state.song.arrangement.some(e=>e.patternId===placed.pattern.id)){$('scopePattern').click();selectPattern(placed.pattern.id);}
+  resetEditorScroll();
+  const {pattern,tracks,left,blank,bpm}=placed;
+  message(`${file.name} is on ${tracks.length===1?`track ${pad(tracks[0])}`:`${tracks.length} tracks`} of pattern ${pad(pattern.number)}.`+
+    (left>0?` ${left} more track${left===1?'':'s'} did not fit.`:'')+
+    (!blank&&bpm&&Math.abs(bpm-state.song.bpm)>.01?` It was made at ${bpmText(bpm)} BPM; the song keeps ${bpmText(state.song.bpm)}.`:''));
+}
+// Files dropped on the window open as with Open. On a track, a MIDI file goes there.
+const holdsFiles=e=>e.dataTransfer?.types?.includes('Files');
+const fileRow=e=>e.target.closest?.('#trackList [data-track]');
+const unmarkRows=()=>{for(const el of $('trackList').querySelectorAll('.drop-track'))el.classList.remove('drop-track');};
+document.addEventListener('dragover',e=>{
+  if(!holdsFiles(e))return;
+  e.preventDefault();e.stopPropagation();unmarkRows();
+  const open=document.querySelector('dialog[open]');
+  e.dataTransfer.dropEffect=open||rec?'none':'copy';if(!open&&!rec)fileRow(e)?.classList.add('drop-track');
+},true);
+document.addEventListener('dragleave',e=>{if(holdsFiles(e)&&!e.relatedTarget)unmarkRows();},true);
+document.addEventListener('drop',async e=>{
+  if(!holdsFiles(e))return;
+  e.preventDefault();e.stopPropagation();unmarkRows();
+  if(document.querySelector('dialog[open]'))return;
+  if(rec)return message('Stop recording first.');
+  const files=[...e.dataTransfer.files],row=fileRow(e);
+  // Save can write to the same file afterwards. This must be asked for before anything waits.
+  const handled=[...e.dataTransfer.items].find(i=>i.kind==='file')?.getAsFileSystemHandle?.();
+  if(row)selectTrack(Number(row.dataset.track));
+  const midis=files.filter(f=>/\.(mid|midi|smf|rmi|kar)$/i.test(f.name));
+  if(midis.length){for(const file of midis)await openMidiFile(file);return;}
+  if(!/\.(rson|son|json)$/i.test(files[0]?.name||''))return message('Drop a reCreator song, a .SON or a MIDI file.');
+  openAny(files[0],await Promise.resolve(handled).catch(()=>null)||null);
+},true);
 $('openSong').onclick=async()=>{
   if(!window.showOpenFilePicker)return $('songFile').click();
   let handle;
