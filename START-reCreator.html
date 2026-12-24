@@ -625,6 +625,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .lane-name{grid-column:1/3;min-height:0;height:18px;line-height:1.1;border:0;background:none;box-shadow:none;padding:1px 2px;text-align:left;font-size:13px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}
 .lane-note{font-size:11px;color:var(--dim);padding-left:2px}
 .lane-grid{height:18px;min-height:0;font-size:11px;padding:0 2px}
+.lane-size{position:absolute;left:0;right:0;bottom:-3px;height:6px;cursor:ns-resize;z-index:1;touch-action:none}
+#hyperNames.low .lane-head{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto;padding-block:0;align-items:center}
+#hyperNames.low .lane-name{grid-column:auto}
+#hyperNames.low .lane-note{max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lane-head.tied::before,.lane-head.tied-up::before{content:"";position:absolute;left:4px;width:4px;top:0;bottom:0;border:solid var(--amber);border-width:0 0 0 3px}
 .lane-head.tied:not(.tied-up)::before{top:30%}
 .lane-head.tied-up:not(.tied)::before{bottom:30%}
@@ -672,7 +676,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v82</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v83</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="notesButton" title="Notes about this song, saved with it (Alt N)">Notes</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
       <div class="status-cell tempo-cell"><input id="tempo" inputmode="decimal" value="104" aria-label="Tempo in BPM"><button id="tempoOpen" class="studio-button" title="Tempo changes in the song, and fitting a part to a time">EDIT</button><span class="eyebrow">BPM</span><span class="eyebrow" id="tempoSummary">TEMPO</span></div>
@@ -2045,7 +2049,7 @@ function layHyperSets(song, sets = [], keyNames = {}) {
         if (!played.has(lane.key) || lanes.some(l => l.key === lane.key)) return;
         // Joined only to the lane that stood below it.
         const {tied, ...rest} = lane, below = set.lanes[i + 1];
-        lanes.push(tied && below?.tied && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
+        lanes.push(tied && below && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
       });
     for (const {pitch} of keys) if (keyNames[pitch] && !lanes.some(l => l.key === `note:${pitch}`)) lanes.push({key: `note:${pitch}`, name: keyNames[pitch]});
     if (lanes.length) (song.lanes ||= {})[channelKey(track.port, track.channel)] = {split: true, list: lanes};
@@ -3029,6 +3033,8 @@ function readHyperSets(data, at) {
       if (r[3]) lane.tied = true;
       lanes.push(lane);
     }
+    // HHAT marks every member of a group. Here a lane is joined to the one below it.
+    lanes.forEach((lane, i) => { if (!lanes[i + 1]?.tied) delete lane.tied; });
     if (lanes.length) sets.push({number: set + 1, lanes});
   }
   return sets;
@@ -9403,18 +9409,29 @@ function laneBeams(held,lane,index){
   });
   return out.join('');
 }
+// The height of a lane belongs to the screen and not to the song.
+const LANE_STORE='recreator.laneHeight',LANE_HEIGHT=30,LANE_LOW=24,LANE_HIGH=200;
+let laneHeightNow=LANE_HEIGHT,laneSizing=null;
+try{laneHeightNow=clamp(Number(localStorage.getItem(LANE_STORE))||LANE_HEIGHT,LANE_LOW,LANE_HIGH);}catch{/* no storage: the usual height */}
+// `y` is a place among the lanes that stays where it is on the screen.
+function setLaneHeight(value,y=0){
+  const next=clamp(Math.round(value),LANE_LOW,LANE_HIGH),old=laneHeightNow;if(next===old)return;
+  laneHeightNow=next;try{localStorage.setItem(LANE_STORE,String(next));}catch{/* kept until the page closes */}
+  renderHyper();$('hyper').scrollTop+=y*(next/old-1);
+}
 function renderHyper(){
   const p=currentPattern(),track=currentTrack(),song=state.song,tickEnd=editorTicks(song,p),lanes=lanesOf(song,track),split=splitsNotes(song,track);
-  const area=$('hyper'),scale=.3*state.zoom,width=Math.ceil(tickEnd*scale),free=area.clientHeight-22;
-  const laneHeight=clamp(Math.floor(free/Math.max(1,lanes.length))||0,46,110),height=lanes.length*laneHeight;
+  const scale=.3*state.zoom,width=Math.ceil(tickEnd*scale);
+  const laneHeight=laneHeightNow,height=lanes.length*laneHeight;
   hyperSpec={lanes,scale,width,laneHeight,height,tickEnd};
   $('eachNote').setAttribute('aria-pressed',String(split));
+  $('hyperNames').classList.toggle('low',laneHeight<44);
   $('hyperNames').innerHTML=lanes.map((lane,i)=>{
     const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
     return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
       `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
-      `<span class="lane-note">${name===note?'':esc(note)}${lanePlays(track,lane)}</span>`+
-      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select></div>`;
+      `<span class="lane-note" title="${esc(note+lanePlays(track,lane))}">${name===note?'':esc(note)}${lanePlays(track,lane)}</span>`+
+      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select><span class="lane-size" title="Drag for the height of the lanes, or Ctrl and the wheel here. Double-click: as usual"></span></div>`;
   }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
   const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
   for(let tick=0;tick<tickEnd;tick+=beat){
@@ -9534,6 +9551,9 @@ window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
 $('hyper').addEventListener('wheel',e=>{
   if(!e.ctrlKey&&!e.metaKey)return;
   e.preventDefault();if(stroke)return;
+  // Over the names, or with Shift, the lanes grow in height. Shift may turn the wheel sideways.
+  if(e.shiftKey||e.target.closest('#hyperNames'))
+    return setLaneHeight(laneHeightNow*((e.deltaY||e.deltaX)<0?1.15:1/1.15),e.clientY-$('hyperLanes').getBoundingClientRect().top);
   // The place under the pointer stays there.
   const area=$('hyper'),x=e.clientX-$('hyperLanes').getBoundingClientRect().left,old=hyperSpec.scale;
   setZoom(state.zoom*(e.deltaY<0?1.2:1/1.2));
@@ -9544,9 +9564,16 @@ $('hyper').addEventListener('wheel',e=>{
 // lane itself moves.
 const laneOfHead=el=>hyperSpec?.lanes.find(x=>x.key===el?.closest?.('[data-lane]')?.dataset.lane);
 $('hyperNames').addEventListener('pointerdown',e=>{
+  if(e.button===0&&e.target.closest('.lane-size')){
+    e.preventDefault();const i=[...$('hyperNames').children].indexOf(e.target.closest('[data-lane]'));
+    laneSizing={pointer:e.pointerId,y:e.clientY,height:laneHeightNow,count:i+1};return;}
   if(e.button!==0||!e.target.closest('.lane-name'))return;
   laneDrag={pointer:e.pointerId,lane:laneOfHead(e.target),y:e.clientY,moved:false,to:null};
 });
+// The edge follows the pointer, so further down in the list a little goes a long way.
+window.addEventListener('pointermove',e=>{if(laneSizing?.pointer===e.pointerId)setLaneHeight(laneSizing.height+(e.clientY-laneSizing.y)/laneSizing.count);});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{if(laneSizing?.pointer===e.pointerId)laneSizing=null;});
+$('hyperNames').addEventListener('dblclick',e=>{if(e.target.closest('.lane-size'))setLaneHeight(LANE_HEIGHT);});
 window.addEventListener('pointermove',e=>{
   if(laneDrag?.pointer!==e.pointerId)return;
   if(!laneDrag.moved&&Math.abs(e.clientY-laneDrag.y)<5)return;

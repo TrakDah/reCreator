@@ -3772,18 +3772,29 @@ function laneBeams(held,lane,index){
   });
   return out.join('');
 }
+// The height of a lane belongs to the screen and not to the song.
+const LANE_STORE='recreator.laneHeight',LANE_HEIGHT=30,LANE_LOW=24,LANE_HIGH=200;
+let laneHeightNow=LANE_HEIGHT,laneSizing=null;
+try{laneHeightNow=clamp(Number(localStorage.getItem(LANE_STORE))||LANE_HEIGHT,LANE_LOW,LANE_HIGH);}catch{/* no storage: the usual height */}
+// `y` is a place among the lanes that stays where it is on the screen.
+function setLaneHeight(value,y=0){
+  const next=clamp(Math.round(value),LANE_LOW,LANE_HIGH),old=laneHeightNow;if(next===old)return;
+  laneHeightNow=next;try{localStorage.setItem(LANE_STORE,String(next));}catch{/* kept until the page closes */}
+  renderHyper();$('hyper').scrollTop+=y*(next/old-1);
+}
 function renderHyper(){
   const p=currentPattern(),track=currentTrack(),song=state.song,tickEnd=editorTicks(song,p),lanes=lanesOf(song,track),split=splitsNotes(song,track);
-  const area=$('hyper'),scale=.3*state.zoom,width=Math.ceil(tickEnd*scale),free=area.clientHeight-22;
-  const laneHeight=clamp(Math.floor(free/Math.max(1,lanes.length))||0,46,110),height=lanes.length*laneHeight;
+  const scale=.3*state.zoom,width=Math.ceil(tickEnd*scale);
+  const laneHeight=laneHeightNow,height=lanes.length*laneHeight;
   hyperSpec={lanes,scale,width,laneHeight,height,tickEnd};
   $('eachNote').setAttribute('aria-pressed',String(split));
+  $('hyperNames').classList.toggle('low',laneHeight<44);
   $('hyperNames').innerHTML=lanes.map((lane,i)=>{
     const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
     return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
       `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
-      `<span class="lane-note">${name===note?'':esc(note)}${lanePlays(track,lane)}</span>`+
-      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select></div>`;
+      `<span class="lane-note" title="${esc(note+lanePlays(track,lane))}">${name===note?'':esc(note)}${lanePlays(track,lane)}</span>`+
+      `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select><span class="lane-size" title="Drag for the height of the lanes, or Ctrl and the wheel here. Double-click: as usual"></span></div>`;
   }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
   const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
   for(let tick=0;tick<tickEnd;tick+=beat){
@@ -3903,6 +3914,9 @@ window.addEventListener('blur',()=>{endStroke(true);endLaneDrag(true);});
 $('hyper').addEventListener('wheel',e=>{
   if(!e.ctrlKey&&!e.metaKey)return;
   e.preventDefault();if(stroke)return;
+  // Over the names, or with Shift, the lanes grow in height. Shift may turn the wheel sideways.
+  if(e.shiftKey||e.target.closest('#hyperNames'))
+    return setLaneHeight(laneHeightNow*((e.deltaY||e.deltaX)<0?1.15:1/1.15),e.clientY-$('hyperLanes').getBoundingClientRect().top);
   // The place under the pointer stays there.
   const area=$('hyper'),x=e.clientX-$('hyperLanes').getBoundingClientRect().left,old=hyperSpec.scale;
   setZoom(state.zoom*(e.deltaY<0?1.2:1/1.2));
@@ -3913,9 +3927,16 @@ $('hyper').addEventListener('wheel',e=>{
 // lane itself moves.
 const laneOfHead=el=>hyperSpec?.lanes.find(x=>x.key===el?.closest?.('[data-lane]')?.dataset.lane);
 $('hyperNames').addEventListener('pointerdown',e=>{
+  if(e.button===0&&e.target.closest('.lane-size')){
+    e.preventDefault();const i=[...$('hyperNames').children].indexOf(e.target.closest('[data-lane]'));
+    laneSizing={pointer:e.pointerId,y:e.clientY,height:laneHeightNow,count:i+1};return;}
   if(e.button!==0||!e.target.closest('.lane-name'))return;
   laneDrag={pointer:e.pointerId,lane:laneOfHead(e.target),y:e.clientY,moved:false,to:null};
 });
+// The edge follows the pointer, so further down in the list a little goes a long way.
+window.addEventListener('pointermove',e=>{if(laneSizing?.pointer===e.pointerId)setLaneHeight(laneSizing.height+(e.clientY-laneSizing.y)/laneSizing.count);});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{if(laneSizing?.pointer===e.pointerId)laneSizing=null;});
+$('hyperNames').addEventListener('dblclick',e=>{if(e.target.closest('.lane-size'))setLaneHeight(LANE_HEIGHT);});
 window.addEventListener('pointermove',e=>{
   if(laneDrag?.pointer!==e.pointerId)return;
   if(!laneDrag.moved&&Math.abs(e.clientY-laneDrag.y)<5)return;

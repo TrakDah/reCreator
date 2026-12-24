@@ -112,7 +112,7 @@ test('In the page: draw, wipe, cancel, undo, copy a lane',()=>{
   const p=open();p.$('newSong').click();p.$('viewHyper').click();
   assert.equal(p.$('matrixScroll').hidden,true);
   p.$('addLane').click();p.row('Whole drum kit').click();assert.equal(p.names().length,10);assert.equal(p.names()[9],'Kick');
-  const lanes=p.$('hyperLanes'),y=9*46+20,step=48*.3;
+  const lanes=p.$('hyperLanes'),y=9*30+13,step=48*.3;
   const stroke=(from,to,more={},end='pointerup')=>{p.mouse(lanes,'pointerdown',from,y,more);p.mouse(lanes,'pointermove',to,y,more);if(end)p.mouse(p.w,end,to,y,more);};
   stroke(1,step*3+2);assert.equal(p.beams(),4);assert.match(p.text(),/Kick: 4 added/);
   stroke(step+3,step+3,{button:2});assert.equal(p.beams(),3);
@@ -120,8 +120,19 @@ test('In the page: draw, wipe, cancel, undo, copy a lane',()=>{
   p.mouse(p.w,'pointerup',1,y);assert.equal(p.beams(),3);
   p.$('undo').click();assert.equal(p.beams(),4);
   const kick=[...p.w.document.querySelectorAll('.lane-name')][9];
-  p.mouse(kick,'pointerdown',5,y);p.mouse(p.w,'pointermove',5,8*46+23);p.mouse(p.w,'pointerup',5,8*46+23);
+  p.mouse(kick,'pointerdown',5,y);p.mouse(p.w,'pointermove',5,8*30+15);p.mouse(p.w,'pointerup',5,8*30+15);
   assert.match(p.text(),/4 copied from Kick to Snare/);assert.equal(p.beams(),8);
+});
+test('The lanes change height by their edge and by the wheel, and keep it',()=>{
+  const p=open();p.$('newSong').click();p.$('viewHyper').click();p.$('addLane').click();p.row('Whole drum kit').click();
+  const all=s=>[...p.w.document.querySelectorAll(s)],high=()=>parseInt(all('.lane-head')[0].style.height);assert.equal(high(),30);
+  const edge=all('.lane-size')[1];p.mouse(edge,'pointerdown',5,60);p.mouse(p.w,'pointermove',5,100);p.mouse(p.w,'pointerup',5,100);
+  assert.equal(high(),50);assert.equal(p.w.localStorage.getItem('recreator.laneHeight'),'50');
+  const wheel=(target,deltaY,more={})=>target.dispatchEvent(new p.w.WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY,ctrlKey:true,...more}));
+  wheel(all('.lane-name')[0],100);assert.equal(high(),43);wheel(p.$('hyperLanes'),-100,{shiftKey:true});assert.equal(high(),49);
+  const zoom=p.$('zoomLevel').value;wheel(p.$('hyperLanes'),-100);assert.equal(high(),49);assert.notEqual(p.$('zoomLevel').value,zoom);
+  for(let i=0;i<20;i++)wheel(all('.lane-name')[0],100);assert.equal(high(),24);
+  assert.equal(open({'recreator.laneHeight':'50'}).$('viewHyper').click(),undefined);
 });
 test('A click selects an event without changing it, and J switches',()=>{
   const p=open();const editor=p.$('eventWindow');

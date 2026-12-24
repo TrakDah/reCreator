@@ -149,7 +149,7 @@ export function layHyperSets(song, sets = [], keyNames = {}) {
         if (!played.has(lane.key) || lanes.some(l => l.key === lane.key)) return;
         // Joined only to the lane that stood below it.
         const {tied, ...rest} = lane, below = set.lanes[i + 1];
-        lanes.push(tied && below?.tied && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
+        lanes.push(tied && below && played.has(below.key) && !lanes.some(l => l.key === below.key) ? {...rest, tied} : rest);
       });
     for (const {pitch} of keys) if (keyNames[pitch] && !lanes.some(l => l.key === `note:${pitch}`)) lanes.push({key: `note:${pitch}`, name: keyNames[pitch]});
     if (lanes.length) (song.lanes ||= {})[channelKey(track.port, track.channel)] = {split: true, list: lanes};

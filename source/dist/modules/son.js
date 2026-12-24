@@ -88,6 +88,8 @@ function readHyperSets(data, at) {
       if (r[3]) lane.tied = true;
       lanes.push(lane);
     }
+    // HHAT marks every member of a group. Here a lane is joined to the one below it.
+    lanes.forEach((lane, i) => { if (!lanes[i + 1]?.tied) delete lane.tied; });
     if (lanes.length) sets.push({number: set + 1, lanes});
   }
   return sets;

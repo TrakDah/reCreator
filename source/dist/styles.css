@@ -617,6 +617,10 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .lane-name{grid-column:1/3;min-height:0;height:18px;line-height:1.1;border:0;background:none;box-shadow:none;padding:1px 2px;text-align:left;font-size:13px;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:none;cursor:grab}
 .lane-note{font-size:11px;color:var(--dim);padding-left:2px}
 .lane-grid{height:18px;min-height:0;font-size:11px;padding:0 2px}
+.lane-size{position:absolute;left:0;right:0;bottom:-3px;height:6px;cursor:ns-resize;z-index:1;touch-action:none}
+#hyperNames.low .lane-head{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto;padding-block:0;align-items:center}
+#hyperNames.low .lane-name{grid-column:auto}
+#hyperNames.low .lane-note{max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lane-head.tied::before,.lane-head.tied-up::before{content:"";position:absolute;left:4px;width:4px;top:0;bottom:0;border:solid var(--amber);border-width:0 0 0 3px}
 .lane-head.tied:not(.tied-up)::before{top:30%}
 .lane-head.tied-up:not(.tied)::before{bottom:30%}
