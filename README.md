@@ -1,20 +1,74 @@
+<div align="center">
+
 # reCreator
 
-A recreation of C-Lab's Creator/Notator sequencer for the Atari ST, without the notation parts. It runs in the browser and plays VSTs and hardware synths over MIDI.
+**C-Lab's Creator and Notator, back from the Atari ST. In your browser.**
 
-## Use it
+[**Download START-reCreator.html**](START-reCreator.html) · [What it does](#what-it-does) · [Your old songs](#your-old-songs) · [VSTs and synths](#vsts-and-synths)
 
-Download `START-reCreator.html` and open it in Chrome or Edge. Nothing needs installing.
+</div>
 
-- **Open SON** reads original Creator/Notator songs. **Save RSON** keeps an editable project; there is no autosave.
-- **MIDI STUDIO** connects ports A to F to MIDI devices. To play VSTs, use a virtual MIDI cable into a DAW or plugin host.
-- Channel names from a .SON are amber until you keep or change the name in MIDI STUDIO.
-- Live MIDI input, thru and recording work, including count-in, metronome, punch and cycle recording. KEYS plays from the computer keyboard.
-- Groove, SysEx and tempo changes inside a song are not implemented yet.
+![reCreator playing a song: Arrange, Pattern, Track and Transport, with the Event Editor below](docs/main.png)
 
-## Work on it
+Patterns, arrange chains, ghost tracks, grooves and the event list work the way your fingers remember. Notes go to your VSTs and hardware synths over MIDI, and your old .SON songs open too.
 
-The source is in `source/dist`. Node.js and Python 3 are needed for tests and packaging.
+It is one file. There is nothing to install and no account, and your songs stay on your computer.
+
+> **Work in progress.** The first beta is getting close. Keep copies of your songs, and tell us what breaks.
+
+## Start in a minute
+
+1. Open [START-reCreator.html](START-reCreator.html) here on GitHub and click **Download raw file**.
+2. Open the file in Chrome, Edge or Brave.
+3. Press **Space**. The demo plays on the built-in sounds.
+
+The **?** button explains the rest. The functions are on right-click, wherever you are.
+
+| | |
+|---|---|
+| **Windows** | Tested here |
+| **Mac and Linux** | Should work in Chrome, not tested yet |
+| **Safari** | Has no Web MIDI, so it cannot reach synths or VSTs |
+
+## What it does
+
+- **Arrange** four chains of patterns, as a list or on a timeline, with mutes, transpose, upbeat and cut for each entry.
+- **Tracks** with quantize, groove, delay, velocity, compress, loop and ghosts, all without touching the notes you played.
+- **Record** with count-in, punch, autodrop and cycle. Each time round is a layer that you can take away or put on its own track. Mutes and tempo changes can be recorded too.
+- **Edit** events in the list, the matrix or Hyper Edit, or by rules with Transform.
+- **Mix** with a fader for each channel, snapshots and recorded fader movements.
+- **Sync** as MIDI Clock master or slave.
+- **Save** as a project file, and import and export MIDI files.
+
+![Hyper Edit with a lane for each drum, below the event list](docs/hyper-edit.png)
+
+## Your old songs
+
+**Open** reads .SON songs and their .BON backups straight from a disk or an archive. Patterns, arrangement, ghosts, track settings, controllers and SysEx come along.
+
+Not read yet: grooves, tempo changes and mute events inside a song. Notation is left out. If something in a song could not be read, reCreator says what and where.
+
+**Do you have songs that use any of that?** They are just what we need to learn the last parts of the format.
+
+## VSTs and synths
+
+**MIDI STUDIO** connects ports A to F to your MIDI devices, with 16 channels on each. For VSTs, use a virtual MIDI cable into a DAW or plugin host. On Windows, [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) does it. On a Mac, the IAC Driver is already there.
+
+<details>
+<summary><b>What is not there</b></summary>
+
+- Notation and score printing
+- Soft Link and the Atari hardware extras
+- More than one time signature in a song
+- More than 16 tracks in a pattern
+- Macros
+
+</details>
+
+<details>
+<summary><b>For developers</b></summary>
+
+Plain JavaScript, without a framework. The source is in `source/dist`. Node.js and Python 3 are needed for tests and packaging.
 
 ```
 cd source
@@ -24,3 +78,9 @@ python3 scripts/package-local.py /path/to/output
 ```
 
 The last command builds `START-reCreator.html` from the source. Copy it to the top folder after a change.
+
+</details>
+
+---
+
+<sub>reCreator is an independent project, not connected to C-Lab or its successors. Creator and Notator are named only to say what it recreates.</sub>
