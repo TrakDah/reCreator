@@ -335,10 +335,13 @@ function heardTimes(track){
 function heardNotes(track=currentTrack()){
   // A ghost shows what it plays, greyed. The notes belong to its source.
   if(ghostSource(state.song,track))return resolvedEvents(state.song,track);
-  const times=heardTimes(track);
-  return times?track.events.map(n=>times.get(n.id)===n.tick||!times.has(n.id)?n:{...n,tick:times.get(n.id),playedAt:n.tick}):track.events;
+  const times=heardTimes(track),by=times&&grooveName(track);
+  return times?track.events.map(n=>times.get(n.id)===n.tick||!times.has(n.id)?n:{...n,tick:times.get(n.id),playedAt:n.tick,by}):track.events;
 }
 const heardNote=note=>note.type?note:heardNotes().find(n=>n.id===note.id)||note;
+// What moved it: only a groove shows in the colour of the note.
+const grooveName=track=>grooveOf(state.song,track)||hasLaneGrooves(track)?'GROOVE':'QUANTIZE';
+const grooved=n=>n.by==='GROOVE'?' grooved':'';
 const playedText=n=>n.playedAt===undefined?'':` \u00b7 played at ${formatPosition(state.song,n.playedAt,state.grid)}`;
 function renderEvents(){
   const p=currentPattern(),t=currentTrack(),note=currentNote(),song=state.song;
@@ -364,7 +367,7 @@ function renderEvents(){
   $('eventRows').innerHTML=rows.length?rows.map(n=>{
     const pos=positionParts(song,n.tick,state.grid);
     if(n.type)return controlRow(n,pos,t);
-    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
+    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${grooved(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td>${t.channel+1}</td><td data-edit="d1"><b>${noteName(n.pitch)}</b></td><td data-edit="d2">${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
   }).join(''):'<tr class="empty-events"><td colspan="10">Nothing in this track.<br>Shift-click the matrix to add a note.</td></tr>';
   $('eventListScroll').scrollTop=scroll;
   $('deleteNote').disabled=!selection.size;
@@ -416,7 +419,7 @@ function renderMatrix(){
   for(const n of shown)content.push(`<rect class="matrix-room" data-matrix-room="${n.id}" ${box(noteBoxes(n).room)}/>`);
   for(const n of shown){
     const b=noteBoxes(n),picked=selection.has(n.id);
-    content.push(`<rect class="matrix-note ${picked?'selected':''}" data-matrix-note="${n.id}" data-picked="${picked?1:0}" ${box(b.note)}><title>${noteName(n.pitch)} · vel ${n.velocity} · ${(n.length/PPQ).toFixed(2)} quarter notes${playedText(n)}</title></rect>`);
+    content.push(`<rect class="matrix-note ${picked?'selected':''}${grooved(n)}" data-matrix-note="${n.id}" data-picked="${picked?1:0}" ${box(b.note)}><title>${noteName(n.pitch)} · vel ${n.velocity} · ${(n.length/PPQ).toFixed(2)} quarter notes${playedText(n)}</title></rect>`);
     content.push(`<rect class="matrix-grip" data-matrix-resize="${n.id}" ${box(b.grip)}/>`);
   }
   content.push('<rect id="matrixMarquee" class="matrix-marquee" x="0" y="0" width="0" height="0" visibility="hidden"/>');
@@ -427,7 +430,7 @@ function renderMatrix(){
     for(const n of heard){
       const y=n.tick*scale;
       content.push(`<rect class="velocity-hit" data-velocity-note="${n.id}" x="${label}" y="${y-5}" width="${width-label}" height="14"/>`);
-      content.push(`<rect data-velocity-note="${n.id}" class="matrix-note ${selection.has(n.id)?'selected':''}" x="${label}" y="${y-2}" width="${Math.max(1,n.velocity/127*(width-label))}" height="7"><title>Velocity ${n.velocity}</title></rect>`);
+      content.push(`<rect data-velocity-note="${n.id}" class="matrix-note ${selection.has(n.id)?'selected':''}${grooved(n)}" x="${label}" y="${y-2}" width="${Math.max(1,n.velocity/127*(width-label))}" height="7"><title>Velocity ${n.velocity}</title></rect>`);
     }
   }
   $('lowerHeading').textContent=state.lowerView==='matrix'?'MATRIX':'VELOCITY 0–127';
@@ -3410,7 +3413,7 @@ function commitEvents(label,before,after){
   // QUANTIZE or GROOVE may want it somewhere else than where it was put.
   const at=after.findIndex(n=>n.id===state.noteId&&!n.type),put=after[at],now=put&&currentNote()&&heardNote(currentNote());
   if(now&&put.tick!==before[at].tick&&now.tick!==put.tick)
-    message(`${label} ${grooveOf(state.song,currentTrack())||hasLaneGrooves(currentTrack())?'GROOVE':'QUANTIZE'} puts it at ${formatPosition(state.song,now.tick,state.grid)}.`);
+    message(`${label} ${grooveName(currentTrack())} puts it at ${formatPosition(state.song,now.tick,state.grid)}.`);
   revealSelectedRow();
 }
 function commitLengths(held,after){
@@ -3642,7 +3645,7 @@ $('matrix').addEventListener('pointerup',e=>{
   if(!e.altKey)return commitEvents(many?`${many} moved.`:'Note moved.',drag.held,drag.pending);
   if(sameEvents(drag.held,drag.pending))return renderEvents();
   change(many?`${many} copied.`:'Note copied.',()=>{
-    const ids=pasteEvents(currentTrack(),drag.pending.map(({playedAt,...n})=>n),0);
+    const ids=pasteEvents(currentTrack(),drag.pending.map(({playedAt,by,...n})=>n),0);
     selection=new Set(ids);state.noteId=ids[0];
   });
   revealSelectedRow();
@@ -4288,7 +4291,7 @@ function laneBeams(held,lane,index){
     const tall=Math.max(2,valueOf(n)/127*room),y=top+h-3-tall;
     // A controller stays where it is until the next one, so its level is drawn on.
     if(continuous(lane.key))out.push(`<rect class="beam-hold" x="${x}" y="${y}" width="${Math.max(1,gap)}" height="${tall}"/>`);
-    out.push(`<rect class="beam${selection.has(n.id)?' selected':''}" data-beam="${n.id}" x="${x}" y="${y}" width="${Math.max(2,Math.min(wide,gap-1))}" height="${tall}"/>`);
+    out.push(`<rect class="beam${selection.has(n.id)?' selected':''}${grooved(n)}" data-beam="${n.id}" x="${x}" y="${y}" width="${Math.max(2,Math.min(wide,gap-1))}" height="${tall}"/>`);
   });
   return out.join('');
 }
@@ -4444,7 +4447,7 @@ const heardContents=(track=currentTrack())=>({controls:ghostSource(state.song,tr
 // Notes that a stroke left where they were heard go back to where they were played.
 function asPlayed(start,held){
   const was=new Map(start.events.filter(n=>n.playedAt!==undefined).map(n=>[n.id,n]));
-  return {...held,events:held.events.map(({playedAt,...n})=>was.get(n.id)?.tick===n.tick?{...n,tick:was.get(n.id).playedAt}:n)};
+  return {...held,events:held.events.map(({playedAt,by,...n})=>was.get(n.id)?.tick===n.tick?{...n,tick:was.get(n.id).playedAt}:n)};
 }
 function writeLanes(held){const track=currentTrack();track.events=held.events;if(held.controls.length||track.controls)track.controls=held.controls;}
 window.addEventListener('pointerup',e=>{if(stroke?.pointer===e.pointerId)endStroke();});

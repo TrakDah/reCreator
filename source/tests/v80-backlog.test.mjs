@@ -229,6 +229,7 @@ test('The editor shows notes where QUANTIZE and GROOVE put them, and a ghost wha
   type(1,4,'31');const raw=place(1);assert.match(raw,/ 31$/);
   pick('trackGroove','16 F');const heard=place(1);assert.notEqual(heard,raw);
   assert.match(cells(1)[0].closest('tr').title,/Played at/);
+  assert.ok(cells(1)[0].closest('.grooved'));assert.ok(!cells(0)[0].closest('.grooved'),'one that stays keeps its colour');
   // A new pitch leaves the time alone, so without the groove the note is where it was.
   type(1,7,'C4');assert.equal(place(1),heard);pick('trackGroove','');assert.equal(place(1),raw);
   // A new place is a new place.
