@@ -422,7 +422,7 @@ function startPlayback(){
   if(rec?.recorder.capturing&&!rec.window)return dropOut();
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
   if(following()&&!syncIn.running)return message(clockText());
-  played.length=0;
+  played.length=0;midiOut.startOver();
   engine.seek(startPosition());
   if(engine.playing)return message('Restarted.');
   return togglePlay();
@@ -445,6 +445,8 @@ async function togglePlay(){
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
   if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
+  // From the very beginning the space bar is a START too.
+  if(engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
@@ -1196,7 +1198,7 @@ syncIn.onstart=async(tick,ms,bpm)=>{
   engine.follow(null);engine.outside=bpm||engine.outside||bpmAt(state.song,tick);
   engine.startAt=ms;engine.position=tick;
   if(again){const clear=state.armed==='clear';return record({clear,countIn:false,from:tick});}
-  played.length=0;state.starting=true;
+  played.length=0;midiOut.startOver();state.starting=true;
   try{await engine.play(state.song,playbackOptions());message(`Started by ${syncIn.input?.name}.`);}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 };
@@ -1334,7 +1336,7 @@ async function record({clear=true,countIn=true,from=null}={}){
   if(state.autodrop&&!engine.loop&&start>=right)return message('AUTODROP: the right locator is before this position.');
   // RECORD goes in at once and AUTODROP takes it out; START waits for LEFT.
   const window=state.autodrop?{from:clear?start:left,to:right,lead}:null;
-  state.starting=true;state.armed=false;played.length=0;playing.clear();renderTransport();
+  state.starting=true;state.armed=false;played.length=0;midiOut.startOver();playing.clear();renderTransport();
   try{
     await engine.unlock().catch(error=>{if(!engine.sink)throw error;});
     openRecording({clear,window,offset:place.offset});

@@ -10,13 +10,15 @@ import {controlBytes} from './model.js';
 
 export const DRUM_CHANNEL = 9;
 const PROGRAM_LEAD = 8; // ms
+// How late notes came back: the extremes, and how many at each tenth of a ms.
+const noFigures = () => ({ count: 0, least: Infinity, most: -Infinity, steps: new Map() });
 
 export class MidiOut {
   constructor() {
     this.access = null;
     this.port = null;          // the one device, when every port shares it
     this.routes = new Map();   // 'A'..'F' -> device, when ports have their own
-    this.sent = {};            // 'A'..'F' -> notes sent since the last routing
+    this.sent = {};            // 'A'..'F' -> notes sent since START
     this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
     this.onports = () => {};
@@ -95,17 +97,23 @@ export class MidiOut {
     for (const device of this.devices()) {
       const input = Array.from(this.access.inputs?.values() || []).find(p => p.name === device.name);
       if (!input || !input.addEventListener) continue;
-      const back = { input, waiting: [], late: [], count: 0 };
+      const back = { input, waiting: [], ...noFigures() };
       back.heard = event => {
         const [status, pitch, velocity] = event.data;
         if ((status & 0xf0) !== 0x90 || !velocity) return;
         const key = (status & 15) << 7 | pitch;
-        const found = back.waiting.findIndex(w => w.key === key);
-        if (found < 0) return;
-        const [{ at }] = back.waiting.splice(found, 1);
+        // The nearest note of its key. One that got lost is not to be taken for a
+        // very late one, nor the last of the run before for a very early one.
+        const away = w => Math.abs(event.timeStamp - w.at);
+        let found = null;
+        for (const w of back.waiting) if (w.key === key && (!found || away(w) < away(found))) found = w;
+        if (!found || event.timeStamp < found.at - 20) return;
+        back.waiting = back.waiting.filter(w => w.key !== key || w.at > found.at);
+        const late = event.timeStamp - found.at, step = Math.round(late * 10);
         back.count += 1;
-        back.late.push(event.timeStamp - at);
-        if (back.late.length > 200) back.late.shift();
+        back.least = Math.min(back.least, late);
+        back.most = Math.max(back.most, late);
+        back.steps.set(step, (back.steps.get(step) || 0) + 1);
       };
       input.addEventListener('midimessage', back.heard);
       if (input.open) Promise.resolve(input.open()).catch(() => {});
@@ -116,11 +124,24 @@ export class MidiOut {
   // For one port letter: notes sent, notes heard back, and how unevenly.
   flow(letter) {
     const back = this.returns.get(this.deviceFor(letter));
-    const late = back ? back.late.slice().sort((a, b) => a - b) : [];
-    const middle = late[late.length >> 1];
+    let middle = null;
+    if (back?.count) {
+      let left = back.count >> 1;
+      for (const [step, count] of [...back.steps].sort((a, b) => a[0] - b[0])) {
+        if (left < count) { middle = step / 10; break; }
+        left -= count;
+      }
+    }
     return { sent: this.sent[letter] || 0, measured: Boolean(back), back: back ? back.count : 0,
-      delay: late.length ? middle : null,
-      uneven: late.length ? Math.max(late[late.length - 1] - middle, middle - late[0]) : null };
+      delay: middle,
+      uneven: middle === null ? null : Math.max(back.most - middle, middle - back.least, 0) };
+  }
+
+  // START counts from nothing, so the figures are those of the whole run. They stay
+  // after STOP, to be read, and CONT adds to them.
+  startOver() {
+    this.sent = {};
+    for (const back of this.returns.values()) Object.assign(back, { waiting: [] }, noFigures());
   }
 
   deviceFor(letter) { return this.routes.get(letter || 'A') || this.port; }

@@ -659,7 +659,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v71</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v72</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button><button id="resetDemo">Reset demo</button><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSon" title="Read an Atari Creator/Notator .SON file">Open SON</button><input type="file" id="sonFile" accept=".SON,.son" hidden><button id="openRson">Open RSON</button><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><input id="rsonFile" type="file" accept=".rson,application/json" hidden><button id="exportMidi" class="export-button">MIDI ↓</button><button id="timingButton" title="Measure MIDI timing">TIMING</button><button id="helpButton" aria-label="Show shortcuts and help">?</button></div></nav>
     <div class="statusbar">
       <div class="status-cell"><span class="eyebrow">MODE</span><div class="segmented" role="group" aria-label="Playback mode"><button id="scopeArrange" class="active" aria-pressed="true">Arrange</button><button id="scopePattern" aria-pressed="false">Pattern</button></div></div>
       <div class="status-cell"><span class="eyebrow">SYNC</span><strong class="fixed-value" id="syncMode">INTERNAL</strong></div><div class="status-cell"><button id="openStudio" class="studio-button" title="Ports, devices and channel names">MIDI STUDIO</button><span class="eyebrow" id="studioSummary">BUILT-IN SYNTH</span></div>
@@ -2286,13 +2286,15 @@ const {controlBytes} = modules["model"];
 
 const DRUM_CHANNEL = 9;
 const PROGRAM_LEAD = 8; // ms
+// How late notes came back: the extremes, and how many at each tenth of a ms.
+const noFigures = () => ({ count: 0, least: Infinity, most: -Infinity, steps: new Map() });
 
 class MidiOut {
   constructor() {
     this.access = null;
     this.port = null;          // the one device, when every port shares it
     this.routes = new Map();   // 'A'..'F' -> device, when ports have their own
-    this.sent = {};            // 'A'..'F' -> notes sent since the last routing
+    this.sent = {};            // 'A'..'F' -> notes sent since START
     this.returns = new Map();  // device -> what a loopback cable echoes back
     this.programs = new Map(); // device -> channel -> last program sent
     this.onports = () => {};
@@ -2371,17 +2373,23 @@ class MidiOut {
     for (const device of this.devices()) {
       const input = Array.from(this.access.inputs?.values() || []).find(p => p.name === device.name);
       if (!input || !input.addEventListener) continue;
-      const back = { input, waiting: [], late: [], count: 0 };
+      const back = { input, waiting: [], ...noFigures() };
       back.heard = event => {
         const [status, pitch, velocity] = event.data;
         if ((status & 0xf0) !== 0x90 || !velocity) return;
         const key = (status & 15) << 7 | pitch;
-        const found = back.waiting.findIndex(w => w.key === key);
-        if (found < 0) return;
-        const [{ at }] = back.waiting.splice(found, 1);
+        // The nearest note of its key. One that got lost is not to be taken for a
+        // very late one, nor the last of the run before for a very early one.
+        const away = w => Math.abs(event.timeStamp - w.at);
+        let found = null;
+        for (const w of back.waiting) if (w.key === key && (!found || away(w) < away(found))) found = w;
+        if (!found || event.timeStamp < found.at - 20) return;
+        back.waiting = back.waiting.filter(w => w.key !== key || w.at > found.at);
+        const late = event.timeStamp - found.at, step = Math.round(late * 10);
         back.count += 1;
-        back.late.push(event.timeStamp - at);
-        if (back.late.length > 200) back.late.shift();
+        back.least = Math.min(back.least, late);
+        back.most = Math.max(back.most, late);
+        back.steps.set(step, (back.steps.get(step) || 0) + 1);
       };
       input.addEventListener('midimessage', back.heard);
       if (input.open) Promise.resolve(input.open()).catch(() => {});
@@ -2392,11 +2400,24 @@ class MidiOut {
   // For one port letter: notes sent, notes heard back, and how unevenly.
   flow(letter) {
     const back = this.returns.get(this.deviceFor(letter));
-    const late = back ? back.late.slice().sort((a, b) => a - b) : [];
-    const middle = late[late.length >> 1];
+    let middle = null;
+    if (back?.count) {
+      let left = back.count >> 1;
+      for (const [step, count] of [...back.steps].sort((a, b) => a[0] - b[0])) {
+        if (left < count) { middle = step / 10; break; }
+        left -= count;
+      }
+    }
     return { sent: this.sent[letter] || 0, measured: Boolean(back), back: back ? back.count : 0,
-      delay: late.length ? middle : null,
-      uneven: late.length ? Math.max(late[late.length - 1] - middle, middle - late[0]) : null };
+      delay: middle,
+      uneven: middle === null ? null : Math.max(back.most - middle, middle - back.least, 0) };
+  }
+
+  // START counts from nothing, so the figures are those of the whole run. They stay
+  // after STOP, to be read, and CONT adds to them.
+  startOver() {
+    this.sent = {};
+    for (const back of this.returns.values()) Object.assign(back, { waiting: [] }, noFigures());
   }
 
   deviceFor(letter) { return this.routes.get(letter || 'A') || this.port; }
@@ -5747,7 +5768,7 @@ function startPlayback(){
   if(rec?.recorder.capturing&&!rec.window)return dropOut();
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop)});
   if(following()&&!syncIn.running)return message(clockText());
-  played.length=0;
+  played.length=0;midiOut.startOver();
   engine.seek(startPosition());
   if(engine.playing)return message('Restarted.');
   return togglePlay();
@@ -5770,6 +5791,8 @@ async function togglePlay(){
   if(engine.playing){engine.pause();message('Paused. CONT resumes from here.');return;}
   if(following()&&!syncIn.running)return message(clockText());
   if(state.armed||state.autodrop)return record({clear:false,countIn:Boolean(state.autodrop&&engine.loop),from:engine.getPosition()});
+  // From the very beginning the space bar is a START too.
+  if(engine.getPosition()<=(engine.timeline.start||0))midiOut.startOver();
   played.length=0;
   if(prefs.clickPlay)engine.unlock().catch(()=>{});
   state.starting=true;renderTransport();
@@ -6521,7 +6544,7 @@ syncIn.onstart=async(tick,ms,bpm)=>{
   engine.follow(null);engine.outside=bpm||engine.outside||bpmAt(state.song,tick);
   engine.startAt=ms;engine.position=tick;
   if(again){const clear=state.armed==='clear';return record({clear,countIn:false,from:tick});}
-  played.length=0;state.starting=true;
+  played.length=0;midiOut.startOver();state.starting=true;
   try{await engine.play(state.song,playbackOptions());message(`Started by ${syncIn.input?.name}.`);}
   catch(e){message(e.message);}finally{state.starting=false;renderTransport();}
 };
@@ -6659,7 +6682,7 @@ async function record({clear=true,countIn=true,from=null}={}){
   if(state.autodrop&&!engine.loop&&start>=right)return message('AUTODROP: the right locator is before this position.');
   // RECORD goes in at once and AUTODROP takes it out; START waits for LEFT.
   const window=state.autodrop?{from:clear?start:left,to:right,lead}:null;
-  state.starting=true;state.armed=false;played.length=0;playing.clear();renderTransport();
+  state.starting=true;state.armed=false;played.length=0;midiOut.startOver();playing.clear();renderTransport();
   try{
     await engine.unlock().catch(error=>{if(!engine.sink)throw error;});
     openRecording({clear,window,offset:place.offset});
