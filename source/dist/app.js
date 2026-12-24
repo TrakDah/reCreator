@@ -167,6 +167,7 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
   // What was clicked stays under the pointer; the other view comes to it.
   if(!inMatrix)revealInMatrix(id);
   renderEvents();revealSelectedRow();if(!inMatrix)revealInMatrix(id);
+  if(stepping&&currentNote())stepTo(currentNote().tick);
   if(audition&&!engine.playing){const n=currentNote(),t=currentTrack();if(n)sound(n.pitch+t.transpose,n.velocity+t.velocityOffset,n.length,t.instrument);}
 }
 // Bring a note into the matrix: other octaves if need be, then its place in time.
@@ -450,6 +451,7 @@ function renderMatrix(){
   }
   content.push('<rect id="matrixMarquee" class="matrix-marquee" x="0" y="0" width="0" height="0" visibility="hidden"/>');
   content.push(`<line id="matrixPlayhead" class="matrix-playhead" x1="${label}" x2="${width}" y1="0" y2="0" visibility="hidden"/>`);
+  content.push(`<line id="matrixStep" class="matrix-step" x1="${label}" x2="${width}" visibility="hidden"/>`);
   $('lowerHeading').textContent='MATRIX';$('lowestC').disabled=false;$('keyboard').style.display='block';
   const scroll=$('matrixScroll').scrollTop,svg=$('matrix');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('height',String(height));svg.setAttribute('preserveAspectRatio','none');svg.innerHTML=content.join('');renderLevels(heard);$('matrixScroll').scrollTop=scroll;
   const keys=[`<rect width="${width}" height="30" fill="#d0d8c8"/>`];
@@ -458,7 +460,7 @@ function renderMatrix(){
     keys.push(`<rect data-key="${pitch}" x="${x}" width="${cell}" height="${black?20:29}" fill="${black?'#303d33':'#fafbf4'}" stroke="#85927d" stroke-width=".5"><title>${noteName(pitch)}</title></rect>`);
     if(pitch%12===0)keys.push(`<text x="${x+1}" y="27" font-family="monospace" font-size="10" fill="#435a40">C${Math.floor(pitch/12)-2}</text>`);
   }
-  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();$('matrixRange').textContent=`${noteName(min)}–${noteName(max)}`;
+  $('keyboard').setAttribute('viewBox',`0 0 ${width} 30`);$('keyboard').setAttribute('preserveAspectRatio','none');$('keyboard').innerHTML=keys.join('');markKey();drawStep();$('matrixRange').textContent=`${noteName(min)}–${noteName(max)}`;
 }
 const locatorText=tick=>{const p=position(state.song,tick);return `${barText(p.bar)} ${room(p.beat,String(state.song.beatsPerBar).length)}`;};
 function renderTransport(){
@@ -1369,6 +1371,7 @@ function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);he
 const heldKeys=new Map();
 function playedNote(e){
   endRinging(e.key);
+  if(stepping&&!engine.playing)stepNote(e);
   if(e.on)heldKeys.set(e.key,e.pitch);else heldKeys.delete(e.key);
   markKey();
   const notes=e.on&&(prefs.thru||e.screen)?liveTracks().map(({track,delay})=>({note:liveNote(track,e.pitch,e.velocity),delay})).filter(x=>x.note):[];
@@ -1615,7 +1618,7 @@ function renderRecord(){
   const show=(id,pressed)=>$(id).setAttribute('aria-pressed',String(Boolean(pressed)));
   show('record',on);$('record').classList.toggle('recording',on);$('record').classList.toggle('armed',Boolean(state.armed));
   show('drop',on||state.armed);show('punch',state.punch);show('autodrop',state.autodrop);
-  show('midiThru',prefs.thru);show('keysPiano',state.keys);
+  show('midiThru',prefs.thru);show('keysPiano',state.keys);show('stepInput',stepping);
 }
 function drawRecordSetup(){
   const busy=busyCables(),others=otherCables(),names=[...new Set(midiOut.inputs().map(i=>i.name))];
@@ -1650,6 +1653,91 @@ $('studioRecording').addEventListener('change',e=>{
   else if(e.target.id==='recClickNote')prefs.clickNote=noteNumber(value)??prefs.clickNote;
   savePrefs();bindInput();drawRecordSetup();
 });
+// STEP, the manual 9-14: with the music stopped, what is played goes in one step at a
+// time. A step is one line of the grid, and a chord is one step: it is left when its last
+// key comes up. `done` holds the steps taken, so that they can be taken back.
+let stepping=null;
+const stepText=()=>`Next at ${formatPosition(state.song,stepping.at,state.grid)}.`;
+const stepOn=(tick,steps=1)=>(Math.floor(tick/state.grid)+steps)*state.grid;
+const freshSteps=at=>({track:state.trackId,pattern:state.patternId,at,held:new Set(),done:[],undone:[]});
+function toggleStep(){
+  if(stepping){stepping=null;render();return message('STEP is off.');}
+  if(rec)return message('Stop recording first.');
+  if(isGhost())return message(ghostText);
+  if(engine.playing)engine.pause();
+  if(!state.editor){state.editor=true;showEditor();}
+  const from=[currentNote(),...currentTrack().events].find(n=>n&&selection.has(n.id));
+  stepping=freshSteps(from?.tick??0);render();showStep();
+  message(`STEP: play a note or a chord${state.keys||hearing.length?'':' on the keys under the matrix, or turn on KEYS'}. Tab is a rest, or makes held notes longer. Backspace takes back.`);
+}
+$('stepInput').onclick=toggleStep;
+// Another track begins from its start. UNDO and DELETE take the place back with the notes.
+function followSteps(){
+  if(stepping.track!==state.trackId||stepping.pattern!==state.patternId)stepping=freshSteps(0);
+  const there=step=>step.ids.some(id=>currentTrack().events.some(n=>n.id===id)),{done,undone}=stepping;
+  while(done.length&&done.at(-1).ids.length&&!there(done.at(-1))){undone.push(done.pop());stepping.at=undone.at(-1).at;stepping.held.clear();}
+  while(undone.length&&there(undone.at(-1))){done.push(undone.pop());stepping.at=done.at(-1).to;}
+}
+function stepTo(at){if(stepping){stepping=freshSteps(Math.max(0,at));drawStep();}}
+function takeStep(ids,to){
+  stepping.done.push({at:stepping.at,to,ids});stepping.undone=[];stepping.at=to;
+}
+function stepNote(e){
+  followSteps();
+  const {held,at}=stepping;
+  if(!e.on){
+    // The place moves on when the hand is off the keys.
+    if(!held.delete(e.key)||held.size)return;
+    const {ids,steps}=stepping.chord;takeStep(ids,stepOn(at,steps));drawStep();showStep();return;
+  }
+  if(isGhost())return message(ghostText);
+  if(!held.size)stepping.chord={ids:[],steps:1};
+  const chord=stepping.chord,joined=chord.ids.length>0,note={id:uid('note'),pitch:e.pitch,tick:at,length:justShort(stepOn(at,chord.steps)-at),velocity:e.velocity};
+  held.add(e.key);
+  change(`${noteName(e.pitch)} at ${formatPosition(state.song,at,state.grid)}.`,()=>{
+    const track=currentTrack();
+    // The same key at the same place is played anew rather than doubled.
+    track.events=[...track.events.filter(n=>n.tick!==at||n.pitch!==e.pitch),note].sort((a,b)=>a.tick-b.tick);
+    chord.ids.push(note.id);if(!track.name)initName(track);
+    state.noteId=note.id;selection=new Set(chord.ids);
+  },joined,true);
+  revealInMatrix(note.id);revealSelectedRow();
+}
+function stepRest(){
+  followSteps();
+  if(!stepping.held.size){takeStep([],stepOn(stepping.at));drawStep();showStep();return message(`Rest. ${stepText()}`);}
+  const {chord,at}=stepping,length=justShort(stepOn(at,chord.steps+=1)-at);
+  change(`Held for ${chord.steps} steps.`,()=>{for(const n of currentTrack().events)if(chord.ids.includes(n.id))n.length=length;},true,true);
+}
+function stepBack(){
+  followSteps();
+  if(stepping.held.size)return;
+  const last=stepping.done.at(-1);
+  if(!last)return message('No step to take back.');
+  if(last.ids.length)change('Step taken back.',()=>{
+    currentTrack().events=currentTrack().events.filter(n=>!last.ids.includes(n.id));selection=new Set();state.noteId=null;},false,true);
+  else{stepping.done.pop();stepping.at=last.at;drawStep();message('Rest taken back.');}
+  showStep();
+}
+// Where the next step goes, as a line across the matrix.
+function drawStep(){
+  const line=$('matrixStep');if(!line||!matrixSpec)return;
+  if(stepping)followSteps();
+  line.setAttribute('visibility',stepping?'visible':'hidden');
+  if(stepping)for(const y of ['y1','y2'])line.setAttribute(y,String(stepping.at*matrixSpec.scale));
+}
+function showStep(){
+  if(!stepping||!matrixSpec||state.lowerView==='hyper')return;
+  const area=$('matrixScroll'),y=stepping.at*matrixSpec.scale;
+  if(y<area.scrollTop||y>area.scrollTop+area.clientHeight-45)area.scrollTop=Math.max(0,y-area.clientHeight/2);
+}
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,select,textarea,.ask-menu')||document.querySelector('dialog[open]'))return;
+  const run=e.code==='KeyK'&&e.shiftKey?toggleStep:!stepping||engine.playing||e.shiftKey?null:e.key==='Tab'?stepRest:e.key==='Backspace'?stepBack:null;
+  if(!run)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat||run!==toggleStep)run();
+},true);
 // KEYS turns the letters into a piano. While it is on they are not shortcuts.
 let keysBase=60;
 $('keysPiano').onclick=()=>{
@@ -3674,7 +3762,7 @@ $('matrix').addEventListener('pointerup',e=>{
   if(marquee&&marquee.pointer===e.pointerId){
     const m=marquee;marquee=null;
     try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
-    if(!m.moved||!m.end){selection=new Set();renderEvents();return;}
+    if(!m.moved||!m.end){selection=new Set();renderEvents();stepTo(stepOn(m.start.y/matrixSpec.scale,0));return;}
     const x0=Math.min(m.start.x,m.end.x),x1=Math.max(m.start.x,m.end.x);
     const y0=Math.min(m.start.y,m.end.y),y1=Math.max(m.start.y,m.end.y);
     const picked=m.additive?new Set(selection):new Set();
