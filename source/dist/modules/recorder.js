@@ -111,10 +111,10 @@ export class Recorder {
 
   // `touch` is a fader: while it is moved, what it did there before goes. `own` is
   // the port and channel, when they are not those of the track.
-  control(at, {type, data1, data2 = 0, touch = false, own = {}}) {
+  control(at, {type, data1, data2 = 0, data, touch = false, own = {}}) {
     const spot = this.place(at, false);
     if (!spot) return;
-    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, data1, data2, ...own}});
+    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, ...(type === 'sysex' ? {data} : {data1, data2}), ...own}});
     this.changed = true;
   }
 

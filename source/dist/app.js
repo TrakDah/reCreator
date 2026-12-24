@@ -18,6 +18,7 @@ import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTr
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
+import {isSysex,isHousekeeping,readSysex,showSysex,sysexInfo} from './modules/sysex.js';
 import {WORK,BEFORE,keptSongs,keepSong,keepBefore,takeSetup,onTheirOwn,bringPattern,patternAlone} from './modules/keep.js';
 import {readMidiFile,placeMidi} from './modules/midifile.js';
 import {justShort,resizeHeld,eventBar,editEvent} from './modules/event-editor.js';
@@ -318,14 +319,15 @@ function timeBarHTML(note){
   return `<span class="event-time-bar ${g.continues?'continues':''}" data-time-body style="left:${g.left}%;width:${g.width}%" title="${noteName(note.pitch)} · ${Number((note.length/PPQ).toFixed(3))} quarter notes${g.continues?' · continues into the next bar':''}. Drag the body to move in time."><span class="event-resize" data-time-resize title="Drag the right edge to change length" aria-hidden="true"></span>${g.continues?'<span class="event-continuation" aria-hidden="true">›</span>':''}</span>`;
 }
 function controlRow(c,pos,track){
-  const type=CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=controlName(c);
+  const sys=isSysex(c),type=sys?{label:'SYSEX'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):controlName(c);
   const at=c.tick%barTicks(state.song)/barTicks(state.song)*100;
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
     ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
+    (sys?`<td>SYSEX</td><td></td><td>${parseInt(c.data.slice(0,2),16)}</td><td>${parseInt(c.data.slice(2,4),16)}</td><td data-edit="sysex" title="${esc(name)}. Click to see the message.">${esc(name)}</td></tr>`:
     `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
-    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`;
+    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`);
 }
 // The manual, 17-3: what QUANTIZE and GROOVE do to the time of a note is seen in the editor.
 // So the list, the matrix and the lanes show every note where it sounds. The place it was
@@ -1097,7 +1099,8 @@ const silentPorts=(ports=resolveOutputs(state.song,studioDevices.map(d=>d.name))
 const silentText=ports=>ports.length===1?`Port ${ports[0]} has no device and is silent. MIDI STUDIO connects it.`
   :`Ports ${ports.slice(0,-1).join(', ')} and ${ports.at(-1)} have no device and are silent. MIDI STUDIO connects them.`;
 const playingText=()=>{const silent=silentPorts();
-  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}`;};
+  const kept=engine.sink&&!midiOut.sysex&&engine.timeline.controls.some(isSysex);
+  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}${kept?' Its SysEx is not sent. MIDI STUDIO turns that on.':''}`;};
 // What each port is really doing, so a silent or uneven cable shows itself.
 function flowText(port){
   if(!midiOut.active)return '';
@@ -1136,6 +1139,7 @@ function drawStudio(){
   studySummary();
 }
 async function openStudio(){
+  $('studioSysex').checked=prefs.sysex;
   if(!$('studioDialog').open)$('studioDialog').showModal();
   drawStudio();drawRecordSetup();drawSync();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
@@ -1143,6 +1147,14 @@ async function openStudio(){
   bindPorts();bindInput();drawStudio();drawSync();
 }
 $('openStudio').onclick=openStudio;
+$('studioSysex').onchange=async e=>{
+  const on=e.target.checked;
+  if(!on){prefs.sysex=midiOut.wantsSysex=midiOut.sysex=false;savePrefs();return message('SysEx is not sent, and not recorded.');}
+  midiOut.wantsSysex=true;
+  try{studioDevices=await midiOut.request();}catch(error){message(error.message);}
+  prefs.sysex=e.target.checked=midiOut.sysex;savePrefs();boundPorts='null';bindPorts();drawStudio();
+  message(midiOut.sysex?'SysEx is sent and recorded. A sound dump in a song replaces the sounds in the synth.':'The browser did not allow SysEx.');
+};
 $('closeStudio').onclick=()=>$('studioDialog').close();
 $('studioPorts').addEventListener('change',e=>{
   const fixed=e.target.closest('[data-fixed]');
@@ -1204,7 +1216,7 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,levelsWide:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:''};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:'',sysex:false};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
@@ -1241,6 +1253,7 @@ function bindInput(){
 }
 // ---- SYNC, chapter 26 of the manual ---------------------------------------
 // Which cable is the clock's belongs to the room, like the other MIDI choices.
+midiOut.wantsSysex=prefs.sysex;
 const syncOut=new SyncOut(),syncIn=new SyncIn();
 engine.sync=syncOut;
 const following=()=>Boolean(syncIn.input);
@@ -1343,6 +1356,11 @@ midiIn.onnote=e=>{
 midiIn.oncontrol=e=>{
   if($('timingDialog').open||prefs.skip.includes(e.type))return;
   for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
+};
+midiIn.onsysex=e=>{
+  if(!rec||$('timingDialog').open||isHousekeeping(e.data))return;
+  rec.recorder.control(engine.tickAt(e.at)-rec.offset,{type:'sysex',data:e.data});
+  message(`SysEx received: ${sysexInfo(e.data)}.`);
 };
 function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
 function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);heldKeys.clear();markKey();}
@@ -2498,7 +2516,7 @@ function drawMaps(matched,anew){
       return `<label><b>${esc(name)}</b><small>\u00d7${count}</small>\u2192<input data-tf-to="${i}.${n}" value="${esc(change.map?.[n]??'')}" placeholder="${esc(name)}" aria-label="${esc(name)} becomes"></label>`;}).join('')||'<small>Nothing fits yet.</small>';
   }
 }
-const eventText=e=>e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
+const eventText=e=>isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
   :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
 const placeOf=e=>formatPosition(state.song,e.tick,state.grid);
 function tellTransform(anew=false){
@@ -3329,20 +3347,34 @@ $('addControl').onchange=e=>{
   const [type,data1,data2]=e.target.value.split(':');e.target.value='';
   if(!type)return;
   if(isGhost())return message(ghostText);
+  if(type==='sysex')return editSysex(null);
+  addControlEvent({type,data1:Number(data1),data2:Number(data2)});
+};
+function addControlEvent(what){
   const picked=currentNote()||currentControl(),at=picked?heardNote(picked).tick:0;
-  state.hidden.delete(listKind({type,data1:Number(data1)}));
-  change('Event added. Click its values to change them.',()=>{
-    const track=currentTrack(),event={id:uid('event'),tick:at,type,data1:Number(data1),data2:Number(data2)};
+  state.hidden.delete(listKind(what));
+  change(isSysex(what)?'SysEx added.':'Event added. Click its values to change them.',()=>{
+    const track=currentTrack(),event={id:uid('event'),tick:at,...what};
     track.controls=[...(track.controls||[]),event];
     if(!track.name)track.name=`Track ${pad(track.id)}`;
     state.noteId=event.id;selection=new Set([event.id]);
   });
   revealSelectedRow();
-};
+}
+// Shows the bytes of a message, or takes a new one.
+function editSysex(event){
+  if(event&&isGhost())return message(ghostText);
+  askLine({title:'SysEx',text:event?`${sysexInfo(event.data)}. A device refuses a message whose checksum no longer fits.`:'Paste a message, or write its bytes in hex.',
+    label:'BYTES',value:event?`F0 ${showSysex(event.data)} F7`:'',max:200000,read:readSysex,hint:'Write it in hex, such as F0 41 10 42 12 40 00 7F 00 41 F7.',
+    run:data=>{
+      if(!event)return addControlEvent({type:'sysex',data});
+      if(data!==event.data)change('SysEx changed.',()=>{currentControl(event.id).data=data;});
+    }});
+}
 // FILTER. It offers the kinds of event that are in the track, so it stays short however
 // many controllers there are. What it hides from the list still plays.
 const listKind=event=>event.type==='control'?`control:${event.data1}`:event.type||'note';
-const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change'})[kind]||laneTitle(kind);
+const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx'})[kind]||laneTitle(kind);
 const isListed=event=>!state.hidden.has(listKind(event));
 function kindsIn(track){
   const {events,controls}=heardContents(track),found=new Map(events.length?[['note',events.length]]:[]);
@@ -3402,6 +3434,7 @@ function applyEdit(id,kind,text){
   change(label('Note length changed.','note lengths changed.'),()=>{for(const n of all)n.length=clamp(len,1,end-n.tick);});
 }
 function beginEdit(cell,id){
+  if(cell.dataset.edit==='sysex')return editSysex(currentControl(id));
   if(cell.querySelector('input'))return;
   const original=cell.textContent;
   cell.innerHTML=`<input class="cell-edit" value="${esc(original.trim())}" aria-label="Edit value">`;
@@ -4717,7 +4750,7 @@ $('hyperNames').addEventListener('change',e=>{
 let lineAsk=null;
 function askLine(ask){
   lineAsk=ask;$('lineTitle').textContent=ask.title.toUpperCase();$('lineText').textContent=ask.text;$('lineLabel').textContent=ask.label;
-  $('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
+  $('lineValue').maxLength=ask.max||24;$('lineValue').classList.toggle('wide',Boolean(ask.max));$('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
 }
 function answerLine(){
   const value=lineAsk.read($('lineValue').value.trim());

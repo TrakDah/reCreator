@@ -25,7 +25,7 @@ def transform(code):
         code, flags=re.M)
 
 parts = ['(()=>{\n"use strict";\nconst modules={};']
-for name in ['model', 'drums', 'hyper', 'mixer', 'tempo', 'rson', 'midiout', 'sync', 'timing', 'son', 'demo', 'audio', 'midi', 'midifile', 'midiin', 'recorder', 'copy', 'notes', 'transform', 'arrange', 'keep', 'timeline', 'importers', 'event-editor']:
+for name in ['sysex', 'model', 'drums', 'hyper', 'mixer', 'tempo', 'rson', 'midiout', 'sync', 'timing', 'son', 'demo', 'audio', 'midi', 'midifile', 'midiin', 'recorder', 'copy', 'notes', 'transform', 'arrange', 'keep', 'timeline', 'importers', 'event-editor']:
     code = (src / 'modules' / (name + '.js')).read_text()
     exports = re.findall(r'^export (?:async )?(?:const|function|class) (\w+)', code, re.M)
     exported[name] = exports

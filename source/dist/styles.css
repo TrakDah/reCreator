@@ -631,7 +631,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .hyper-tools{display:inline-flex;gap:6px}
 .hyper-tools button{font-size:11px;min-height:20px;padding:1px 7px}
 .hyper-tools button[aria-pressed=true]{background:var(--ink);color:var(--white)}
-#lineValue{font-size:14px;color:var(--ink)}
+#lineValue{font-size:14px;color:var(--ink)}#lineValue.wide{width:430px;max-width:80vw}
 
 /* v69: DRUM MAPPER */
 #drumsDialog{max-width:560px;width:560px}

@@ -176,6 +176,7 @@ export class AudioEngine {
     // The mixer first, and what the song itself has set goes over it.
     const state=new Map((this.mix||[]).map(c=>[[c.port,c.channel,c.type,c.data1].join('/'),c]));
     for(const c of this.timeline.controls||[]){
+      if(c.type==='sysex')continue;   // sent where it stands, and only there
       const key=[c.port,c.channel,c.type,c.type==='control'||c.type==='keypressure'?c.data1:''].join('/');
       if(c.tick<this.position)state.set(key,c);
       else if(!state.has(key)){

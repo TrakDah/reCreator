@@ -31,6 +31,8 @@ export class MidiOut {
     this.sounded = new Map();  // device -> every key played there, for silence
     this.latest = 0;           // when the last note handed over begins
     this.onports = () => {};
+    this.wantsSysex = false;   // ask for it, since the browser has a question of its own
+    this.sysex = false;        // whether it was allowed
   }
 
   static supported() {
@@ -40,11 +42,18 @@ export class MidiOut {
   // Call from a click. Resolves to the port list, or throws with a reason a
   // person can act on.
   async request() {
-    if (this.access) return this.list();
+    if (this.access && (this.sysex || !this.wantsSysex)) return this.list();
     if (!MidiOut.supported()) {
       throw Error('This browser has no Web MIDI. Chrome or Edge, served from localhost, is the working combination.');
     }
-    try {
+    const old = this.access;
+    if (this.wantsSysex) {
+      // A no to SysEx is not a no to MIDI.
+      try { this.access = await navigator.requestMIDIAccess({ sysex: true }); this.sysex = true; } catch { this.wantsSysex = false; }
+      if (this.sysex && old) old.onstatechange = null;
+      if (!this.sysex && old) return this.list();
+    }
+    if (!this.sysex) try {
       this.access = await navigator.requestMIDIAccess({ sysex: false });
     } catch (error) {
       if (error && error.name === 'SecurityError') {
@@ -209,7 +218,7 @@ export class MidiOut {
   // the same place. A program needs longer, because the synth has to load it.
   control(event, when) {
     const device = this.deviceFor(event.port);
-    if (!device) return;
+    if (!device || event.type === 'sysex' && !this.sysex) return;
     const lead = event.type === 'program' ? PROGRAM_LEAD : 1;
     device.send(controlBytes(event), Math.max(performance.now(), when - lead));
   }

@@ -1,5 +1,6 @@
 import {PPQ,PORTS,DRUM_CHANNEL,uid,channelKey,ensurePattern,patternOf,trackOf,trackHasEvents,setChannelProgram,setSignature} from './model.js';
 import {cleanBpm} from './tempo.js';
+import {toHex,isSysexData,isHousekeeping} from './sysex.js';
 
 // Reads a Standard MIDI File, format 0 or 1, and lays it out in a pattern: chapter 28,
 // section 6. Each channel of each track in the file becomes a track of its own.
@@ -33,7 +34,7 @@ export function readMidiFile(input) {
     pos = end;
   }
   function readTrack(number, end) {
-    const parts = new Map(), sounding = new Map();
+    const parts = new Map(), sounding = new Map(), system = [];
     let tick = 0, status = 0, name = '', port = 0, skipped = 0;
     const byte = () => { if (pos >= end) throw Error(BROKEN); return data[pos++]; };
     const length = () => { let n = 0; for (let i = 0; i < 4; i += 1) { const b = byte(); n = n * 128 + (b & 127); if (b < 128) return n; } throw Error(BROKEN); };
@@ -58,7 +59,13 @@ export function readMidiFile(input) {
         } else if (type === 0x58 && size >= 2 && file.beatsPerBar === null) { file.beatsPerBar = value[0]; file.beatUnit = 2 ** value[1]; }
         continue;
       }
-      if (first === 0xf0 || first === 0xf7) { pos += length(); skipped += 1; continue; }
+      if (first === 0xf0 || first === 0xf7) {
+        const size = length(), value = data.subarray(pos, pos += size), hex = toHex(value.subarray(0, -1));
+        if (pos > end) throw Error(BROKEN);
+        if (first === 0xf0 && value.at(-1) === 0xf7 && isSysexData(hex) && !isHousekeeping(hex)) system.push({id: uid('event'), tick: scale(tick), type: 'sysex', data: hex});
+        else skipped += 1;
+        continue;
+      }
       if (first >= 0xf0) throw Error(BROKEN);
       if (first & 0x80) { status = first; first = byte(); }
       if (!status) throw Error(BROKEN);
@@ -75,6 +82,8 @@ export function readMidiFile(input) {
         part(channel).controls.push({id: uid('event'), tick: scale(tick), type: KINDS[high], data1, data2});
     }
     for (const notes of sounding.values()) notes.forEach(close);
+    // It has no channel, so it goes with the first part of its track.
+    if (system.length) { const home = parts.values().next().value || part(0); home.controls = [...home.controls, ...system].sort((a, b) => a.tick - b.tick); }
     if (!number && format === 1 && !parts.size) file.title = name;
     for (const found of parts.values()) file.tracks.push({name, ...found});
     return skipped;

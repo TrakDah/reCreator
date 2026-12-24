@@ -32,11 +32,11 @@ export function kindName(kind) {
   if (type === 'note') return 'Notes';
   if (type === 'any') return 'Every kind of event';
   if (type === 'control') return number === null ? 'All controllers' : `${CONTROLLER_NAMES[number] || 'Controller'} (${number})`;
-  return {bend: 'Pitch bend', program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure'}[type];
+  return {bend: 'Pitch bend', program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure', sysex: 'SysEx'}[type];
 }
 export const isKind = kind => {
   const {type, number} = kindParts(String(kind));
-  return ['note', 'any', ...Object.keys(CONTROL_TYPES)].includes(type) && (number === null || type === 'control' && Number.isInteger(number) && number >= 0 && number <= 127);
+  return ['note', 'any', 'sysex', ...Object.keys(CONTROL_TYPES)].includes(type) && (number === null || type === 'control' && Number.isInteger(number) && number >= 0 && number <= 127);
 };
 function ofKind(event, kind) {
   const {type, number} = kindParts(kind);
@@ -47,7 +47,7 @@ function ofKind(event, kind) {
 export function kindOf(event) {
   return isNote(event) ? 'note' : event.type === 'control' ? `control:${event.data1}` : event.type;
 }
-const valuesOf = kind => ({note: ['pitch', 'velocity', 'length'], any: [], control: kind === 'control' ? ['number', 'value'] : ['value'],
+const valuesOf = kind => ({note: ['pitch', 'velocity', 'length'], any: [], sysex: [], control: kind === 'control' ? ['number', 'value'] : ['value'],
   keypressure: ['number', 'value']}[kindParts(kind).type] || ['value']);
 export const ruleFields = kind => [...valuesOf(kind), 'beat'];
 export const changeFields = kind => [...valuesOf(kind), 'position'];
@@ -164,7 +164,7 @@ function changer(change, kind, span, random) {
 }
 function converted(event, into) {
   const {type, number} = kindParts(into);
-  if (isNote(event) && type === 'note') return event;
+  if (isNote(event) && type === 'note' || event.type === 'sysex') return event;
   const value = isNote(event) ? event.velocity : READ.value(event);
   const made = {id: event.id, tick: event.tick, type, data1: 0, data2: 0, ...(event.channel === undefined ? {} : {channel: event.channel})};
   if (type === 'control') made.data1 = number ?? 0;

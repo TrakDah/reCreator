@@ -1,6 +1,8 @@
 // Live MIDI input: a keyboard, a pad, or a program on a virtual cable. It hands
 // on what was played together with the moment the message arrived.
 
+import {toHex} from './sysex.js';
+
 const KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
 export const ALL_INPUTS = '*';
 
@@ -9,6 +11,7 @@ export class MidiIn {
     this.open = new Map();        // input device -> its listener
     this.onnote = () => {};       // ({on, key, pitch, velocity, at})
     this.oncontrol = () => {};    // ({type, data1, data2, at})
+    this.onsysex = () => {};      // ({data, at}), the bytes between F0 and F7 as hex
     this.paused = false;
   }
 
@@ -36,12 +39,13 @@ export class MidiIn {
     if (this.paused || !event.data?.length) return;
     const [status, data1 = 0, data2 = 0] = event.data;
     const at = event.timeStamp > 0 ? event.timeStamp : performance.now();
+    if (status === 0xf0) return this.onsysex({data: toHex(event.data.slice(1, -1)), at});
     const kind = status & 0xf0;
     if (kind === 0x80 || kind === 0x90) {
       const key = `${source}/${status & 15}/${data1}`;
       return this.onnote({on: kind === 0x90 && data2 > 0, key, pitch: data1, velocity: data2, at});
     }
-    if (!KINDS[kind]) return;                        // clock, SysEx and the like
+    if (!KINDS[kind]) return;                        // clock and the like
     if (kind === 0xb0 && data1 >= 120) return;       // all notes off and other modes
     this.oncontrol({type: KINDS[kind], data1, data2: kind === 0xc0 || kind === 0xd0 ? 0 : data2, at});
   }

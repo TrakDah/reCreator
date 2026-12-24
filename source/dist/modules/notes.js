@@ -86,7 +86,7 @@ export function deleteDuplicates(song, track, ids) {
     }
   for (const event of track.controls || []) {
     if (ids && !ids.has(event.id)) continue;
-    const key = [event.tick, event.type, event.data1, event.data2, event.channel ?? ''].join('/');
+    const key = [event.tick, event.type, event.data ?? event.data1, event.data2, event.channel ?? ''].join('/');
     if (seen.has(key)) gone.add(event.id); else seen.add(key);
   }
   track.events = track.events.filter(n => !gone.has(n.id));

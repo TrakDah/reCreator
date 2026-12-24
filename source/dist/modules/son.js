@@ -5,6 +5,7 @@
 // Nothing here writes to a project; sonToSong builds a fresh one and inspectSon
 // says what was understood and what was not.
 
+import {toHex} from './sysex.js';
 import {controlName, trackHasEvents, COMPRESS_STEPS} from './model.js';
 import {isLaneKey, layHyperSets} from './hyper.js';
 
@@ -383,8 +384,7 @@ function trackEvents(track, warn) {
       continue;
     }
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) {
-      if (warn && kind === 0xf0) warn.add('caution', 'system exclusive', 'A SysEx message was left out. reCreator has no SysEx yet.');
-      else if (warn && !CONTROL_KINDS[kind]) {
+      if (warn && kind !== 0xf0 && !CONTROL_KINDS[kind]) {
         warn.add('caution', 'event types',
           'Event type 0x' + kind.toString(16) + ' is not understood and was left out of the MIDI. Nothing was guessed in its place.');
       }
@@ -722,9 +722,27 @@ function pairNotes(track, warn) {
 }
 
 const CONTROL_KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
-function readControls(track, channel) {
+// The first row holds the manufacturer and the device number, and the rows after it six
+// bytes each. Their top bits say how many bytes of the row count and which row is last.
+function readSysexAt(records, index) {
+  const first = records[index], data = [first.data1, first.value & 127];
+  for (let i = index + 1; records[i]?.continuation; i += 1) {
+    const row = records[i].raw.match(/../g).map(x => parseInt(x, 16));
+    const count = (row[1] >> 7) << 2 | (row[4] >> 7) << 1 | row[5] >> 7;
+    data.push(...row.slice(0, count).map(x => x & 127));
+    if (row[3] & 128) return toHex(data);
+  }
+  return null;
+}
+function readControls(track, channel, warn) {
   const controls = [];
   track.records.forEach((record, index) => {
+    if (record.kind === 0xf0 && !record.continuation) {
+      const data = readSysexAt(track.records, index);
+      if (data) controls.push({id: `son-${track.pointer}-c${index}`, tick: Math.max(0, record.tick), type: 'sysex', data});
+      else warn?.add('caution', 'system exclusive', 'A SysEx message has no end and was left out.');
+      return;
+    }
     const type = CONTROL_KINDS[record.kind];
     if (record.continuation || !type) return;
     const event = {id: `son-${track.pointer}-c${index}`, tick: Math.max(0, record.tick), type,
@@ -797,7 +815,7 @@ export function sonToSong(decoded, warn) {
         track.velocityOffset = from.velocity_offset;
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
-        track.controls = readControls(from, track.channel);
+        track.controls = readControls(from, track.channel, warn);
         track.quantize = readQuantize(from, track.events);
         track.compress = readCompress(from.compress_steps);
         track.lowest = from.lowest;track.highest = from.highest;
@@ -896,7 +914,7 @@ export function applyPortPlan(song, plan) {
         return own === undefined ? [] : [{...event, channel: own}];
       });
       const to = plan.map.get(`${track.port}:${track.channel}`);
-      if (to === undefined) { track.controls = track.controls.filter(event => event.channel !== undefined); track.port = 'A'; continue; }
+      if (to === undefined) { track.controls = track.controls.filter(event => event.channel !== undefined || event.type === 'sysex'); track.port = 'A'; continue; }
       track.channel = to;
       track.port = 'A';
     }
@@ -908,7 +926,7 @@ function countControls(song) {
   const counts = new Map();
   for (const pattern of song.patterns) for (const track of pattern.tracks)
     for (const event of track.controls) {
-      const name = controlName(event).toLowerCase().replace(/, centre$/, '');
+      const name = controlName(event).replace(/^(?!SysEx)./, x => x.toLowerCase()).replace(/, centre$/, '');
       counts.set(name, (counts.get(name) || 0) + 1);
     }
   return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);

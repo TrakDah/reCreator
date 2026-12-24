@@ -1,5 +1,6 @@
 import {cleanMix} from './mixer.js';
 import {isLaneKey} from './hyper.js';
+import {isSysexData} from './sysex.js';
 import {MIN_START_BARS,barTicks,PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} from './model.js';
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
@@ -39,8 +40,8 @@ function validate(project){
    }
    if(t.controls!==undefined&&!Array.isArray(t.controls))fail();
    for(const c of t.controls||[]){
-    if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!Object.hasOwn(CONTROL_TYPES,c.type)||
-       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
+    if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!(c.type==='sysex'?isSysexData(c.data):Object.hasOwn(CONTROL_TYPES,c.type)&&integer(c.data1,0,127)&&integer(c.data2,0,127))||
+       (c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
     eventIds.add(c.id);
    }
   }

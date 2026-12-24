@@ -639,7 +639,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .hyper-tools{display:inline-flex;gap:6px}
 .hyper-tools button{font-size:11px;min-height:20px;padding:1px 7px}
 .hyper-tools button[aria-pressed=true]{background:var(--ink);color:var(--white)}
-#lineValue{font-size:14px;color:var(--ink)}
+#lineValue{font-size:14px;color:var(--ink)}#lineValue.wide{width:430px;max-width:80vw}
 
 /* v69: DRUM MAPPER */
 #drumsDialog{max-width:560px;width:560px}
@@ -778,7 +778,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v107</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v108</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -827,7 +827,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
   </section>
   <section class="window event-window" id="eventWindow" aria-labelledby="eventHeading">
     <header class="event-title"><h2 id="eventHeading">EVENT EDITOR <span id="eventSubtitle">P01 / Elise</span></h2><div><button id="follow" class="quiet-button" aria-pressed="true">CATCH ●</button><button id="expandEditor" class="chrome-button" aria-pressed="false" title="Fill the window with the editor" aria-label="Expand">□</button><button id="closeEditor" class="chrome-button" title="Close the Event Editor" aria-label="Close">×</button></div></header>
-    <div class="event-toolbar"><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true">FUNCTIONS ▼</button><label>Grid <select id="grid"><option value="24">1/32</option><option value="32">1/24</option><option value="48" selected>1/16</option><option value="64">1/12</option><option value="96">1/8</option><option value="128">1/6</option><option value="192">1/4</option></select></label></div>
+    <div class="event-toolbar"><button id="selectAll" aria-label="Select every note in this track">SELECT ALL</button><button id="deleteNote" aria-label="Delete selected notes" title="Delete the selected notes (Delete)">DELETE SELECTED</button><select id="addControl" aria-label="Add an event that is not a note"><option value="">+ EVENT</option><option value="control:7:100">Volume</option><option value="control:10:64">Pan</option><option value="control:1:0">Modulation</option><option value="control:11:127">Expression</option><option value="control:64:127">Sustain</option><option value="control:0:0">Other controller</option><option value="bend:0:64">Pitch bend</option><option value="program:0:0">Program change</option><option value="pressure:0:0">Channel pressure</option><option value="keypressure:60:0">Key pressure</option><option value="sysex">SysEx…</option></select><span class="zoom-pair"><button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel" title="Ctrl and the scroll wheel over the matrix">1.0×</output><button id="zoomIn" aria-label="Zoom in">+</button></span><button id="noteFunctionsOpen" aria-haspopup="true">FUNCTIONS ▼</button><label>Grid <select id="grid"><option value="24">1/32</option><option value="32">1/24</option><option value="48" selected>1/16</option><option value="64">1/12</option><option value="96">1/8</option><option value="128">1/6</option><option value="192">1/4</option></select></label></div>
     <div class="event-body">
       <aside class="event-controls" aria-label="Event display">
         <strong>EVENT</strong>
@@ -883,6 +883,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <p class="small-note">A port is a cable. Tick GM only for a General MIDI device — program changes are sent to those ports and nowhere else, so a synth with its own patches is left alone.</p>
 <h3 class="studio-heading">PORTS OUT</h3>
 <div id="studioPorts"></div>
+<div class="rec-ticks"><label title="The browser asks first"><input type="checkbox" id="studioSysex"> Send and record SysEx, such as sound dumps</label></div>
 <div id="studioSync">
 <h3 class="studio-heading">SYNC</h3>
 <div class="timing-row"><label>START ALSO STARTS<select id="clockOut"></select></label><label title="Makes up for a program that is slow to react. Minus is earlier">DELAY, MS<input id="clockDelay" size="5" inputmode="numeric"></label><label>FOLLOW THE CLOCK FROM<select id="clockIn"></select></label></div>
@@ -968,7 +969,44 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <script>(()=>{
 "use strict";
 const modules={};
+modules["sysex"] = (()=>{
+// System Exclusive, chapter 8-6 of the manual. A message is one event, whatever its
+// length: {id, tick, type: 'sysex', data}, where data is every byte between F0 and F7
+// as hex. The track's channel has no effect on it.
+const isSysex = event => event.type === 'sysex';
+const isSysexData = data => typeof data === 'string' && /^(?:[0-7][0-9a-f]){2,}$/.test(data);
+const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+const bytesIn = data => (data.match(/../g) || []).map(pair => parseInt(pair, 16));
+const sysexBytes = event => [0xf0, ...bytesIn(event.data), 0xf7];
+const showSysex = data => data.toUpperCase().replace(/..(?!$)/g, '$& ');
+
+// Takes what people paste: with or without F0 and F7, spaces, commas or 0x.
+function readSysex(text) {
+  const data = String(text).toLowerCase().replace(/0x/g, ' ').replace(/[\s,;]+/g, ' ').trim()
+    .split(' ').map(part => part.length === 1 ? `0${part}` : part).join('').replace(/^f0/, '').replace(/f7$/, '');
+  return isSysexData(data) ? data : null;
+}
+
+const MAKERS = {'01': 'Sequential', '04': 'Moog', '06': 'Lexicon', '07': 'Kurzweil', '0f': 'Ensoniq', '10': 'Oberheim', '18': 'E-mu',
+  '29': 'PPG', '33': 'Clavia', '3e': 'Waldorf', '40': 'Kawai', '41': 'Roland', '42': 'Korg', '43': 'Yamaha', '44': 'Casio', '47': 'Akai',
+  '7e': 'Universal', '7f': 'Universal', '002029': 'Novation', '002032': 'Behringer', '002033': 'Access', '00203c': 'Elektron', '00206b': 'Arturia'};
+const sysexMaker = data => MAKERS[data.startsWith('00') ? data.slice(0, 6) : data.slice(0, 2)] || '';
+// A sound dump holds the name of its sound as plain letters.
+function sysexTitle(data) {
+  const text = bytesIn(data).slice(2).map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '\n').join('');
+  const found = text.split('\n').find(run => (run.match(/[a-z]/gi) || []).length >= 4);
+  return found ? found.trim().replace(/\s+/g, ' ').slice(0, 16) : '';
+}
+const sysexInfo = data => [sysexMaker(data), sysexTitle(data), `${data.length / 2 + 2} bytes`].filter(Boolean).join(' \u00b7 ');
+
+// Messages to every instrument that are no part of the music: General MIDI on and off,
+// time code and remote control. The last two come in a stream while something else runs.
+const isHousekeeping = data => data.startsWith('7f') || /^7e..09/.test(data);
+
+return {isSysex,isSysexData,toHex,sysexBytes,showSysex,readSysex,sysexMaker,sysexInfo,isHousekeeping};
+})();
 modules["model"] = (()=>{
+const {sysexBytes} = modules["sysex"];
 const MIN_START_BARS = -32;
 const PPQ = 192;
 const CHAINS = ['A', 'B', 'C', 'D'];
@@ -1057,6 +1095,10 @@ function patternTicks(song, pattern) {
   let last = 0;
   for (const track of pattern.tracks)
     for (const event of eventsOf(song, track)) last = Math.max(last, event.tick + event.length);
+  // A sound dump has to get out as a whole, and so has a pattern of controllers alone.
+  const silent = !last;
+  for (const track of pattern.tracks)
+    for (const event of controlsOf(song, track)) if (silent || event.type === 'sysex') last = Math.max(last, event.tick + 1);
   const bar = barTicks(song);
   return Math.max(bar, Math.ceil(last / bar) * bar);
 }
@@ -1897,11 +1939,13 @@ const CONTROLLER_NAMES = {0: 'Bank', 1: 'Modulation', 2: 'Breath', 4: 'Foot peda
   6: 'Data entry', 7: 'Volume', 8: 'Balance', 10: 'Pan', 11: 'Expression', 64: 'Sustain', 65: 'Portamento',
   66: 'Sostenuto', 67: 'Soft pedal', 71: 'Resonance', 74: 'Cutoff', 91: 'Reverb', 93: 'Chorus'};
 function controlName(event) {
+  if (event.type === 'sysex') return 'SysEx';
   if (event.type === 'control') return CONTROLLER_NAMES[event.data1] || `Controller ${event.data1}`;
   if (event.type === 'bend') return event.data2 === 64 && !event.data1 ? 'Pitch bend, centre' : 'Pitch bend';
   return {program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure'}[event.type];
 }
 const controlBytes = event => {
+  if (event.type === 'sysex') return sysexBytes(event);
   const type = CONTROL_TYPES[event.type];
   return [type.status | event.channel, event.data1, ...(type.bytes === 2 ? [event.data2] : [])];
 };
@@ -1945,10 +1989,11 @@ function compile(song, {scope='arrange', patternId=null, muted=[], solo=null}={}
       const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
-        if(period&&event.tick>=period)continue;
+        // A sound dump is not sent again each time its track loops.
+        if(period&&event.tick>=period||repeat&&event.type==='sysex')continue;
         const tick=entry.start+repeat*period+event.tick+delay;
         if(tick<start||tick<from||tick>=until)continue;
-        controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
+        controls.push({type:event.type,...(event.type==='sysex'?{data:event.data}:{data1:event.data1,data2:event.data2}),tick,eventId:event.id,patternId:p.id,
           trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
@@ -2265,7 +2310,7 @@ const fitsSplit = (key, split) => !isNoteLane(key) || (lanePitch(key) !== null) 
 function lanesOf(song, track) {
   const split = splitsNotes(song, track), list = (stored(song, track)?.list || []).filter(lane => fitsSplit(lane.key, split));
   const known = new Set(list.map(lane => lane.key));
-  const found = new Set([...track.events, ...(track.controls || [])].map(event => keyOf(event, split)));
+  const found = new Set([...track.events, ...(track.controls || []).filter(event => event.type !== 'sysex')].map(event => keyOf(event, split)));
   return [...list.map(lane => ({...lane})), ...[...found].filter(key => !known.has(key)).sort(natural).map(key => ({key}))];
 }
 // Only what has been set is kept.
@@ -2647,6 +2692,7 @@ return {MIN_BPM,cleanBpm,bpmText,tempoMap,bpmAt,tempoRuling,setTempo,removeTempo
 modules["rson"] = (()=>{
 const {cleanMix} = modules["mixer"];
 const {isLaneKey} = modules["hyper"];
+const {isSysexData} = modules["sysex"];
 const {MIN_START_BARS,barTicks,PPQ,CHAINS,PORTS,INSTRUMENTS,CONTROL_TYPES} = modules["model"];
 
 // RSON v1 keeps the editable song intact; MIDI is a separate rendered export.
@@ -2686,8 +2732,8 @@ function validate(project){
    }
    if(t.controls!==undefined&&!Array.isArray(t.controls))fail();
    for(const c of t.controls||[]){
-    if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!Object.hasOwn(CONTROL_TYPES,c.type)||
-       !integer(c.data1,0,127)||!integer(c.data2,0,127)||(c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
+    if(!object(c)||!id(c.id)||eventIds.has(c.id)||!integer(c.tick,0)||!(c.type==='sysex'?isSysexData(c.data):Object.hasOwn(CONTROL_TYPES,c.type)&&integer(c.data1,0,127)&&integer(c.data2,0,127))||
+       (c.channel!==undefined&&!integer(c.channel,0,15))||(c.port!==undefined&&!PORTS.includes(c.port)))fail();
     eventIds.add(c.id);
    }
   }
@@ -2821,6 +2867,8 @@ class MidiOut {
     this.sounded = new Map();  // device -> every key played there, for silence
     this.latest = 0;           // when the last note handed over begins
     this.onports = () => {};
+    this.wantsSysex = false;   // ask for it, since the browser has a question of its own
+    this.sysex = false;        // whether it was allowed
   }
 
   static supported() {
@@ -2830,11 +2878,18 @@ class MidiOut {
   // Call from a click. Resolves to the port list, or throws with a reason a
   // person can act on.
   async request() {
-    if (this.access) return this.list();
+    if (this.access && (this.sysex || !this.wantsSysex)) return this.list();
     if (!MidiOut.supported()) {
       throw Error('This browser has no Web MIDI. Chrome or Edge, served from localhost, is the working combination.');
     }
-    try {
+    const old = this.access;
+    if (this.wantsSysex) {
+      // A no to SysEx is not a no to MIDI.
+      try { this.access = await navigator.requestMIDIAccess({ sysex: true }); this.sysex = true; } catch { this.wantsSysex = false; }
+      if (this.sysex && old) old.onstatechange = null;
+      if (!this.sysex && old) return this.list();
+    }
+    if (!this.sysex) try {
       this.access = await navigator.requestMIDIAccess({ sysex: false });
     } catch (error) {
       if (error && error.name === 'SecurityError') {
@@ -2999,7 +3054,7 @@ class MidiOut {
   // the same place. A program needs longer, because the synth has to load it.
   control(event, when) {
     const device = this.deviceFor(event.port);
-    if (!device) return;
+    if (!device || event.type === 'sysex' && !this.sysex) return;
     const lead = event.type === 'program' ? PROGRAM_LEAD : 1;
     device.send(controlBytes(event), Math.max(performance.now(), when - lead));
   }
@@ -3300,6 +3355,7 @@ modules["son"] = (()=>{
 // Nothing here writes to a project; sonToSong builds a fresh one and inspectSon
 // says what was understood and what was not.
 
+const {toHex} = modules["sysex"];
 const {controlName, trackHasEvents, COMPRESS_STEPS} = modules["model"];
 const {isLaneKey, layHyperSets} = modules["hyper"];
 
@@ -3678,8 +3734,7 @@ function trackEvents(track, warn) {
       continue;
     }
     if (kind !== 0x80 && kind !== 0x90 && kind !== 0xb0) {
-      if (warn && kind === 0xf0) warn.add('caution', 'system exclusive', 'A SysEx message was left out. reCreator has no SysEx yet.');
-      else if (warn && !CONTROL_KINDS[kind]) {
+      if (warn && kind !== 0xf0 && !CONTROL_KINDS[kind]) {
         warn.add('caution', 'event types',
           'Event type 0x' + kind.toString(16) + ' is not understood and was left out of the MIDI. Nothing was guessed in its place.');
       }
@@ -4017,9 +4072,27 @@ function pairNotes(track, warn) {
 }
 
 const CONTROL_KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
-function readControls(track, channel) {
+// The first row holds the manufacturer and the device number, and the rows after it six
+// bytes each. Their top bits say how many bytes of the row count and which row is last.
+function readSysexAt(records, index) {
+  const first = records[index], data = [first.data1, first.value & 127];
+  for (let i = index + 1; records[i]?.continuation; i += 1) {
+    const row = records[i].raw.match(/../g).map(x => parseInt(x, 16));
+    const count = (row[1] >> 7) << 2 | (row[4] >> 7) << 1 | row[5] >> 7;
+    data.push(...row.slice(0, count).map(x => x & 127));
+    if (row[3] & 128) return toHex(data);
+  }
+  return null;
+}
+function readControls(track, channel, warn) {
   const controls = [];
   track.records.forEach((record, index) => {
+    if (record.kind === 0xf0 && !record.continuation) {
+      const data = readSysexAt(track.records, index);
+      if (data) controls.push({id: `son-${track.pointer}-c${index}`, tick: Math.max(0, record.tick), type: 'sysex', data});
+      else warn?.add('caution', 'system exclusive', 'A SysEx message has no end and was left out.');
+      return;
+    }
     const type = CONTROL_KINDS[record.kind];
     if (record.continuation || !type) return;
     const event = {id: `son-${track.pointer}-c${index}`, tick: Math.max(0, record.tick), type,
@@ -4092,7 +4165,7 @@ function sonToSong(decoded, warn) {
         track.velocityOffset = from.velocity_offset;
         track.loop = Math.round((from.loop_beats || 0) * PPQ / beatTicksOf(song));
         track.events = pairNotes(from, warn);
-        track.controls = readControls(from, track.channel);
+        track.controls = readControls(from, track.channel, warn);
         track.quantize = readQuantize(from, track.events);
         track.compress = readCompress(from.compress_steps);
         track.lowest = from.lowest;track.highest = from.highest;
@@ -4191,7 +4264,7 @@ function applyPortPlan(song, plan) {
         return own === undefined ? [] : [{...event, channel: own}];
       });
       const to = plan.map.get(`${track.port}:${track.channel}`);
-      if (to === undefined) { track.controls = track.controls.filter(event => event.channel !== undefined); track.port = 'A'; continue; }
+      if (to === undefined) { track.controls = track.controls.filter(event => event.channel !== undefined || event.type === 'sysex'); track.port = 'A'; continue; }
       track.channel = to;
       track.port = 'A';
     }
@@ -4203,7 +4276,7 @@ function countControls(song) {
   const counts = new Map();
   for (const pattern of song.patterns) for (const track of pattern.tracks)
     for (const event of track.controls) {
-      const name = controlName(event).toLowerCase().replace(/, centre$/, '');
+      const name = controlName(event).replace(/^(?!SysEx)./, x => x.toLowerCase()).replace(/, centre$/, '');
       counts.set(name, (counts.get(name) || 0) + 1);
     }
   return Array.from(counts, ([name, count]) => ({name, count})).sort((a, b) => b.count - a.count);
@@ -4480,6 +4553,7 @@ class AudioEngine {
     // The mixer first, and what the song itself has set goes over it.
     const state=new Map((this.mix||[]).map(c=>[[c.port,c.channel,c.type,c.data1].join('/'),c]));
     for(const c of this.timeline.controls||[]){
+      if(c.type==='sysex')continue;   // sent where it stands, and only there
       const key=[c.port,c.channel,c.type,c.type==='control'||c.type==='keypressure'?c.data1:''].join('/');
       if(c.tick<this.position)state.set(key,c);
       else if(!state.has(key)){
@@ -4839,7 +4913,7 @@ function exportMidi(song){
       group={name:c.trackName||'Controllers',channel:c.channel,port:c.port,events:[]};
       groups.set(`${c.trackId}/controls/${c.port}/${c.channel}`,group);
     }
-    group.events.push({tick:c.tick-shift,order:.5,bytes:controlBytes(c)});
+    group.events.push({tick:c.tick-shift,order:.5,bytes:c.type==='sysex'?[0xf0,...vlq(c.data.length/2+1),...controlBytes(c).slice(1)]:controlBytes(c)});
   }
   // Where the mixer stands goes first, with the first track of its channel.
   for(const c of mixEvents(song)){
@@ -4867,6 +4941,7 @@ return {exportMidi};
 modules["midifile"] = (()=>{
 const {PPQ,PORTS,DRUM_CHANNEL,uid,channelKey,ensurePattern,patternOf,trackOf,trackHasEvents,setChannelProgram,setSignature} = modules["model"];
 const {cleanBpm} = modules["tempo"];
+const {toHex,isSysexData,isHousekeeping} = modules["sysex"];
 
 // Reads a Standard MIDI File, format 0 or 1, and lays it out in a pattern: chapter 28,
 // section 6. Each channel of each track in the file becomes a track of its own.
@@ -4900,7 +4975,7 @@ function readMidiFile(input) {
     pos = end;
   }
   function readTrack(number, end) {
-    const parts = new Map(), sounding = new Map();
+    const parts = new Map(), sounding = new Map(), system = [];
     let tick = 0, status = 0, name = '', port = 0, skipped = 0;
     const byte = () => { if (pos >= end) throw Error(BROKEN); return data[pos++]; };
     const length = () => { let n = 0; for (let i = 0; i < 4; i += 1) { const b = byte(); n = n * 128 + (b & 127); if (b < 128) return n; } throw Error(BROKEN); };
@@ -4925,7 +5000,13 @@ function readMidiFile(input) {
         } else if (type === 0x58 && size >= 2 && file.beatsPerBar === null) { file.beatsPerBar = value[0]; file.beatUnit = 2 ** value[1]; }
         continue;
       }
-      if (first === 0xf0 || first === 0xf7) { pos += length(); skipped += 1; continue; }
+      if (first === 0xf0 || first === 0xf7) {
+        const size = length(), value = data.subarray(pos, pos += size), hex = toHex(value.subarray(0, -1));
+        if (pos > end) throw Error(BROKEN);
+        if (first === 0xf0 && value.at(-1) === 0xf7 && isSysexData(hex) && !isHousekeeping(hex)) system.push({id: uid('event'), tick: scale(tick), type: 'sysex', data: hex});
+        else skipped += 1;
+        continue;
+      }
       if (first >= 0xf0) throw Error(BROKEN);
       if (first & 0x80) { status = first; first = byte(); }
       if (!status) throw Error(BROKEN);
@@ -4942,6 +5023,8 @@ function readMidiFile(input) {
         part(channel).controls.push({id: uid('event'), tick: scale(tick), type: KINDS[high], data1, data2});
     }
     for (const notes of sounding.values()) notes.forEach(close);
+    // It has no channel, so it goes with the first part of its track.
+    if (system.length) { const home = parts.values().next().value || part(0); home.controls = [...home.controls, ...system].sort((a, b) => a.tick - b.tick); }
     if (!number && format === 1 && !parts.size) file.title = name;
     for (const found of parts.values()) file.tracks.push({name, ...found});
     return skipped;
@@ -5010,6 +5093,8 @@ modules["midiin"] = (()=>{
 // Live MIDI input: a keyboard, a pad, or a program on a virtual cable. It hands
 // on what was played together with the moment the message arrived.
 
+const {toHex} = modules["sysex"];
+
 const KINDS = {0xa0: 'keypressure', 0xb0: 'control', 0xc0: 'program', 0xd0: 'pressure', 0xe0: 'bend'};
 const ALL_INPUTS = '*';
 
@@ -5018,6 +5103,7 @@ class MidiIn {
     this.open = new Map();        // input device -> its listener
     this.onnote = () => {};       // ({on, key, pitch, velocity, at})
     this.oncontrol = () => {};    // ({type, data1, data2, at})
+    this.onsysex = () => {};      // ({data, at}), the bytes between F0 and F7 as hex
     this.paused = false;
   }
 
@@ -5045,12 +5131,13 @@ class MidiIn {
     if (this.paused || !event.data?.length) return;
     const [status, data1 = 0, data2 = 0] = event.data;
     const at = event.timeStamp > 0 ? event.timeStamp : performance.now();
+    if (status === 0xf0) return this.onsysex({data: toHex(event.data.slice(1, -1)), at});
     const kind = status & 0xf0;
     if (kind === 0x80 || kind === 0x90) {
       const key = `${source}/${status & 15}/${data1}`;
       return this.onnote({on: kind === 0x90 && data2 > 0, key, pitch: data1, velocity: data2, at});
     }
-    if (!KINDS[kind]) return;                        // clock, SysEx and the like
+    if (!KINDS[kind]) return;                        // clock and the like
     if (kind === 0xb0 && data1 >= 120) return;       // all notes off and other modes
     this.oncontrol({type: KINDS[kind], data1, data2: kind === 0xc0 || kind === 0xd0 ? 0 : data2, at});
   }
@@ -5178,10 +5265,10 @@ class Recorder {
 
   // `touch` is a fader: while it is moved, what it did there before goes. `own` is
   // the port and channel, when they are not those of the track.
-  control(at, {type, data1, data2 = 0, touch = false, own = {}}) {
+  control(at, {type, data1, data2 = 0, data, touch = false, own = {}}) {
     const spot = this.place(at, false);
     if (!spot) return;
-    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, data1, data2, ...own}});
+    this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, ...(type === 'sysex' ? {data} : {data1, data2}), ...own}});
     this.changed = true;
   }
 
@@ -5614,7 +5701,7 @@ function deleteDuplicates(song, track, ids) {
     }
   for (const event of track.controls || []) {
     if (ids && !ids.has(event.id)) continue;
-    const key = [event.tick, event.type, event.data1, event.data2, event.channel ?? ''].join('/');
+    const key = [event.tick, event.type, event.data ?? event.data1, event.data2, event.channel ?? ''].join('/');
     if (seen.has(key)) gone.add(event.id); else seen.add(key);
   }
   track.events = track.events.filter(n => !gone.has(n.id));
@@ -5726,11 +5813,11 @@ function kindName(kind) {
   if (type === 'note') return 'Notes';
   if (type === 'any') return 'Every kind of event';
   if (type === 'control') return number === null ? 'All controllers' : `${CONTROLLER_NAMES[number] || 'Controller'} (${number})`;
-  return {bend: 'Pitch bend', program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure'}[type];
+  return {bend: 'Pitch bend', program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure', sysex: 'SysEx'}[type];
 }
 const isKind = kind => {
   const {type, number} = kindParts(String(kind));
-  return ['note', 'any', ...Object.keys(CONTROL_TYPES)].includes(type) && (number === null || type === 'control' && Number.isInteger(number) && number >= 0 && number <= 127);
+  return ['note', 'any', 'sysex', ...Object.keys(CONTROL_TYPES)].includes(type) && (number === null || type === 'control' && Number.isInteger(number) && number >= 0 && number <= 127);
 };
 function ofKind(event, kind) {
   const {type, number} = kindParts(kind);
@@ -5741,7 +5828,7 @@ function ofKind(event, kind) {
 function kindOf(event) {
   return isNote(event) ? 'note' : event.type === 'control' ? `control:${event.data1}` : event.type;
 }
-const valuesOf = kind => ({note: ['pitch', 'velocity', 'length'], any: [], control: kind === 'control' ? ['number', 'value'] : ['value'],
+const valuesOf = kind => ({note: ['pitch', 'velocity', 'length'], any: [], sysex: [], control: kind === 'control' ? ['number', 'value'] : ['value'],
   keypressure: ['number', 'value']}[kindParts(kind).type] || ['value']);
 const ruleFields = kind => [...valuesOf(kind), 'beat'];
 const changeFields = kind => [...valuesOf(kind), 'position'];
@@ -5858,7 +5945,7 @@ function changer(change, kind, span, random) {
 }
 function converted(event, into) {
   const {type, number} = kindParts(into);
-  if (isNote(event) && type === 'note') return event;
+  if (isNote(event) && type === 'note' || event.type === 'sysex') return event;
   const value = isNote(event) ? event.velocity : READ.value(event);
   const made = {id: event.id, tick: event.tick, type, data1: 0, data2: 0, ...(event.channel === undefined ? {} : {channel: event.channel})};
   if (type === 'control') made.data1 = number ?? 0;
@@ -6154,7 +6241,7 @@ function chainToPattern(song, chain, number) {
     Object.assign(target, {name: track.name, instrument: track.instrument, port: track.port || 'A', channel: track.channel});
     target.events = notes.map(n => ({id: uid('note'), tick: n.tick - base, length: n.length, pitch: n.pitch, velocity: n.velocity}));
     target.controls = own.filter(e => e.pitch === undefined).map(c => ({id: uid('event'), type: c.type, tick: c.tick - base,
-      data1: c.data1, data2: c.data2, ...(c.channel !== track.channel ? {channel: c.channel} : {})}));
+      ...(c.type === 'sysex' ? {data: c.data} : {data1: c.data1, data2: c.data2}), ...(c.channel !== track.channel ? {channel: c.channel} : {})}));
   }
   return {pattern, base, moved: later.length};
 }
@@ -6396,6 +6483,7 @@ const {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTra
 const {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} = modules["arrange"];
 const {layout,timelineHTML} = modules["timeline"];
 const {exportMidi} = modules["midi"];
+const {isSysex,isHousekeeping,readSysex,showSysex,sysexInfo} = modules["sysex"];
 const {WORK,BEFORE,keptSongs,keepSong,keepBefore,takeSetup,onTheirOwn,bringPattern,patternAlone} = modules["keep"];
 const {readMidiFile,placeMidi} = modules["midifile"];
 const {justShort,resizeHeld,eventBar,editEvent} = modules["event-editor"];
@@ -6696,14 +6784,15 @@ function timeBarHTML(note){
   return `<span class="event-time-bar ${g.continues?'continues':''}" data-time-body style="left:${g.left}%;width:${g.width}%" title="${noteName(note.pitch)} · ${Number((note.length/PPQ).toFixed(3))} quarter notes${g.continues?' · continues into the next bar':''}. Drag the body to move in time."><span class="event-resize" data-time-resize title="Drag the right edge to change length" aria-hidden="true"></span>${g.continues?'<span class="event-continuation" aria-hidden="true">›</span>':''}</span>`;
 }
 function controlRow(c,pos,track){
-  const type=CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=controlName(c);
+  const sys=isSysex(c),type=sys?{label:'SYSEX'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):controlName(c);
   const at=c.tick%barTicks(state.song)/barTicks(state.song)*100;
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
     ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
+    (sys?`<td>SYSEX</td><td></td><td>${parseInt(c.data.slice(0,2),16)}</td><td>${parseInt(c.data.slice(2,4),16)}</td><td data-edit="sysex" title="${esc(name)}. Click to see the message.">${esc(name)}</td></tr>`:
     `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
-    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`;
+    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`);
 }
 // The manual, 17-3: what QUANTIZE and GROOVE do to the time of a note is seen in the editor.
 // So the list, the matrix and the lanes show every note where it sounds. The place it was
@@ -7475,7 +7564,8 @@ const silentPorts=(ports=resolveOutputs(state.song,studioDevices.map(d=>d.name))
 const silentText=ports=>ports.length===1?`Port ${ports[0]} has no device and is silent. MIDI STUDIO connects it.`
   :`Ports ${ports.slice(0,-1).join(', ')} and ${ports.at(-1)} have no device and are silent. MIDI STUDIO connects them.`;
 const playingText=()=>{const silent=silentPorts();
-  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}`;};
+  const kept=engine.sink&&!midiOut.sysex&&engine.timeline.controls.some(isSysex);
+  return `${state.scope==='arrange'?'Arrange':'Pattern'} is playing.${silent.length?` ${silentText(silent)}`:''}${kept?' Its SysEx is not sent. MIDI STUDIO turns that on.':''}`;};
 // What each port is really doing, so a silent or uneven cable shows itself.
 function flowText(port){
   if(!midiOut.active)return '';
@@ -7514,6 +7604,7 @@ function drawStudio(){
   studySummary();
 }
 async function openStudio(){
+  $('studioSysex').checked=prefs.sysex;
   if(!$('studioDialog').open)$('studioDialog').showModal();
   drawStudio();drawRecordSetup();drawSync();
   try{ await midiOut.request(); studioDevices=midiOut.list(); }
@@ -7521,6 +7612,14 @@ async function openStudio(){
   bindPorts();bindInput();drawStudio();drawSync();
 }
 $('openStudio').onclick=openStudio;
+$('studioSysex').onchange=async e=>{
+  const on=e.target.checked;
+  if(!on){prefs.sysex=midiOut.wantsSysex=midiOut.sysex=false;savePrefs();return message('SysEx is not sent, and not recorded.');}
+  midiOut.wantsSysex=true;
+  try{studioDevices=await midiOut.request();}catch(error){message(error.message);}
+  prefs.sysex=e.target.checked=midiOut.sysex;savePrefs();boundPorts='null';bindPorts();drawStudio();
+  message(midiOut.sysex?'SysEx is sent and recorded. A sound dump in a song replaces the sounds in the synth.':'The browser did not allow SysEx.');
+};
 $('closeStudio').onclick=()=>$('studioDialog').close();
 $('studioPorts').addEventListener('change',e=>{
   const fixed=e.target.closest('[data-fixed]');
@@ -7582,7 +7681,7 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,levelsWide:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:''};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:'',sysex:false};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
@@ -7619,6 +7718,7 @@ function bindInput(){
 }
 // ---- SYNC, chapter 26 of the manual ---------------------------------------
 // Which cable is the clock's belongs to the room, like the other MIDI choices.
+midiOut.wantsSysex=prefs.sysex;
 const syncOut=new SyncOut(),syncIn=new SyncIn();
 engine.sync=syncOut;
 const following=()=>Boolean(syncIn.input);
@@ -7721,6 +7821,11 @@ midiIn.onnote=e=>{
 midiIn.oncontrol=e=>{
   if($('timingDialog').open||prefs.skip.includes(e.type))return;
   for(const x of liveRules?liveRules({id:'',tick:0,type:e.type,data1:e.data1,data2:e.data2}):[e])if(x.type)playedControl({type:x.type,data1:x.data1,data2:x.data2,at:e.at});
+};
+midiIn.onsysex=e=>{
+  if(!rec||$('timingDialog').open||isHousekeeping(e.data))return;
+  rec.recorder.control(engine.tickAt(e.at)-rec.offset,{type:'sysex',data:e.data});
+  message(`SysEx received: ${sysexInfo(e.data)}.`);
 };
 function endRinging(key){const end=ringing.get(key);ringing.delete(key);if(end)end();}
 function endAllRinging(){for(const key of [...ringing.keys()])endRinging(key);heldKeys.clear();markKey();}
@@ -8876,7 +8981,7 @@ function drawMaps(matched,anew){
       return `<label><b>${esc(name)}</b><small>\u00d7${count}</small>\u2192<input data-tf-to="${i}.${n}" value="${esc(change.map?.[n]??'')}" placeholder="${esc(name)}" aria-label="${esc(name)} becomes"></label>`;}).join('')||'<small>Nothing fits yet.</small>';
   }
 }
-const eventText=e=>e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
+const eventText=e=>isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
   :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
 const placeOf=e=>formatPosition(state.song,e.tick,state.grid);
 function tellTransform(anew=false){
@@ -9707,20 +9812,34 @@ $('addControl').onchange=e=>{
   const [type,data1,data2]=e.target.value.split(':');e.target.value='';
   if(!type)return;
   if(isGhost())return message(ghostText);
+  if(type==='sysex')return editSysex(null);
+  addControlEvent({type,data1:Number(data1),data2:Number(data2)});
+};
+function addControlEvent(what){
   const picked=currentNote()||currentControl(),at=picked?heardNote(picked).tick:0;
-  state.hidden.delete(listKind({type,data1:Number(data1)}));
-  change('Event added. Click its values to change them.',()=>{
-    const track=currentTrack(),event={id:uid('event'),tick:at,type,data1:Number(data1),data2:Number(data2)};
+  state.hidden.delete(listKind(what));
+  change(isSysex(what)?'SysEx added.':'Event added. Click its values to change them.',()=>{
+    const track=currentTrack(),event={id:uid('event'),tick:at,...what};
     track.controls=[...(track.controls||[]),event];
     if(!track.name)track.name=`Track ${pad(track.id)}`;
     state.noteId=event.id;selection=new Set([event.id]);
   });
   revealSelectedRow();
-};
+}
+// Shows the bytes of a message, or takes a new one.
+function editSysex(event){
+  if(event&&isGhost())return message(ghostText);
+  askLine({title:'SysEx',text:event?`${sysexInfo(event.data)}. A device refuses a message whose checksum no longer fits.`:'Paste a message, or write its bytes in hex.',
+    label:'BYTES',value:event?`F0 ${showSysex(event.data)} F7`:'',max:200000,read:readSysex,hint:'Write it in hex, such as F0 41 10 42 12 40 00 7F 00 41 F7.',
+    run:data=>{
+      if(!event)return addControlEvent({type:'sysex',data});
+      if(data!==event.data)change('SysEx changed.',()=>{currentControl(event.id).data=data;});
+    }});
+}
 // FILTER. It offers the kinds of event that are in the track, so it stays short however
 // many controllers there are. What it hides from the list still plays.
 const listKind=event=>event.type==='control'?`control:${event.data1}`:event.type||'note';
-const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change'})[kind]||laneTitle(kind);
+const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx'})[kind]||laneTitle(kind);
 const isListed=event=>!state.hidden.has(listKind(event));
 function kindsIn(track){
   const {events,controls}=heardContents(track),found=new Map(events.length?[['note',events.length]]:[]);
@@ -9780,6 +9899,7 @@ function applyEdit(id,kind,text){
   change(label('Note length changed.','note lengths changed.'),()=>{for(const n of all)n.length=clamp(len,1,end-n.tick);});
 }
 function beginEdit(cell,id){
+  if(cell.dataset.edit==='sysex')return editSysex(currentControl(id));
   if(cell.querySelector('input'))return;
   const original=cell.textContent;
   cell.innerHTML=`<input class="cell-edit" value="${esc(original.trim())}" aria-label="Edit value">`;
@@ -11095,7 +11215,7 @@ $('hyperNames').addEventListener('change',e=>{
 let lineAsk=null;
 function askLine(ask){
   lineAsk=ask;$('lineTitle').textContent=ask.title.toUpperCase();$('lineText').textContent=ask.text;$('lineLabel').textContent=ask.label;
-  $('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
+  $('lineValue').maxLength=ask.max||24;$('lineValue').classList.toggle('wide',Boolean(ask.max));$('lineValue').value=ask.value??'';$('lineError').textContent='';$('lineDialog').showModal();$('lineValue').focus();$('lineValue').select?.();
 }
 function answerLine(){
   const value=lineAsk.read($('lineValue').value.trim());

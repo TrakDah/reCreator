@@ -1,3 +1,4 @@
+import {sysexBytes} from './sysex.js';
 export const MIN_START_BARS = -32;
 export const PPQ = 192;
 export const CHAINS = ['A', 'B', 'C', 'D'];
@@ -86,6 +87,10 @@ export function patternTicks(song, pattern) {
   let last = 0;
   for (const track of pattern.tracks)
     for (const event of eventsOf(song, track)) last = Math.max(last, event.tick + event.length);
+  // A sound dump has to get out as a whole, and so has a pattern of controllers alone.
+  const silent = !last;
+  for (const track of pattern.tracks)
+    for (const event of controlsOf(song, track)) if (silent || event.type === 'sysex') last = Math.max(last, event.tick + 1);
   const bar = barTicks(song);
   return Math.max(bar, Math.ceil(last / bar) * bar);
 }
@@ -926,11 +931,13 @@ export const CONTROLLER_NAMES = {0: 'Bank', 1: 'Modulation', 2: 'Breath', 4: 'Fo
   6: 'Data entry', 7: 'Volume', 8: 'Balance', 10: 'Pan', 11: 'Expression', 64: 'Sustain', 65: 'Portamento',
   66: 'Sostenuto', 67: 'Soft pedal', 71: 'Resonance', 74: 'Cutoff', 91: 'Reverb', 93: 'Chorus'};
 export function controlName(event) {
+  if (event.type === 'sysex') return 'SysEx';
   if (event.type === 'control') return CONTROLLER_NAMES[event.data1] || `Controller ${event.data1}`;
   if (event.type === 'bend') return event.data2 === 64 && !event.data1 ? 'Pitch bend, centre' : 'Pitch bend';
   return {program: 'Program change', pressure: 'Channel pressure', keypressure: 'Key pressure'}[event.type];
 }
 export const controlBytes = event => {
+  if (event.type === 'sysex') return sysexBytes(event);
   const type = CONTROL_TYPES[event.type];
   return [type.status | event.channel, event.data1, ...(type.bytes === 2 ? [event.data2] : [])];
 };
@@ -974,10 +981,11 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
       const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
-        if(period&&event.tick>=period)continue;
+        // A sound dump is not sent again each time its track loops.
+        if(period&&event.tick>=period||repeat&&event.type==='sysex')continue;
         const tick=entry.start+repeat*period+event.tick+delay;
         if(tick<start||tick<from||tick>=until)continue;
-        controls.push({type:event.type,data1:event.data1,data2:event.data2,tick,eventId:event.id,patternId:p.id,
+        controls.push({type:event.type,...(event.type==='sysex'?{data:event.data}:{data1:event.data1,data2:event.data2}),tick,eventId:event.id,patternId:p.id,
           trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){

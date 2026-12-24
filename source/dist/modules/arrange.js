@@ -194,7 +194,7 @@ export function chainToPattern(song, chain, number) {
     Object.assign(target, {name: track.name, instrument: track.instrument, port: track.port || 'A', channel: track.channel});
     target.events = notes.map(n => ({id: uid('note'), tick: n.tick - base, length: n.length, pitch: n.pitch, velocity: n.velocity}));
     target.controls = own.filter(e => e.pitch === undefined).map(c => ({id: uid('event'), type: c.type, tick: c.tick - base,
-      data1: c.data1, data2: c.data2, ...(c.channel !== track.channel ? {channel: c.channel} : {})}));
+      ...(c.type === 'sysex' ? {data: c.data} : {data1: c.data1, data2: c.data2}), ...(c.channel !== track.channel ? {channel: c.channel} : {})}));
   }
   return {pattern, base, moved: later.length};
 }

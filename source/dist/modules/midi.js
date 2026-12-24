@@ -34,7 +34,7 @@ export function exportMidi(song){
       group={name:c.trackName||'Controllers',channel:c.channel,port:c.port,events:[]};
       groups.set(`${c.trackId}/controls/${c.port}/${c.channel}`,group);
     }
-    group.events.push({tick:c.tick-shift,order:.5,bytes:controlBytes(c)});
+    group.events.push({tick:c.tick-shift,order:.5,bytes:c.type==='sysex'?[0xf0,...vlq(c.data.length/2+1),...controlBytes(c).slice(1)]:controlBytes(c)});
   }
   // Where the mixer stands goes first, with the first track of its channel.
   for(const c of mixEvents(song)){
