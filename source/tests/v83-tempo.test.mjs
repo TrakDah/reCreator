@@ -89,7 +89,7 @@ test('The TEMPO window adds, moves, glides, fits and removes, each with UNDO',()
     put(field('0.bpm'),'52');assert.notEqual($('tempoWhole').textContent,whole);put(field('0.bpm'),'x');assert.match($('tempoNote').textContent,/Write a tempo/);
     put(field('0.at'),'5 1');put(field('0.how'),'glide');assert.equal(field('0.how').value,'glide');assert.equal(field('0.bpm').value,'52');
     put($('tempoFit'),'1:00');assert.match($('tempoFit').value,/^(1:00\.000|0:59\.999|1:00\.001)$/);
-    d.querySelector('[data-tempo-off="0"]').click();assert.equal(rows(),1);assert.equal($('tempoSummary').textContent,'BPM');
+    d.querySelector('[data-tempo-off="0"]').click();assert.equal(rows(),1);assert.equal($('tempoSummary').textContent,'TEMPO');
     $('undo').click();assert.match($('tempoSummary').textContent,/2 TEMPOS$/);
     assert.ok([...d.querySelectorAll('.mute-cell[aria-pressed=false]')].every(c=>c.textContent==='\u00b7'),'every unmuted track has its dot');
   }finally{w.close();}

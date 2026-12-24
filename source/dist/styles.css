@@ -589,7 +589,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #tfSamples{list-style:none;margin:6px 0 0;padding:0;font-size:12px;min-height:76px}#tfSamples li{margin:0;padding:0;line-height:19px;white-space:pre-wrap}
 
 /* v60: TEMPO */
-.tempo-cell #tempo{width:84px}.statusbar #tempoOpen{height:26px;min-height:0;padding-block:0}
+.statusbar .tempo-cell{grid-template-columns:84px 74px;column-gap:8px}.tempo-cell #tempo{width:84px}.statusbar #tempoOpen{height:26px;min-height:0;padding-block:0;justify-content:center}.statusbar #tempoSummary{text-align:center}
 #tempoDialog{max-width:560px;font-size:13px}#tempoDialog input,#tempoDialog select{height:30px;font-size:13px;color:var(--ink)}
 #tempoRows{max-height:46vh;overflow-y:auto;padding:3px}
 .tempo-row{display:grid;grid-template-columns:120px 90px 1fr auto;gap:7px;align-items:center;margin:5px 0}.tempo-row input{width:100%}

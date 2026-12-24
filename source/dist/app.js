@@ -2726,7 +2726,7 @@ function rulingTempo(){
 const barName=tick=>`bar ${Number((tick/barTicks(state.song)+1).toFixed(3))}`;
 function showTempo(){
   if(document.activeElement!==$('tempo')){const text=bpmText(playedTempo());if($('tempo').value!==text)$('tempo').value=text;}
-  const count=state.song.tempos?.length||0,label=count?`BPM \u00b7 ${count+1} TEMPOS`:'BPM';
+  const count=state.song.tempos?.length||0,label=count?`${count+1} TEMPOS`:'TEMPO';
   if($('tempoSummary').textContent!==label)$('tempoSummary').textContent=label;
 }
 function writeTempo(bpm,wheel=false){
