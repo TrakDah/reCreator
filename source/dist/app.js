@@ -1826,19 +1826,22 @@ $('trackNumber').onchange=e=>{
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
   selectTrack(id);
 };
-// Redrawing the editor drops the focus, so the last click decides which window
-// the keys belong to. Without this, Delete on a note would clear its track.
-let editorHasKeys=false;
-document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.ask-menu'))editorHasKeys=$('eventWindow').contains(e.target);},true);
-// Delete, Insert and the clipboard work on what was used last: an Arrange entry,
-// a track, or the notes in the editor.
-let arrangeHasKeys=false;
-for(const kind of ['pointerdown','focusin'])document.addEventListener(kind,e=>{
-  if(e.target.closest?.('.ask-menu')||e.target===document.body)return;
-  arrangeHasKeys=arrangePanel.contains(e.target);},true);
-const inArrange=target=>arrangePanel.contains(target)||(arrangeHasKeys&&target===document.body);
-const inEditor=target=>!$('eventWindow').hidden&&
-  ($('eventWindow').contains(target)||(editorHasKeys&&target===document.body));
+// Delete, Insert and the clipboard work on what was used last: the notes in the editor, an
+// Arrange entry or a track. A button anywhere else, such as KEYS or START, changes nothing
+// about that. A click in the matrix does not move the focus by itself, so a track that had
+// it would still get the keys, and Delete on a note would clear the track.
+const keyAreas=[$('eventWindow'),arrangePanel,$('trackList')];
+const areaOf=target=>keyAreas.find(area=>area.contains(target));
+let keysBelong=null;
+document.addEventListener('pointerdown',e=>{
+  const area=areaOf(e.target);if(!area)return;
+  keysBelong=area;
+  if(!area.contains(document.activeElement))document.activeElement?.blur?.();
+},true);
+document.addEventListener('focusin',e=>{keysBelong=areaOf(e.target)||keysBelong;},true);
+const inArea=(area,target)=>(areaOf(target)||keysBelong)===area;
+const inArrange=target=>inArea(arrangePanel,target);
+const inEditor=target=>!$('eventWindow').hidden&&inArea($('eventWindow'),target);
 document.addEventListener('keydown',e=>{
   if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
   if(document.querySelector('dialog[open]'))return;

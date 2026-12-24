@@ -735,7 +735,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v95</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v96</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.mid,.midi,.MID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -8018,19 +8018,22 @@ $('trackNumber').onchange=e=>{
   if(!(id>=1&&id<=16)){message('Track number must be 1–16.');return render();}
   selectTrack(id);
 };
-// Redrawing the editor drops the focus, so the last click decides which window
-// the keys belong to. Without this, Delete on a note would clear its track.
-let editorHasKeys=false;
-document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.ask-menu'))editorHasKeys=$('eventWindow').contains(e.target);},true);
-// Delete, Insert and the clipboard work on what was used last: an Arrange entry,
-// a track, or the notes in the editor.
-let arrangeHasKeys=false;
-for(const kind of ['pointerdown','focusin'])document.addEventListener(kind,e=>{
-  if(e.target.closest?.('.ask-menu')||e.target===document.body)return;
-  arrangeHasKeys=arrangePanel.contains(e.target);},true);
-const inArrange=target=>arrangePanel.contains(target)||(arrangeHasKeys&&target===document.body);
-const inEditor=target=>!$('eventWindow').hidden&&
-  ($('eventWindow').contains(target)||(editorHasKeys&&target===document.body));
+// Delete, Insert and the clipboard work on what was used last: the notes in the editor, an
+// Arrange entry or a track. A button anywhere else, such as KEYS or START, changes nothing
+// about that. A click in the matrix does not move the focus by itself, so a track that had
+// it would still get the keys, and Delete on a note would clear the track.
+const keyAreas=[$('eventWindow'),arrangePanel,$('trackList')];
+const areaOf=target=>keyAreas.find(area=>area.contains(target));
+let keysBelong=null;
+document.addEventListener('pointerdown',e=>{
+  const area=areaOf(e.target);if(!area)return;
+  keysBelong=area;
+  if(!area.contains(document.activeElement))document.activeElement?.blur?.();
+},true);
+document.addEventListener('focusin',e=>{keysBelong=areaOf(e.target)||keysBelong;},true);
+const inArea=(area,target)=>(areaOf(target)||keysBelong)===area;
+const inArrange=target=>inArea(arrangePanel,target);
+const inEditor=target=>!$('eventWindow').hidden&&inArea($('eventWindow'),target);
 document.addEventListener('keydown',e=>{
   if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
   if(document.querySelector('dialog[open]'))return;

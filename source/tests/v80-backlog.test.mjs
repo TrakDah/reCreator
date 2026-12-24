@@ -197,3 +197,16 @@ test('What is held down lights up on the piano and in the matrix, and goes out a
   const mouse=type=>$('keyboard').dispatchEvent(new w.MouseEvent(type,{button:0,clientX:300,clientY:5,bubbles:true,cancelable:true}));
   mouse('pointerdown');assert.notEqual(lit(),'');mouse('pointerup');assert.equal(lit(),'');
 }));
+
+test('Delete after a click in the matrix takes the note, whatever had the focus',()=>app(null,async({w,$})=>{
+  const notes=()=>$('matrix').querySelectorAll('[data-matrix-note]').length,all=notes();
+  const press=target=>target.dispatchEvent(new w.MouseEvent('pointerdown',{button:0,bubbles:true,cancelable:true}));
+  const del=()=>w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));
+  $('matrix').setPointerCapture=()=>{};
+  const row=()=>$('trackList').querySelector('[data-track="1"]');
+  row().focus();press($('matrix').querySelector('[data-matrix-note]'));del();assert.equal(notes(),all-1);
+  $('undo').click();
+  press($('matrix').querySelector('[data-matrix-note]'));$('keysPiano').focus();press($('keysPiano'));del();
+  assert.equal(notes(),all-1,'KEYS in between changes nothing');$('undo').click();
+  press(row());row().focus();del();assert.equal(notes(),0,'on the track it still clears the track');
+}));
