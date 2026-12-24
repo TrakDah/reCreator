@@ -788,7 +788,7 @@ const readCompress = steps => COMPRESS_STEPS[COMPRESS_FROM + steps]?.scale ?? 1;
 export function sonToSong(decoded, warn) {
   const barTicks = decoded.ticks_per_bar_header || 768;
   const song = {
-    title: (decoded.source_name || 'song').replace(/\.[Ss][Oo][Nn]$/, ''),
+    title: (decoded.source_name || 'song').replace(/\.[sb]on$/i, ''),
     bpm: decoded.bpm_used, beatsPerBar: Math.max(1, Math.round(barTicks / PPQ)), beatUnit: 4,
     quantizeMode: 'musical2', capture: {range: 24, strength: 100},
     channelSounds: {}, patterns: [], arrangement: [],
@@ -940,6 +940,14 @@ function countSettings(song) {
       .map(([name, test]) => ({name, count: count(test)})).filter(x => x.count)};
 }
 
+// Rows of a kind nobody has described, track by track, so that the user knows where to
+// listen. Tempo changes, mutes and score symbols recorded on the Atari would be among them.
+function unreadEvents(decoded) {
+  const known = row => row.continuation || [0x80, 0x90, 0xf0].includes(row.kind) || CONTROL_KINDS[row.kind] ||
+    row.kind === 0x40 && (parseInt(row.raw.slice(10, 12), 16) & 15) === 0;   // the end of the track
+  return decoded.patterns.flatMap(p => p.tracks.map(t => ({pattern: p.number, track: t.number, count: t.records.filter(row => !known(row)).length})))
+    .filter(x => x.count);
+}
 // What the decoder understood, and what it could not.
 export function inspectSon(bytes, name) {
   const warn = new Warnings();
@@ -971,6 +979,7 @@ export function inspectSon(bytes, name) {
       mutes: evidence,
       warnings: warn.items.concat(decoded.warnings).map(({severity, area, message, count}) => ({severity, area, message, count})),
       ...countSettings(song),
+      unread: unreadEvents(decoded),
       // What the format profile never resolved, so it arrives neutral. QUANTIZE comes over
       // where the notes lie on it; the rest of its codes are unknown.
       unmapped: ['GROOVE'],

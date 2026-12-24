@@ -46,7 +46,7 @@ test('A remembered yes connects, once',async()=>{
 test('DRUM MAPPER: typed, turned and played out on the new channel and note',async()=>{
   const p=open(),song=createDemo(),track=song.patterns[0].tracks[0];
   Object.assign(track,{name:'BDrum',port:'B',channel:14,transpose:0,events:Array.from({length:12},(_,i)=>({id:'z'+(9000+i),tick:i*96,length:24,pitch:55,velocity:90}))});setPortOutput(song,'C','Cable');
-  await p.load(saveRson(song));p.$('openStudio').click();await p.wait();p.$('studioDrums').click();
+  await p.load(saveRson(song));p.$('openDrums').click();
   const row=p.w.document.querySelector('[data-drum="B:14:55"]'),[place,note]=row.querySelectorAll('input');
   assert.match(row.textContent,/BDrum.*B15.*G2/);assert.deepEqual([place.value,note.value],['B15','G2']);
   const type=(field,text)=>{field.value=text;field.dispatchEvent(new p.w.Event('change',{bubbles:true}));};

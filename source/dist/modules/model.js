@@ -244,7 +244,6 @@ export function followable(song, track) {
 export const trackTimed = (song, track) => trackQuantize(track) > 1 || Boolean(grooveOf(song, track)) || hasLaneGrooves(track);
 
 export function captureSettings(song, mode) {
-  // The manual: full range at full strength is equivalent to Musical Quantize II.
   if (mode !== 'capture') return {range: CAPTURE_MAX, strength: 100};
   const set = (song && song.capture) || {};
   return {
@@ -368,11 +367,55 @@ function adaptivePlaces(ticks, grids) {
   };
 }
 
+// MUSICAL QUANTIZE II, 17-5: the notes around a note help to tell which place it was meant
+// for. Whoever plays behind the beat is late with every note, so how late or early the
+// others are is taken off each one before the nearest place is looked for. A chord moves
+// as one. Only a note well away from every place can end up somewhere else than with
+// Musical Quantize I. What C-LAB weighed, and how much, is not known.
+const LEAN_PART = .35, DOUBTFUL = .4;
+function musicalPlaces(ticks, step) {
+  const groove = step.at ? step : null;
+  const nearest = tick => groove ? groovePlace(tick, groove) : Math.round(tick / step) * step;
+  const gap = groove ? Math.min(...groove.at.map((at, i) => (groove.at[i + 1] ?? groove.at[0] + groove.period) - at)) : step;
+  const together = Math.min(TOGETHER, gap / 4), most = gap * LEAN_PART;
+  const chordOf = new Map(), chords = [];
+  for (const tick of [...new Set(ticks)].sort((a, b) => a - b)) {
+    if (!chords.length || tick - chords.at(-1)[0] > together) chords.push([]);
+    chords.at(-1).push(tick); chordOf.set(tick, chords.length - 1);
+  }
+  const played = chords.map(list => list.reduce((sum, x) => sum + x, 0) / list.length);
+  let leans = played.map(() => 0);
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const off = played.map((at, i) => at - nearest(at - leans[i]));
+    leans = played.map((at, i) => {
+      let sum = 0, weight = STEADY;
+      for (let j = Math.max(0, i - 8); j < Math.min(played.length, i + 9); j += 1) {
+        const near = j === i ? 0 : 1 - Math.abs(played[j] - at) / LEAN_SPAN;
+        if (near > 0) { sum += near * off[j]; weight += near; }
+      }
+      return Math.max(-most, Math.min(most, sum / weight));
+    });
+  }
+  const places = played.map((at, i) => nearest(at - leans[i]));
+  // Two notes in a row that fall together, while the place beside them is empty: the one
+  // that was in doubt goes there.
+  for (let i = 1; i < places.length; i += 1) if (places[i] === places[i - 1]) {
+    const before = nearest(places[i] - gap), after = nearest(places[i] + gap);
+    const early = (places[i] - played[i - 1] + leans[i - 1]) / gap, late = (played[i] - leans[i] - places[i]) / gap;
+    if (early > DOUBTFUL && early >= late && (i < 2 || places[i - 2] < before)) places[i - 1] = before;
+    else if (late > DOUBTFUL && (i + 1 === places.length || places[i + 1] > after)) places[i] = after;
+  }
+  return tick => places[chordOf.get(tick)];
+}
+
 // Returns fresh {tick,length} for each event. The originals are never touched.
 export function quantizeEvents(events, {step = 1, mode = 'musical2', range, strength} = {}) {
   const settings = {range: range ?? CAPTURE_MAX, strength: strength ?? 100};
   if (!step?.at && !step?.adaptive && !(step > 1)) return events.map(e => ({...e}));
-  if (step.adaptive) step = {place: adaptivePlaces(events.map(e => e.tick), step.adaptive)};
+  const ticks = events.map(e => e.tick);
+  // Notes that follow another track, or are free in their groove, are not weighed.
+  if (step.adaptive) step = {place: adaptivePlaces(ticks, step.adaptive)};
+  else if ((mode === 'musical2' || mode === 'capture') && !step.within && !step.free) step = {place: musicalPlaces(ticks, step), within: null};
   const moved = events.map(event => {
     const tick = quantizeTick(event.tick, step, settings);
     let length = event.length;
@@ -930,7 +973,36 @@ export const CONTROL_TYPES = {
 export const CONTROLLER_NAMES = {0: 'Bank', 1: 'Modulation', 2: 'Breath', 4: 'Foot pedal', 5: 'Portamento time',
   6: 'Data entry', 7: 'Volume', 8: 'Balance', 10: 'Pan', 11: 'Expression', 64: 'Sustain', 65: 'Portamento',
   66: 'Sostenuto', 67: 'Soft pedal', 71: 'Resonance', 74: 'Cutoff', 91: 'Reverb', 93: 'Chorus'};
+// The manual, 8-17: an event that mutes a track of its pattern, or lets it sound again. It
+// is {type: 'mute', data1: the track, data2: 1 or 0}, belongs to reCreator, and is sent nowhere.
+export const isMute = event => event.type === 'mute';
+export const muteName = event => `${event.data2 ? 'MUTE' : 'DEMUTE'} track ${event.data1}`;
+// What such events do in one entry: for each track they are about, where it is muted. The
+// entry begins with its own mutes. The events of a track that is muted there are not read.
+export function muteSpans(song, pattern, entry, until = Infinity) {
+  const found = [];
+  for (const track of pattern.tracks) {
+    if (entry.muted.includes(track.id) || trackHidden(track)) continue;
+    const events = controlsOf(song, track).filter(isMute), period = trackLoopTicks(song, track), delay = trackDelay(track);
+    const turns = events.length && period && Number.isFinite(until) ? Math.max(1, Math.ceil((until - entry.start) / period)) : 1;
+    for (let turn = 0; turn < turns; turn += 1) for (const event of events)
+      if (!period || event.tick < period) found.push({tick: entry.start + turn * period + event.tick + delay, id: event.data1, on: Boolean(event.data2)});
+  }
+  const spans = new Map();
+  for (const {tick, id, on} of found.sort((a, b) => a.tick - b.tick)) {
+    if (!spans.has(id)) spans.set(id, entry.muted.includes(id) ? [{from: -Infinity, to: Infinity}] : []);
+    const list = spans.get(id), open = list.at(-1)?.to === Infinity;
+    if (on && !open) list.push({from: tick, to: Infinity});
+    else if (!on && open) list.at(-1).to = tick;
+  }
+  return spans;
+}
+export function mutesAt(song, pattern, entry, tick) {
+  const spans = muteSpans(song, pattern, entry, tick + 1);
+  return pattern.tracks.map(t => t.id).filter(id => spans.has(id) ? spans.get(id).some(s => tick >= s.from && tick < s.to) : entry.muted.includes(id));
+}
 export function controlName(event) {
+  if (isMute(event)) return muteName(event);
   if (event.type === 'sysex') return 'SysEx';
   if (event.type === 'control') return CONTROLLER_NAMES[event.data1] || `Controller ${event.data1}`;
   if (event.type === 'bend') return event.data2 === 64 && !event.data1 ? 'Pitch bend, centre' : 'Pitch bend';
@@ -968,9 +1040,11 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
     const p=patternOf(song,entry.patternId);if(!p||p.number===0)continue;
     if(entryPoint(entry)>=stop)continue;
     const slot=scope==='pattern'?end:Math.min(effectiveEnd(song,entry),stop);
+    const horizon=scope==='pattern'?Math.max(slot,loopHorizon(song)):slot,spans=muteSpans(song,p,entry,horizon);
     for(const tr of p.tracks){
-      const sounding=new Map();
-      if(entry.muted.includes(tr.id))continue;
+      const sounding=new Map(),silent=spans.get(tr.id);
+      if(!silent&&entry.muted.includes(tr.id))continue;
+      const mutedAt=tick=>silent?.some(s=>tick>=s.from&&tick<s.to);
       if(trackHidden(tr))continue;
       if(soloSilences(solo,entry,tr))continue;
       const events=resolvedEvents(song,tr),period=trackLoopTicks(song,tr),delay=trackDelay(tr);
@@ -978,23 +1052,24 @@ export function compile(song, {scope='arrange', patternId=null, muted=[], solo=n
       const offset=entryOffset(entry);
       const from=entry.start+(offset>0?offset+Math.min(0,delay):Math.min(offset,delay,0));
       const shift=channelFixed(song,tr.port,tr.channel)?0:entry.transpose||0;
-      const until=period&&scope==='pattern'?Math.max(slot,loopHorizon(song)):slot;
+      const until=period?horizon:slot;
       const repetitions=period?Math.max(0,Math.ceil((until-entry.start)/period)):1;
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of controlsOf(song,tr)){
         // A sound dump is not sent again each time its track loops.
-        if(period&&event.tick>=period||repeat&&event.type==='sysex')continue;
+        if(isMute(event)||period&&event.tick>=period||repeat&&event.type==='sysex')continue;
         const tick=entry.start+repeat*period+event.tick+delay;
-        if(tick<start||tick<from||tick>=until)continue;
+        if(tick<start||tick<from||tick>=until||mutedAt(tick))continue;
         controls.push({type:event.type,...(event.type==='sysex'?{data:event.data}:{data1:event.data1,data2:event.data2}),tick,eventId:event.id,patternId:p.id,
           trackId:tr.id,trackName:tr.name,port:event.port??tr.port??'A',channel:event.channel??tr.channel});
       }
       for(let repeat=0;repeat<repetitions;repeat++)for(const event of events){
         if(period&&(event.tick>=period||repeat&&event.tick<0))continue;
         const tick=entry.start+repeat*period+event.tick+delay;
-        const duration=Math.min(event.length,until-tick);
+        // A mute also ends what is sounding.
+        const duration=Math.min(event.length,until-tick,...(silent||[]).filter(s=>s.from>tick).map(s=>s.from-tick));
         // Advancing past the beginning pushes a note before playback starts, and
         // there it is simply not heard. The manual's answer is a matching UPBEAT.
-        if(tick<start||tick<from||tick>=until||duration<=0)continue;
+        if(tick<start||tick<from||tick>=until||duration<=0||mutedAt(tick))continue;
         if(!inZone(tr,event.pitch))continue;
         const pitch=Math.max(0,Math.min(127,event.pitch+(tr.transpose||0)+shift));
         const to=song.plays&&playsAs(song,tr.port||'A',tr.channel,pitch),out=to&&(to.port!==(tr.port||'A')||to.channel!==tr.channel)?to:{...tr,port:tr.port||'A',pitch:to?.pitch??pitch};
@@ -1119,6 +1194,7 @@ export function swapTracks(song, pattern, a, b) {
   for (const t of pattern.tracks) {
     // By way of a slot there is not, so that the two do not meet.
     followInstead(t, a, 99); followInstead(t, b, a); followInstead(t, 99, b);
+    for (const event of t.controls || []) if (isMute(event) && (event.data1 === a || event.data1 === b)) event.data1 = event.data1 === a ? b : a;
   }
   for (const entry of song.arrangement) {
     if (entry.patternId !== pattern.id) continue;

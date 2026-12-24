@@ -98,6 +98,13 @@ export function dropTrack(song, pattern, from, to, how, keep = false) {
   return {};
 }
 
+// Several into the first of them, one after the other.
+export function mergeTracks(song, pattern, ids) {
+  const [first, ...rest] = [...ids].sort((a, b) => a - b);
+  return rest.map(id => dropTrack(song, pattern, id, first, 'merge')).reduce((sum, r) =>
+    ({rerouted: sum.rerouted || r.rerouted, unrolled: sum.unrolled || r.unrolled, kept: sum.kept || r.kept}), {});
+}
+
 // ---- several tracks at once -------------------------------------------------
 // They keep the distance between them. At the edge of the pattern they stop together.
 export const fitOffset = (ids, offset) => Math.max(1 - Math.min(...ids), Math.min(16 - Math.max(...ids), offset));
@@ -223,7 +230,21 @@ function chordsOf(song, track) {
 }
 function newLine(track, target, notes, label) {
   const {id} = target;
-  Object.assign(target, clone(track), {id, name: `${track.name || 'Track'} ${label}`.slice(0, 24), events: notes, controls: []});
+  Object.assign(target, clone(track), {id, name: `${track.name || 'Track'} ${label}`.slice(0, 64), events: notes, controls: []});
+}
+// What was recorded going round a cycle, each time round to a track of its own. The first
+// stays, with whatever was there before. `layers` is [{pass, ids}] of the events.
+export function splitLayers(song, pattern, id, layers) {
+  const track = trackOf(pattern, id), away = layers.slice(1), free = pattern.tracks.filter(slotIsFree);
+  if (free.length < away.length) throw Error(`That takes ${away.length} empty tracks, and there ${free.length === 1 ? 'is 1' : `are ${free.length}`}.`);
+  away.forEach(({pass, ids}, i) => {
+    const mine = event => ids.includes(event.id), {id: slot} = free[i];
+    Object.assign(free[i], clone(track), {id: slot, name: `${track.name || 'Track'} ${pass + 1}`.slice(0, 64),
+      events: track.events.filter(mine), controls: (track.controls || []).filter(mine)});
+    track.events = track.events.filter(event => !mine(event));
+    track.controls = (track.controls || []).filter(event => !mine(event));
+  });
+  return free.slice(0, away.length).map(t => t.id);
 }
 export function extractLine(song, pattern, id, which) {
   const track = trackOf(pattern, id);

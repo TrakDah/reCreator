@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createDemo} from '../dist/modules/demo.js';
 import {moveTracks,placeTracks,fitOffset} from '../dist/modules/copy.js';
-import {compile,ensurePattern,trackOf} from '../dist/modules/model.js';
-import {freezeTracks} from '../dist/modules/notes.js';
+import {compile,ensurePattern,trackOf,materialiseGhost} from '../dist/modules/model.js';
+import {fixTracks,normalize} from '../dist/modules/notes.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
 function song(){
   const s=createDemo(),p=ensurePattern(s,50);
@@ -41,10 +41,10 @@ test('freezing several tracks leaves what is heard as it was',()=>{
   Object.assign(c,{events:[],ghostOf:{patternId:p.id,trackId:1},transpose:5});
   const heard=()=>compile(s).notes.map(n=>[n.tick,n.pitch,n.velocity,n.length,n.trackId].join()).sort(),before=heard();
   const other=openRson(saveRson(s)).song;
-  freezeTracks(s,p,[1,2,3],true);assert.deepEqual(heard(),before);
-  assert.ok(!c.ghostOf&&!a.groove&&!b.groove&&!b.accents&&!a.transpose);
+  materialiseGhost(s,p,3);fixTracks(s,p,[1,2,3]);for(const t of [a,b,c])normalize(s,t);assert.deepEqual(heard(),before);
+  assert.ok(!c.ghostOf&&!a.groove&&!b.groove&&!a.transpose);
   const q=other.patterns.find(x=>x.number===50);
   const played=()=>compile(other).notes.filter(n=>n.trackId===3).map(n=>n.pitch);
   assert.deepEqual(played(),[65,65,65],'the TRANSPOSE of the source is not that of the ghost');
-  freezeTracks(other,q,[1],true);assert.deepEqual(played(),[67,67,67],'but it is once it stands in the notes');
+  {const t=q.tracks[0];fixTracks(other,q,[1,2]);normalize(other,t);}assert.deepEqual(played(),[67,67,67],'but it is once it stands in the notes');
 });

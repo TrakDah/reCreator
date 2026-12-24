@@ -87,7 +87,7 @@ const fitsSplit = (key, split) => !isNoteLane(key) || (lanePitch(key) !== null) 
 export function lanesOf(song, track) {
   const split = splitsNotes(song, track), list = (stored(song, track)?.list || []).filter(lane => fitsSplit(lane.key, split));
   const known = new Set(list.map(lane => lane.key));
-  const found = new Set([...track.events, ...(track.controls || []).filter(event => event.type !== 'sysex')].map(event => keyOf(event, split)));
+  const found = new Set([...track.events, ...(track.controls || []).filter(event => event.type !== 'sysex' && event.type !== 'mute')].map(event => keyOf(event, split)));
   return [...list.map(lane => ({...lane})), ...[...found].filter(key => !known.has(key)).sort(natural).map(key => ({key}))];
 }
 // Only what has been set is kept.

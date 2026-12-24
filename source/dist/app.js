@@ -2,7 +2,7 @@ import {saveRson,openRson,isAutoload,wrapAutoload,plainRson} from './modules/rso
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,resolvedEvents,inZone,songStart,compressVelocity,CONTROL_TYPES,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,resolvedEvents,inZone,songStart,compressVelocity,CONTROL_TYPES,isMute,muteName,mutesAt,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany,isLaneKey} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
@@ -13,8 +13,8 @@ import {Recorder,PUSH} from './modules/recorder.js';
 import {tempoMap,bpmAt,bpmText,cleanBpm,tempoRuling,setTempo,moveTempo,removeTempo,fitTime,timeText,readTime} from './modules/tempo.js';
 import {SyncOut,SyncIn} from './modules/sync.js';
 import {FIELD_NAMES,TESTS,READY,liveTransform,blank,cleanSpec,kindName,kindOf,ruleFields,changeFields,opsFor,opName,opBoxes,takeFrom,intoKinds,readValue,writeValue,valueStep,pick,results,transform,placesFor} from './modules/transform.js';
-import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,freezeTracks,playedByGhost,settingsInUse,humanize,noteValues} from './modules/notes.js';
-import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
+import {changeLengths,forceLegato,removeOverlaps,deleteShort,deleteDuplicates,fixTracks,quantizeInside,normalize,normalizable,playedByGhost,humanize,noteValues} from './modules/notes.js';
+import {moveTracks,placeTracks,fitOffset,slotIsFree,placeTrack,mergeTrack,mergeTracks,dropTrack,copyPattern,copySegment,cutInside,cutOutside,reverseInside,cutAndMove,insertAndMove,splitLayers,extractLine,extractAllLines,clipSpan,pasteEvents} from './modules/copy.js';
 import {setEntryTranspose,setEntryOffset,setEntryName,copySetting,followers,chainBeside,copyBeside,placeEntry,moveEntry,startsAt,removeAndClose,insertTime,cutTime,repeatTime,chainToPattern} from './modules/arrange.js';
 import {layout,timelineHTML} from './modules/timeline.js';
 import {exportMidi} from './modules/midi.js';
@@ -250,19 +250,46 @@ function lengthText(ticks){
   const p=positionParts(state.song,ticks,state.grid);
   return `${room(p.bar-1,3)} ${p.beat-1} ${p.div-1} ${p.tick-1}`;
 }
+const muteMark=(on,has)=>on?'\u00d7':`<i class="${has?'has':''}">\u00b7</i>`;
+// The mutes as they are where the song is: those of the entry, and what MUTE events have
+// made of them on the way.
+function heardMutes(){
+  const own=activeMutes(),pattern=currentPattern(),entry=currentEntry(),tick=engine.getPosition();
+  if(!engine.playing||!pattern.tracks.some(t=>controlsOf(state.song,t).some(isMute)))return own;
+  if(state.scope==='pattern')return mutesAt(state.song,pattern,{start:0,muted:own},tick);
+  if(!entry||entry.patternId!==pattern.id||tick<entryPoint(entry)||tick>=effectiveEnd(state.song,entry))return own;
+  return mutesAt(state.song,pattern,entry,tick);
+}
+let mutesShown='';
+// Changed in place, so that a click that has begun is not lost.
+function showMutes(){
+  const now=heardMutes(),text=now.join();
+  if(text===mutesShown)return;
+  mutesShown=text;
+  for(const cell of $('muteStrip').children){
+    const id=Number(cell.dataset.mute),on=now.includes(id);
+    if(cell.getAttribute('aria-pressed')!==String(on)){cell.setAttribute('aria-pressed',String(on));cell.innerHTML=muteMark(on,cell.dataset.has);}
+    $('trackList').querySelector(`[data-track="${id}"]`)?.classList.toggle('muted',on);
+  }
+}
 function renderMuteStrip(){
   const pattern=currentPattern(),entry=currentEntry();
   const local=!entry;
-  const set=activeMutes();
+  const set=heardMutes();mutesShown=set.join();
   const cells=[];
   for(let id=1;id<=16;id++){
     const track=trackOf(pattern,id),has=trackHasEvents(track),on=set.includes(id);
-    cells.push(`<button class="mute-cell" data-mute="${id}" aria-pressed="${on}" `+
+    cells.push(`<button class="mute-cell" data-mute="${id}" data-has="${has?'has':''}" aria-pressed="${on}" `+
       `aria-label="Mute track ${id}" title="${local?'Local mute; Arrange is unchanged':'Mute in '+entry.chain+', bar '+(entryFrom(entry)/barTicks(state.song)+1)}">`+
-      `${on?'\u00d7':`<i class="${has?'has':''}">\u00b7</i>`}</button>`);
+      `${muteMark(on,has)}</button>`);
   }
   $('muteStrip').innerHTML=cells.join('');
   $('muteStrip').classList.toggle('local',local);
+}
+// What is on the channel. The name is that of the channel, so every track on it shows it.
+function labelCell(t){
+  const name=channelLabel(state.song,t.port||'A',t.channel),loose=channelUnmapped(state.song,t.port,t.channel);
+  return `<span class="track-label${loose?' unmapped':''}" data-edit-label title="${esc(name)}${loose?'. Name from the .SON, not mapped yet':''}">${esc(name)}</span>`;
 }
 function renderTracks(){
   const p=currentPattern(),entry=currentEntry();
@@ -270,10 +297,10 @@ function renderTracks(){
   if(document.activeElement!==$('patternNumber'))$('patternNumber').value=pad(p.number);
   if(!$('patternMenu').hidden)drawPatternMenu();
   if(!$('patternName').querySelector('input'))$('patternName').textContent=p.name||'\u2014';
-  const picks=pickedTracks();
+  const picks=pickedTracks(),mutes=heardMutes();
   $('trackList').innerHTML=p.tracks.map(t=>{
-    const muted=activeMutes().includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
-    return `<div class="track-row ${state.trackId===t.id?'selected':picks.includes(t.id)?'picked':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name>${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span><span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}${channelUnmapped(state.song,t.port,t.channel)?'. Name from the .SON, not mapped yet':''}">${t.port||'A'}${(l=>l?`<small${channelUnmapped(state.song,t.port,t.channel)?' class="unmapped"':''}> ${esc(l)}</small>`:'')(channelLabel(state.song,t.port||'A',t.channel))}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
+    const muted=mutes.includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
+    return `<div class="track-row ${state.trackId===t.id?'selected':picks.includes(t.id)?'picked':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name title="${esc(t.name||'')}">${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span>${labelCell(t)}<span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}">${t.port||'A'}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
   }).join('');
 }
 function renderSettings(){
@@ -285,7 +312,6 @@ function renderSettings(){
   if(document.activeElement!==$('trackNumber'))$('trackNumber').value=pad(t.id);
   $('transpose').value=t.transpose;$('velocityOffset').value=t.velocityOffset;
   const loopFrom=loopOwner(state.song,t),ghosting=loopFrom!==t;
-  $('hideTrack').setAttribute('aria-pressed',String(trackHidden(t)));
   $('soloTrack').setAttribute('aria-pressed',String(state.solo));
   if(!$('trackCompress').options.length)
     $('trackCompress').innerHTML=COMPRESS_STEPS.map(s=>
@@ -331,12 +357,13 @@ function timeBarHTML(note){
   return `<span class="event-time-bar ${g.continues?'continues':''}" data-time-body style="left:${g.left}%;width:${g.width}%" title="${noteName(note.pitch)} · ${Number((note.length/PPQ).toFixed(3))} quarter notes${g.continues?' · continues into the next bar':''}. Drag the body to move in time."><span class="event-resize" data-time-resize title="Drag the right edge to change length" aria-hidden="true"></span>${g.continues?'<span class="event-continuation" aria-hidden="true">›</span>':''}</span>`;
 }
 function controlRow(c,pos,track){
-  const sys=isSysex(c),type=sys?{label:'SYSEX'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):controlName(c);
+  const sys=isSysex(c),mute=isMute(c),type=sys?{label:'SYSEX'}:mute?{label:c.data2?'MUTE':'DEMUTE'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):controlName(c);
   const at=c.tick%barTicks(state.song)/barTicks(state.song)*100;
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
     ['bar','beat','div','tick'].map(k=>`<td data-edit="${k}">${pos[k]}</td>`).join('')+
     (sys?`<td>SYSEX</td><td></td><td>${parseInt(c.data.slice(0,2),16)}</td><td>${parseInt(c.data.slice(2,4),16)}</td><td data-edit="sysex" title="${esc(name)}. Click to see the message.">${esc(name)}</td></tr>`:
+    mute?`<td data-edit="mute" title="Click to change between MUTE and DEMUTE">${type.label}</td><td></td><td data-edit="d1">${c.data1}</td><td></td><td>${esc(trackOf(currentPattern(),c.data1)?.name||name)}</td></tr>`:
     `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
     `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`);
@@ -477,7 +504,7 @@ const locatorText=tick=>{const p=position(state.song,tick);return `${barText(p.b
 function renderTransport(){
   $('scopeArrange').classList.toggle('active',state.scope==='arrange');$('scopePattern').classList.toggle('active',state.scope==='pattern');
   $('scopeArrange').setAttribute('aria-pressed',String(state.scope==='arrange'));$('scopePattern').setAttribute('aria-pressed',String(state.scope==='pattern'));
-  $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));$('follow').textContent=`CATCH ${state.follow?'●':'○'}`;
+  $('cycle').setAttribute('aria-pressed',String(engine.loop));$('follow').setAttribute('aria-pressed',String(state.follow));
   $('play').classList.toggle('playing',engine.playing);$('play').setAttribute('aria-label',engine.playing?'Pause':'Play');
   $('play').title=engine.playing?'Pause here (Space)':'Play from here (Space)';
   $('play').disabled=state.starting;
@@ -901,6 +928,8 @@ $('trackList').addEventListener('click',e=>{
     if(nameCell)return editTrackName(nameCell);
     const soundCell=e.target.closest('[data-edit-sound]');
     if(soundCell)return editTrackSound(soundCell);
+    const labelAt=e.target.closest('[data-edit-label]');
+    if(labelAt)return editChannelLabel(labelAt);
     const portCell=e.target.closest('[data-edit-port]');
     if(portCell)return editTrackPort(portCell);
     const channelCell=e.target.closest('[data-edit-channel]');
@@ -927,6 +956,18 @@ function editTrackPort(cell){
   select.addEventListener('change',()=>finish(true));
   select.addEventListener('blur',()=>finish(true));
   select.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
+  // A turn past a port in use leaves that port as it was, so each notch starts from where
+  // the turn began.
+  onWheel(select,steps=>{
+    const from=PORTS.indexOf(original),to=PORTS[clamp(from+steps,0,PORTS.length-1)];if(to===original)return;
+    settled=true;
+    wheelChange('port','Port changed.',joined=>{
+      if(joined)state.song=clone(past.at(-1).before.song);
+      const first=currentTrack().port||'A';repatchChannel(state.song,first,track.channel,to);
+    });
+    message(`Port ${to}, channel ${track.channel+1}.`);
+    editTrackPort($('trackList').querySelector('.track-row.selected [data-edit-port]'));
+  });
 }
 function editChannelLabel(cell){
   if(cell.querySelector('input'))return;
@@ -950,11 +991,11 @@ function editChannelLabel(cell){
 function editTrackName(cell){
   if(cell.querySelector('input'))return;
   const track=currentTrack(),original=track.name;
-  cell.innerHTML=`<input class="cell-edit" value="${esc(original)}" maxlength="24" aria-label="Track name">`;
+  cell.innerHTML=`<input class="cell-edit" value="${esc(original)}" maxlength="64" aria-label="Track name">`;
   const input=cell.firstChild;input.focus();input.select();
   let settled=false;
   const finish=save=>{if(settled)return;settled=true;
-    const value=input.value.trim().slice(0,24);
+    const value=input.value.trim().slice(0,64);
     if(!save||value===original)return render();
     change('Track name changed.',()=>{currentTrack().name=value;});};
   input.addEventListener('keydown',ev=>{
@@ -1008,7 +1049,9 @@ function editTrackChannel(cell){
 }
 $('muteStrip').addEventListener('click',e=>{
   const cell=e.target.closest('[data-mute]');if(!cell)return;
-  const id=Number(cell.dataset.mute),entry=currentEntry();
+  const id=Number(cell.dataset.mute),entry=currentEntry(),on=!heardMutes().includes(id);
+  if(rec?.recorder.capturing&&recordMute(id,on))return;
+  if(on===activeMutes().includes(id))return message(`A MUTE event decides for track ${pad(id)} here. It is in the Event list.`);
   if(!entry)return message('Select an Arrange entry to change its mutes.');
   change(`Mute changed for track ${id} in ${entry.chain}, bar ${entryFrom(entry)/barTicks(state.song)+1}.`,
     ()=>toggleMute(entry,id));
@@ -1470,6 +1513,50 @@ function commitTake(at=recNow()){
   rec.recorder.changed=false;rec.signature=trackSignature(track);rec.draw=true;
 }
 const trackSignature=track=>JSON.stringify([track.events,track.controls||[]]);
+// The manual, 7-2: a click on MUTE while recording becomes an event in the track that is
+// recorded. Outside the stretch that is recorded, it is a mute like any other.
+function recordMute(id,on){
+  const at=recNow();
+  if(!rec.recorder.control(at,{type:'mute',data1:id,data2:on?1:0}))return false;
+  commitTake(at);engine.refresh(state.song,playbackOptions());renderMuteStrip();
+  message(`${on?'MUTE':'DEMUTE'} track ${id} recorded in track ${pad(rec.trackId)}.`);return true;
+}
+// A new BPM while recording is a tempo change where the song is. Turning on goes on: what
+// the same turn wrote a moment ago stays, and what stood in its way goes.
+function recordTempo(bpm){
+  const tick=Math.round(engine.getPosition()),now=performance.now(),turn=rec.tempo,window=rec.options.window;
+  if(state.scope!=='arrange'||engine.outside!==null||tick<Math.max(0,songStart(state.song))||tick<(engine.loop?engine.cycleStart:rec.recorder.origin+rec.offset)||
+    window&&(tick-rec.offset<window.from||tick-rec.offset>=window.to))return false;
+  const from=turn&&now-turn.time<1000&&tick>=turn.tick?turn.tick:null;
+  rec.tempos=(rec.tempos||0)+1;rec.tempo={tick,time:now};
+  change(`Tempo ${bpmText(bpm)} recorded at ${barName(tick)}.`,()=>{
+    if(from!==null)for(const t of [...(state.song.tempos||[])])if(t.tick>from&&t.tick<tick)removeTempo(state.song,t.tick);
+    setTempo(state.song,tick,bpm,false);
+  });
+  return true;
+}
+// The layers of what was recorded last in each track, for as long as they are in it.
+const layersMade=new Map();
+const trackKey=(patternId,trackId)=>`${patternId}/${trackId}`;
+function layersIn(track=currentTrack()){
+  const there=new Set([...track.events,...(track.controls||[])].map(e=>e.id));
+  return (layersMade.get(trackKey(state.patternId,track.id))||[]).map(l=>({...l,ids:l.ids.filter(id=>there.has(id))})).filter(l=>l.ids.length);
+}
+// Right-click on a track while going round: any layer can go, not only the latest.
+function layerRows(){
+  if(!engine.loop)return [];
+  return [[`RECORDING TRACK ${pad(rec.trackId)}`],...rec.recorder.layers().map(({pass,ids})=>
+    [`Take away layer ${pass+1}`,`${ids.length} event${ids.length===1?'':'s'}`,'',()=>{
+      if(!rec)return;
+      rec.recorder.removeLayer(pass);commitTake();engine.refresh(state.song,playbackOptions());render();
+      message(`Layer ${pass+1} is gone.`);
+    }])];
+}
+function layersToTracks(){
+  const layers=layersIn(),from=state.trackId;let made;
+  change('Layers on their own tracks.',()=>{made=splitLayers(state.song,currentPattern(),from,layers);});
+  if(made)message(`Layer ${layers[0].pass+1} stays in track ${pad(from)}. The others are in ${made.map(n=>pad(n)).join(', ')}.`);
+}
 // An edit made by hand while recording becomes what the recording builds on.
 function followEdit(){
   const track=recTrack();
@@ -1523,7 +1610,8 @@ function takeResult(){
   // RECORD on a track and nothing played: the track is given back.
   if(!r.count&&r.clear){r.clear=false;r.changed=true;}
   commitTake();
-  if(r.count||r.erased.length)rec.touched=true;
+  if(r.count||r.erased.length||rec.tempos)rec.touched=true;
+  if(engine.loop)layersMade.set(trackKey(rec.patternId,rec.trackId),r.layers());
   if(r.count&&!track.name)initName(track);
   rec.total+=r.count;rec.early+=r.early;
 }
@@ -1536,7 +1624,8 @@ function finishRecording(){
   if(engine.playing&&wasPreroll)engine.setSong(state.song,playbackOptions());
   else engine.refresh(state.song,playbackOptions());
   const early=done.early?` ${counted(done.early)} played before the start ${done.early===1?'was':'were'} left out.`:'';
-  const text=done.total?`${done.total} event${done.total===1?'':'s'} recorded. UNDO takes ${done.total===1?'it':'them'} back.`
+  const parts=[[done.total,'event'],[done.tempos,'tempo change']].filter(([n])=>n).map(([n,what])=>`${n} ${what}${n===1?'':'s'}`);
+  const text=parts.length?`${parts.join(' and ')} recorded. UNDO takes ${done.total+(done.tempos||0)===1?'it':'them'} back.`
     :done.touched?'The stretch was cleared. UNDO brings it back.':'Nothing was played, so the track is as it was.';
   // This can run in the middle of a stop or an edit, so the page is drawn after it.
   queueMicrotask(()=>{render();message(text+early);});
@@ -1591,7 +1680,7 @@ async function recordKey(clear){
   }
   if(!state.keys&&!hearing.length&&!pianoShown()&&$('mixer').hidden){
     openStudio().then(()=>$('recInput').focus());
-    return message('No MIDI input. Choose one here, or turn on KEYS to play on the computer keyboard.');
+    return message('No MIDI input. Choose one here, or turn on KEYS in the Event Editor to play on the computer keyboard.');
   }
   if(!state.keys&&!hearing.length&&$('mixer').hidden)$('keyboard').scrollIntoView({block:'nearest'});
   // Following a clock, the recording begins when that clock does.
@@ -1616,6 +1705,12 @@ $('punch').onclick=()=>{
   if(state.punch&&engine.playing&&!trackHasEvents(currentTrack()))return dropIn();
   message(state.punch?'PUNCH: DROP and AUTODROP now replace what is there.':'PUNCH is off. DROP and AUTODROP add to what is there.');
 };
+// What going round does to what was played the time before, for RECORD and for PUNCH.
+for(const [id,key,name] of [['cycle','overdub','RECORD'],['punch','punchOverdub','PUNCH']])rightClick($(id),()=>{
+  const row=(value,text,note)=>[`${prefs[key]===value?'\u2713':'\u2007'} ${text}`,note,'',()=>{
+    prefs[key]=value;savePrefs();message(`${name} in CYCLE: ${value?'each time round is added':'each time round replaces the one before'}.`);}];
+  return [[`${name} IN CYCLE`],row(true,'Add each time round','layers'),row(false,'Replace','the last time round stays')];
+});
 $('autodrop').onclick=()=>{
   if(rec)return message('Stop first, then change AUTODROP.');
   state.autodrop=!state.autodrop;renderTransport();
@@ -1650,7 +1745,7 @@ function drawRecordSetup(){
   for(const id of ['recClickPort','recClickChannel','recClickNote'])$(id).disabled=prefs.click!=='midi';
   for(const [id,key] of REC_TICKS)$(id).checked=prefs[key];
 }
-const REC_TICKS=[['recClickRec','clickRec'],['recClickPlay','clickPlay'],['recOverdub','overdub'],['recPunchOverdub','punchOverdub'],['recPush','push']];
+const REC_TICKS=[['recClickRec','clickRec'],['recClickPlay','clickPlay'],['recPush','push']];
 $('studioRecording').addEventListener('change',e=>{
   const value=e.target.value,tick=REC_TICKS.find(([id])=>id===e.target.id);
   if(tick)prefs[tick[1]]=e.target.checked;
@@ -2158,13 +2253,14 @@ const askAt=(x,y,choices)=>popup(x,y,'What to do',[...choices,['Cancel',()=>{}]]
 // text field the browser keeps its own menu.
 // The rows that can be done, and the headings that still have something under them.
 const doable=rows=>rows.filter(([,,why,run])=>!run||!why).filter((row,i,all)=>row[3]||all[i+1]?.[3]);
-function rightClick(area,rowsFor){
+function rightClick(area,rowsFor,during=()=>[]){
   area.addEventListener('contextmenu',e=>{
     if(e.target.closest('input:not([type=range]),textarea,select'))return;
     e.preventDefault();
-    if(rec)return message('Stop recording first.');
+    const busy=rec&&doable(during(e)).length;
+    if(rec&&!busy)return message('Stop recording first.');
     if(isDragging())return;
-    const rows=rowsFor(e);if(!doable(rows).length)return;
+    const rows=busy?during(e):rowsFor(e);if(!doable(rows).length)return;
     // From the keyboard there is no pointer: open beside the row instead.
     const box=e.target.getBoundingClientRect?.(),keyed=!e.clientX&&!e.clientY&&box;
     popup(keyed?box.left+40:e.clientX,keyed?box.bottom:e.clientY,'Menu',doable(rows));
@@ -2186,7 +2282,7 @@ rightClick($('trackList').closest('.tracks-panel'),e=>{
   const id=Number(e.target.closest('[data-track]')?.dataset.track);
   if(id&&!pickedTracks().includes(id))selectTrack(id);
   return id?trackMenu():patternMenuRows();
-});
+},layerRows);
 // The same menu from a button drops down under it, and a second click closes it.
 function dropDown(button,rowsFor){
   button.onclick=()=>{
@@ -2229,25 +2325,62 @@ function layerTrack(){
     Object.assign(to,{ghostOf:{patternId:currentPattern().id,trackId:own},port:from.port,channel:from.channel,name:`*GHOST ${pad(currentPattern().number)}/${pad(own)}*`});
   });
 }
-// Settings into the notes, for all the picked tracks. A ghost becomes a real track.
+// Settings into the notes, for all the picked tracks. A ghost has no notes of its own.
+const realTracks=()=>pickedTracks().map(n=>trackOf(currentPattern(),n)).filter(t=>!ghostSource(state.song,t));
+const fixable=()=>realTracks().filter(t=>trackTimed(state.song,t)||trackAccents(t));
+const NO_NOTES='A ghost has no notes of its own. Make it a real track first.';
+const onTracks=list=>list.length>1?` in ${list.length} tracks`:` in track ${pad(list[0].id)}`;
+function fixPicked(){
+  if(!realTracks().length)return message(NO_NOTES);
+  const list=fixable(),ids=list.map(t=>t.id);if(!ids.length)return message('QUANTIZE and GROOVE are not in use here.');
+  const heard=list.some(t=>playedByGhost(state.song,t)),name=fixName(list);
+  change(`${name} written into the notes${onTracks(list)}.${heard?' Its ghosts play the new notes.':''}`,()=>fixTracks(state.song,currentPattern(),ids));
+}
+const fixName=list=>list.some(t=>grooveOf(state.song,t)||hasLaneGrooves(t))?'GROOVE':list.some(t=>trackTimed(state.song,t))?'QUANTIZE':list.length?'VEL':'QUANTIZE';
+function normalizePicked(){
+  if(!realTracks().length)return message(NO_NOTES);
+  const list=realTracks().filter(t=>normalizable(state.song,t).length),names=[...new Set(list.flatMap(t=>normalizable(state.song,t)))];
+  if(!list.length)return message(realTracks().some(t=>trackDelay(t)&&trackHasEvents(t))?'DELAY stays while LOOP, QUANTIZE or GROOVE is on. Nothing else is set.':'No settings to write into the notes.');
+  const ids=list.map(t=>t.id),heard=list.some(t=>playedByGhost(state.song,t));
+  let gone=0;const done=`${names.join(', ')} written into the notes${onTracks(list)}.`;
+  change(done,()=>{gone=ids.reduce((sum,id)=>sum+normalize(state.song,trackOf(currentPattern(),id)),0);});
+  if(ids.every(id=>!normalizable(state.song,trackOf(currentPattern(),id)).length))message(done+(gone?` ${notesHeard(gone)} outside LOWEST and HIGHEST went.`:'')+(heard?' Its ghosts play the new notes.':''));
+}
+function mergePicked(x,y){
+  const ids=[...pickedTracks()].sort((a,b)=>a-b).filter(n=>!slotIsFree(trackOf(currentPattern(),n))),to=ids[0],tracks=ids.map(n=>trackOf(currentPattern(),n));
+  const place=t=>`${t.port||'A'}${t.channel+1}`,run=()=>{
+    let result;const done=`${ids.length} tracks merged into track ${pad(to)}.`;
+    change(done,()=>{result=mergeTracks(state.song,currentPattern(),ids);state.trackId=to;pickTracks([to]);});
+    if(result)message(done+mergeNotes(result,to));
+  };
+  if(new Set(tracks.map(place)).size<2)return run();
+  askAt(x,y,[[`Merge them. Every note plays on ${place(tracks[0])}`,run]]);
+}
 function freezeRows(){
   const song=state.song,ids=pickedTracks(),tracks=ids.map(n=>trackOf(currentPattern(),n)),several=ids.length>1;
-  const owners=tracks.map(t=>loopOwner(song,t)),grooved=owners.some(t=>grooveOf(song,t)||hasLaneGrooves(t)),timed=owners.some(t=>trackTimed(song,t));
-  const ghosts=tracks.filter(t=>ghostSource(song,t)),used=[...new Set(tracks.flatMap((t,i)=>[...settingsInUse(song,t),...settingsInUse(song,owners[i]).filter(x=>['QUANTIZE','GROOVE','VEL'].includes(x))]))];
-  const what=!several?'':`${ids.length} tracks`,name=grooved?'GROOVE':'QUANTIZE',only=owners[0];
-  const value=several?what:grooveOf(song,only)?.label||(hasLaneGrooves(only)?'of its lanes':timed?quantizeLabel(trackQuantize(only)):'');
-  const run=all=>()=>{
-    let result=null;const heard=all&&tracks.some(t=>playedByGhost(song,t)),done=`${all?'Settings':name} written into the notes${several?` of ${what}`:''}.`;
-    change(done,()=>{result=freezeTracks(state.song,currentPattern(),ids,all);});
-    if(result)message(done+(result.gone?` ${notesHeard(result.gone)} outside LOWEST and HIGHEST went.`:'')+(heard?' Its ghosts play the new notes.':''));
-  };
+  const ghosts=tracks.filter(t=>ghostSource(song,t)),real=realTracks(),none=real.length?'':'a ghost',fix=fixable(),only=real[0];
+  const names=[...new Set(real.flatMap(t=>normalizable(song,t)))],filled=ids.filter(n=>!slotIsFree(trackOf(currentPattern(),n))).length;
+  const value=several||!fix.length?'':grooveOf(song,only)?.label||(hasLaneGrooves(only)?'of its lanes':trackTimed(song,only)?quantizeLabel(trackQuantize(only)):'');
   return [
-    several?[`${what.toUpperCase()}, SETTINGS INTO THE NOTES`,slotsText(ids)]:['SETTINGS INTO THE NOTES'],
-    [`Fix ${name}`,value,timed?'':'not in use',run(false)],
-    ['Fix all settings',several?what:used.length>2?`${used.length} in use`:used.join(', '),used.length?'':'none in use',run(true)],
+    several?[`${ids.length} TRACKS`,slotsText(ids)]:['SETTINGS INTO THE NOTES'],
+    ...(several?[[`Merge into track ${pad(ids[0])}`,'',filled>1?'':'only one has anything in it',()=>mergePicked(askedAt.x,askedAt.y)]]:[]),
+    [`Fix ${fixName(fix)}`,['F',value].filter(Boolean).join(', '),none||(fix.length?'':'not in use'),fixPicked],
+    ['Normalize',['N',names.length>2?`${names.length} settings`:names.join(', ')].filter(Boolean).join(', '),none||(names.length?'':'nothing to write in'),normalizePicked],
     [several?'Make the ghosts real tracks':'Make it a real track','settings stay as they are',ghosts.length?'':'no ghost',()=>
       change(ghosts.length>1?`${ghosts.length} ghosts made into real tracks.`:'Ghost made into a real track.',()=>{for(const t of ghosts)materialiseGhost(state.song,currentPattern(),t.id);})],
   ];
+}
+// QUANTIZE or GROOVE between the locators only.
+function partTimings(range){
+  const run=(name,step)=>()=>{
+    const settled=trackTimed(state.song,currentTrack());let count=0;
+    change(`${name} between the locators.`,()=>{count=quantizeInside(state.song,currentTrack(),range.left,range.right,step);});
+    message(`${name}: ${notesHeard(count)} moved between the locators.${settled?' What the rest had is written into its notes.':''}`);
+  };
+  const groups=new Map();
+  for(const g of GROOVES)if(grooveOffered(g))groups.set(g.group,[...(groups.get(g.group)||[]),g]);
+  return [[`QUANTIZE THIS PART`,rangeText(range)],...QUANTIZE_STEPS.filter(s=>s.ticks>1).map(s=>[s.label,'','',run(s.label,s.ticks)]),['GROOVE'],
+    ...[...groups].map(([name,list])=>more(name[0]+name.slice(1).toLowerCase(),'',()=>list.map(g=>[g.label,'','',run(g.label.replace(/\s+/g,' '),g)])))];
 }
 function trackMenu(){
   if(pickedTracks().length>1)return freezeRows();
@@ -2261,7 +2394,9 @@ function trackMenu(){
     ['Layer on a new track','a ghost, also as you play',ghost?'a ghost':layerSlot()?'':'no empty track',layerTrack],
     [ghost?'Change ghost\u2026':'Make it a ghost of\u2026','',trackHasEvents(t)?'has events':'',openGhostPicker],
     ...freezeRows(),
+    ...(layersIn(t).length>1?[['RECORDED IN CYCLE'],['Each layer to its own track',`${layersIn(t).length} layers`,'',layersToTracks]]:[]),
     ['BETWEEN LOCATORS',rangeText(range)],
+    ...(range.error||none?[]:[more('Quantize this part','',()=>partTimings(range))]),
     ['Empty this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutInside(own(),range.left,range.right))],
     ['Keep only this part','',range.error||none,()=>tally(n=>`${eventsText(n)} deleted.`,()=>cutOutside(own(),range.left,range.right))],
     ['Reverse this part','',range.error||none,()=>tally(n=>`${eventsText(n)} reversed.`,()=>reverseInside(own(),range.left,range.right))],
@@ -2441,7 +2576,18 @@ function newSong(){
   });
   setSessionName('NEW SONG');
 }
-$('newSong').onclick=()=>rec?message('Stop recording first.'):newSong();
+$('newSong').onclick=()=>rec?message('Stop recording first.'):leaveSong(newSong);
+// New and Open put another song in place of this one. UNDO brings it back, but only until
+// the page closes, so a song with changes that are in no file is asked about first.
+let leaveFor=null;
+function leaveSong(run){
+  if(rec)return message('Stop recording first.');
+  if(!unsaved())return run();
+  leaveFor=run;$('leaveText').textContent=`${$('sessionName').textContent} has changes that are not saved in a file.`;$('leaveDialog').showModal();
+}
+$('leaveClose').onclick=$('leaveCancel').onclick=()=>$('leaveDialog').close();
+$('leaveDrop').onclick=()=>{$('leaveDialog').close();return leaveFor();};
+$('leaveSave').onclick=async()=>{$('leaveDialog').close();await saveSong();if(!unsaved())return leaveFor();};
 
 // NOTE FUNCTIONS, chapter 19 of the manual. They work on the selected notes. One
 // selected note is just the cursor, so then they work on the whole track.
@@ -2615,7 +2761,7 @@ function drawMaps(matched,anew){
       return `<label><b>${esc(name)}</b><small>\u00d7${count}</small>\u2192<input data-tf-to="${i}.${n}" value="${esc(change.map?.[n]??'')}" placeholder="${esc(name)}" aria-label="${esc(name)} becomes"></label>`;}).join('')||'<small>Nothing fits yet.</small>';
   }
 }
-const eventText=e=>isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
+const eventText=e=>isMute(e)?muteName(e):isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
   :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
 const placeOf=e=>formatPosition(state.song,e.tick,state.grid);
 function tellTransform(anew=false){
@@ -2894,7 +3040,7 @@ function onWheel(field,step){
 function wheelChange(name,label,fn,gently=false){
   const now=performance.now(),key=`${name}/${state.patternId}/${state.trackId}`;
   const joined=wheelTurn.key===key&&now-wheelTurn.time<WHEEL_PAUSE&&past.length>0&&wheelTurn.mark===past.at(-1);
-  change(label,fn,joined,gently);
+  change(label,()=>fn(joined),joined,gently);
   wheelTurn={key,time:now,mark:past.at(-1)};
 }
 for(const [id,key,label,limit] of [['transpose','transpose','TRANSPOSE',127],['velocityOffset','velocityOffset','VELOCITY',64]])
@@ -3021,7 +3167,6 @@ function toggleHide(id){
   change(trackHidden(track)?`Track ${pad(track.id)} un-hidden.`:`Track ${pad(track.id)} hidden everywhere.`,
     ()=>toggleHidden(trackOf(currentPattern(),track.id)));
 }
-$('hideTrack').onclick=()=>toggleHide();
 $('soloTrack').onclick=()=>{
   state.solo=!state.solo;
   engine.setSong(state.song,playbackOptions());render();
@@ -3130,12 +3275,14 @@ $('quantizeSetup').onclick=()=>{
 function showQuantizeNote(){
   const mode=$('quantizeMode').value;
   $('quantizeNote').textContent=mode==='musical2'
-    ? 'Musical Quantize II is implemented as full range at full strength, which the manual gives as its equivalent. The context heuristic of the original, which weighs surrounding notes and treats chords as a whole, is not reproduced.'
+    ? 'Where a note lies between two places, the notes around it decide: someone who plays behind the beat gets the place that was meant. Chords move as one.'
     : mode==='capture'
       ? 'A Range of 24 on a 1/16 grid covers the whole distance between steps, so it behaves as ordinary quantization. Smaller values leave the middle untouched.'
       : mode==='onoff'
         ? 'Note On and Off move independently, so note lengths can change sharply. That is the effect the manual describes for slap bass and picked guitar.'
-        : '';
+        : mode==='musical1'
+          ? 'Each note goes to its nearest place, by itself.'
+          : '';
 }
 $('quantizeMode').onchange=e=>{
   showQuantizeNote();
@@ -3184,6 +3331,7 @@ function showTempo(){
   if($('tempoSummary').textContent!==label)$('tempoSummary').textContent=label;
 }
 function writeTempo(bpm,wheel=false){
+  if(rec?.recorder.capturing&&recordTempo(bpm))return;
   const t=rulingTempo(),run=()=>{if(t)setTempo(state.song,t.tick,bpm);else state.song.bpm=bpm;};
   const label=`Tempo ${bpmText(bpm)}${state.song.tempos?` from ${t?barName(t.tick):'the start'}`:''}.`;
   if(wheel)wheelChange('tempo',label,run);else change(label,run);
@@ -3264,7 +3412,12 @@ $('cycle').onclick=()=>{engine.setLoop(!engine.loop);renderTransport();message(e
 $('follow').onclick=()=>{state.follow=!state.follow;renderTransport();};
 $('undo').onclick=()=>history(true);$('redo').onclick=()=>history(false);
 function openDemo(){engine.stop();change('Demo reset. Undo restores your changes.',()=>{state.file={};state.song=createDemo();Object.assign(state,freshLocators,{scope:'arrange'});state.patternId='p1';state.trackId=1;state.entryId=state.song.arrangement[0].id;state.noteId=null;});};
-const showEditor=()=>{$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));$('menuEditor').setAttribute('aria-pressed',String(state.editor));};
+const showEditor=()=>{$('eventWindow').hidden=!state.editor;$('openEditor').setAttribute('aria-expanded',String(state.editor));$('menuEditor').setAttribute('aria-pressed',String(state.editor));if(!state.editor)editorPiano();};
+// KEYS and STEP are switched in the editor, so they do not stay on where nobody sees it.
+function editorPiano(){
+  if(stepping)toggleStep();
+  if(state.keys){state.keys=false;releaseKeys();renderTransport();}
+}
 function toggleEditor(){
   if(state.expanded)return $('closeEditor').click();
   state.editor=!state.editor;showEditor();if(state.editor)renderEvents();
@@ -3275,6 +3428,26 @@ $('openEditor').onclick=()=>{
   if(ghostSource(state.song,track))return askGhostCopy(track);
   state.editor=true;showEditor();$('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});};
 $('closeEditor').onclick=()=>{if(state.expanded)$('expandEditor').click();state.editor=false;showEditor();};
+// The room for the track names, dragged between TRACK and SOUND. A port and channel never shrink.
+const SPLIT_STORE='recreator.nameWidth';
+let nameWidth=null;try{nameWidth=Number(localStorage.getItem(SPLIT_STORE))||null;}catch{/* the usual width */}
+function placeSplit(){
+  const list=$('trackList'),row=list.clientWidth,panel=list.closest('.tracks-panel');if(!row)return;
+  const usual=row-220,width=clamp(nameWidth??usual,60,row-115);
+  panel.style.setProperty('--names',`${width}px`);panel.classList.add('split');
+  $('trackSplit').style.top=`${list.offsetTop-28}px`;$('trackSplit').style.bottom='0';
+}
+if(window.ResizeObserver)new ResizeObserver(placeSplit).observe($('trackList'));
+$('trackSplit').addEventListener('pointerdown',e=>{
+  if(e.button)return;
+  e.preventDefault();$('trackSplit').setPointerCapture(e.pointerId);
+  const from=e.clientX,was=parseFloat($('trackList').closest('.tracks-panel').style.getPropertyValue('--names'))||0;
+  const move=ev=>{nameWidth=clamp(was+ev.clientX-from,60,$('trackList').clientWidth-115);placeSplit();};
+  const end=()=>{$('trackSplit').removeEventListener('pointermove',move);try{localStorage.setItem(SPLIT_STORE,String(Math.round(nameWidth??0)));}catch{/* kept until the page closes */}};
+  $('trackSplit').addEventListener('pointermove',move);
+  $('trackSplit').addEventListener('pointerup',end,{once:true});$('trackSplit').addEventListener('pointercancel',end,{once:true});
+});
+$('trackSplit').ondblclick=()=>{nameWidth=null;placeSplit();try{localStorage.removeItem(SPLIT_STORE);}catch{/* no storage */}};
 $('eventRows').addEventListener('click',e=>{
   if(suppressTimeClick){suppressTimeClick=false;return;}
   if(e.target.closest('.cell-edit'))return;
@@ -3431,6 +3604,10 @@ function applyControlEdit(event,kind,text){
     return change('Event channel changed.',()=>{
       for(const c of all)if(number-1===currentTrack().channel)delete c.channel;else c.channel=number-1;});
   }
+  if(isMute(event)&&kind==='d1'){
+    if(!(number>=1&&number<=16)){message('A track is 1\u201316.');return renderEvents();}
+    return change('Event changed.',()=>{for(const c of alike)c.data1=number;});
+  }
   if(kind==='d1'||kind==='d2'){
     if(!(number>=0&&number<=127)){message('Enter a value from 0 to 127.');return renderEvents();}
     return change('Event changed.',()=>{for(const c of alike)c[kind==='d1'?'data1':'data2']=number;});
@@ -3473,7 +3650,7 @@ function editSysex(event){
 // FILTER. It offers the kinds of event that are in the track, so it stays short however
 // many controllers there are. What it hides from the list still plays.
 const listKind=event=>event.type==='control'?`control:${event.data1}`:event.type||'note';
-const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx'})[kind]||laneTitle(kind);
+const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx',mute:'Mutes'})[kind]||laneTitle(kind);
 const isListed=event=>!state.hidden.has(listKind(event));
 function kindsIn(track){
   const {events,controls}=heardContents(track),found=new Map(events.length?[['note',events.length]]:[]);
@@ -3534,6 +3711,7 @@ function applyEdit(id,kind,text){
 }
 function beginEdit(cell,id){
   if(cell.dataset.edit==='sysex')return editSysex(currentControl(id));
+  if(cell.dataset.edit==='mute')return isGhost()?message(ghostText):change('Event changed.',()=>{const c=currentControl(id);c.data2=c.data2?0:1;});
   if(cell.querySelector('input'))return;
   const original=cell.textContent;
   cell.innerHTML=`<input class="cell-edit" value="${esc(original.trim())}" aria-label="Edit value">`;
@@ -3875,9 +4053,10 @@ const store=(()=>{try{return window.localStorage;}catch{return null;}})();
 // Which cables are connected is not the user's work, so that does not count.
 function workText(){
   const {song}=JSON.parse(saveRson(state.song));
-  if(song.studio)delete song.studio.outputs;
+  if(song.studio){delete song.studio.outputs;if(Object.values(song.studio).every(x=>!Object.keys(x||{}).length))delete song.studio;}
   return JSON.stringify(song);
 }
+const unsaved=()=>state.file.saved!==undefined&&workText()!==state.file.saved;
 const wholeText=()=>JSON.stringify(JSON.parse(saveRson(state.song,{localMutes:{},leftLocator:songLocators().left,rightLocator:songLocators().right})));
 function noteWork(){
   try{state.file.saved??=workText();}catch{return;}
@@ -3943,6 +4122,12 @@ document.addEventListener('keydown',e=>{
 let sonPending=null;
 $('closeSon').onclick=()=>{sonPending=null;$('sonDialog').close();};
 $('sonCancel').onclick=()=>{sonPending=null;$('sonDialog').close();};
+// Where the events were, by pattern.
+function whereLost(list){
+  const patterns=[...new Set(list.map(x=>x.pattern))],shown=patterns.slice(0,6).map(p=>{const tracks=list.filter(x=>x.pattern===p).map(x=>pad(x.track));
+    return `pattern ${pad(p)}, track${tracks.length===1?'':'s'} ${tracks.join(', ')}`;});
+  return `They are in ${shown.join('; ')}${patterns.length>6?` and ${patterns.length-6} more pattern${patterns.length===7?'':'s'}`:''}`;
+}
 async function openSonFile(file){
   let found;
   try{found=inspectSon(new Uint8Array(await file.arrayBuffer()),file.name);}
@@ -3970,16 +4155,16 @@ async function openSonFile(file){
           ? 'every entry plays every track, which is what a failed reading looks like'
           : 'varied, but without strong corroboration'),
   ];
-  const notes=[];
-  if(r.confidence!=='high')
-    notes.push('This file does not carry the bytes the reference song starts with, so every offset below is a guess.');
-  if(r.warnings.length)
-    notes.push(`${r.warnings.length} structural warning(s): `+r.warnings.map(w=>w.count>1?`${w.message} (${w.count} times)`:w.message).join(' '));
-  notes.push(`Not read from the file yet: ${r.unmapped.join(', ')}.`);
-  notes.push('The mute reading is corroborated by the music it produces but has never been checked against original hardware. Listen before trusting it.');
+  const notes=[],lost=r.unread.reduce((n,x)=>n+x.count,0);
+  if(r.confidence==='doubtful')
+    notes.push('This file does not begin like other .SON files, so much of it may be wrong.');
+  const warned=r.warnings.filter(w=>w.area!=='event types');
+  if(warned.length)notes.push(warned.map(w=>w.count>1?`${w.message} (${w.count} times)`:w.message).join(' '));
+  notes.push(`${r.unmapped.join(' and ')} is not read. Tracks that used it play as they were recorded.`,'Listen to the mutes in Arrange. They have not been checked against an Atari.');
   $('sonReport').innerHTML=`<p><b>${esc(r.name)}</b></p><table id="timingTable"><tbody>${rows.join('')}</tbody></table>`+
     (r.portPlan.fits&&r.ports.some(p=>p!=='A')
       ?'<label class="son-fold"><input type="checkbox" id="sonFold"> I only have one synth: move everything to port A and renumber the channels</label>':'')+
+    (lost?`<p class="son-lost"><b>${lost} event${lost===1?'':'s'} could not be read and ${lost===1?'was':'were'} left out.</b> ${esc(whereLost(r.unread))}. Mutes, tempo changes or score symbols put in on the Atari can be among them. The rest of the song is not affected.</p>`:'')+
     notes.map(n=>`<p class="small-note">${esc(n)}</p>`).join('');
   $('sonDialog').showModal();
 }
@@ -4000,8 +4185,10 @@ $('sonOpen').onclick=()=>{
   setSessionName(loaded.report.name);showWantedNotes();
 };
 // One Open for songs and MIDI files. The name says which it is.
-const SONG_TYPES=[{description:'Songs and MIDI files',accept:{'application/json':['.rson'],'application/octet-stream':['.son'],'audio/midi':['.mid','.midi']}}];
-const openAny=(file,handle=null)=>/\.(mid|midi|smf|rmi|kar)$/i.test(file.name)?openMidiFile(file):/\.son$/i.test(file.name)?openSonFile(file):openSong(file,handle);
+// BON and BID are the backups that the Atari made of a song and a MIDI file.
+const MIDI_NAME=/\.(mid|midi|bid|smf|rmi|kar)$/i,SON_NAME=/\.[sb]on$/i;
+const SONG_TYPES=[{description:'Songs and MIDI files',accept:{'application/json':['.rson'],'application/octet-stream':['.son','.bon','.bid'],'audio/midi':['.mid','.midi']}}];
+const openAny=(file,handle=null)=>MIDI_NAME.test(file.name)?openMidiFile(file):leaveSong(()=>SON_NAME.test(file.name)?openSonFile(file):openSong(file,handle));
 // A MIDI file does not replace the song. It comes into the pattern, and UNDO takes it out.
 async function openMidiFile(file){
   let found;
@@ -4044,9 +4231,9 @@ document.addEventListener('drop',async e=>{
   // Save can write to the same file afterwards. This must be asked for before anything waits.
   const handled=[...e.dataTransfer.items].find(i=>i.kind==='file')?.getAsFileSystemHandle?.();
   if(row)selectTrack(Number(row.dataset.track));
-  const midis=files.filter(f=>/\.(mid|midi|smf|rmi|kar)$/i.test(f.name));
+  const midis=files.filter(f=>MIDI_NAME.test(f.name));
   if(midis.length){for(const file of midis)await openMidiFile(file);return;}
-  if(!/\.(rson|son|json)$/i.test(files[0]?.name||''))return message('Drop a reCreator song, a .SON or a MIDI file.');
+  if(!/\.(rson|[sb]on|json)$/i.test(files[0]?.name||''))return message('Drop a reCreator song, a .SON or a MIDI file.');
   openAny(files[0],await Promise.resolve(handled).catch(()=>null)||null);
 },true);
 $('openSong').onclick=async()=>{
@@ -4080,14 +4267,14 @@ function showSong(loaded,file,name,label='RSON project opened. Undo restores the
 }
 // The manual's Load System: another song's setup, without its music.
 async function pickSong(run){
-  if(window.showOpenFilePicker)try{const [handle]=await window.showOpenFilePicker({types:[{description:'Songs',accept:{'application/json':['.rson'],'application/octet-stream':['.son']}}]});return run(await handle.getFile());}
+  if(window.showOpenFilePicker)try{const [handle]=await window.showOpenFilePicker({types:[{description:'Songs',accept:{'application/json':['.rson'],'application/octet-stream':['.son','.bon']}}]});return run(await handle.getFile());}
   catch(error){if(error.name==='AbortError')return;}
-  const input=document.createElement('input');input.type='file';input.accept='.rson,.son';
+  const input=document.createElement('input');input.type='file';input.accept='.rson,.son,.bon';
   input.onchange=()=>{if(input.files[0])run(input.files[0]);};input.click();
 }
 async function setupFrom(file){
   try{
-    const from=/\.son$/i.test(file.name)?inspectSon(new Uint8Array(await file.arrayBuffer()),file.name).song:openRson(await file.text()).song;
+    const from=SON_NAME.test(file.name)?inspectSon(new Uint8Array(await file.arrayBuffer()),file.name).song:openRson(await file.text()).song;
     let taken=[];
     change('Setup taken from another song.',()=>{taken=takeSetup(state.song,from);});
     connectSong();
@@ -4096,8 +4283,8 @@ async function setupFrom(file){
 }
 rightClick($('openSong'),()=>[
   ['BEFORE THE LAST SAVE'],
-  ...(store?keptSongs(store,BEFORE):[]).map(x=>[x.name,stamp(x.at),rec?'stop recording first':'',()=>{
-    try{showSong(openRson(x.text),{saved:''},`${x.name} earlier`);message(`${x.name} as it was ${stamp(x.at)}. Save asks where to put it.`);}catch(error){message('Open failed: '+error.message);}}]),
+  ...(store?keptSongs(store,BEFORE):[]).map(x=>[x.name,stamp(x.at),rec?'stop recording first':'',()=>leaveSong(()=>{
+    try{showSong(openRson(x.text),{saved:''},`${x.name} earlier`);message(`${x.name} as it was ${stamp(x.at)}. Save asks where to put it.`);}catch(error){message('Open failed: '+error.message);}})]),
   ['FROM ANOTHER SONG'],
   ['Take its setup\u2026','no music',rec?'stop recording first':'',()=>pickSong(setupFrom)],
 ]);
@@ -4149,6 +4336,8 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='m'){e.preventDefault();return showMixer($('mixer').hidden);}
   if(!e.repeat&&e.key.toLowerCase()==='d'){e.preventDefault();return $('autodrop').click();}
   if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();togglePlay();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='n'){e.preventDefault();return normalizePicked();}
+  if(!e.repeat&&!e.shiftKey&&e.key.toLowerCase()==='f'){e.preventDefault();return fixPicked();}
   if(e.key.toLowerCase()==='e')toggleEditor();
 });
 window.addEventListener('pagehide',()=>engine.stop());
@@ -4334,7 +4523,7 @@ function frame(now){
   const activeEntries=state.scope==='arrange'&&engine.playing?state.song.arrangement.filter(e=>tick>=entryPoint(e)&&tick<effectiveEnd(state.song,e)):[];
   const activeIds=new Set(activeEntries.map(e=>e.id));
   for(const el of $('arrangeGrid').querySelectorAll('[data-entry]'))el.classList.toggle('playing',activeIds.has(el.dataset.entry));
-  drawNow(tick,activeIds);moveFaders(tick);
+  drawNow(tick,activeIds);moveFaders(tick);showMutes();
   if(rec?.draw&&now-rec.drawn>400&&!isDragging()){rec.draw=false;rec.drawn=now;renderTracks();renderEvents();}
   // Recording stays in its own pattern while the arrangement goes by.
   if(isDragging()){/* nothing may change under the pointer */}
@@ -5015,7 +5204,7 @@ function sendDrum(d,patch,wheel=false){
   showDrum(d);drumPorts();if(!engine.playing)hearDrum(d);
 }
 const drumPatch=(field,now,steps)=>field==='place'?stepPlace(now,steps):{pitch:clamp(now.pitch+steps,0,127)};
-$('studioDrums').onclick=()=>openDrums();
+$('openDrums').onclick=()=>openDrums();
 $('drumsClose').onclick=()=>$('drumsDialog').close();
 $('drumsList').addEventListener('change',e=>{
   const d=drumById(e.target.closest('[data-drum]')?.dataset.drum),field=e.target.dataset.to;if(!d||!field)return;
@@ -5099,7 +5288,7 @@ function useStart(found){
 const hasStart=()=>{if(fromFile())return true;try{return Boolean(localStorage.getItem(START_STORE));}catch{return false;}};
 rightClick($('newSong'),()=>[
   ['WHAT TO START WITH',fromFile()?'AUTOLOAD.rson':hasStart()?'your own':'the demo'],
-  ['Open the demo','F\u00fcr Elise','',openDemo],
+  ['Open the demo','F\u00fcr Elise','',()=>leaveSong(openDemo)],
   ['FROM NOW ON'],
   ['This setup, no music','','',()=>keepStart(false)],
   ['This whole song','notes and all','',()=>keepStart(true)],

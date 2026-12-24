@@ -1,4 +1,4 @@
-import {materialiseGhost,ghostSource,trackOf,followedTrack,accentTrack,clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,trackQuantize,trackTimed,grooveOf,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
+import {materialiseGhost,ghostSource,trackOf,followedTrack,accentTrack,clearTiming,hasLaneGrooves,trackAccents,homeOf,PPQ,barTicks,resolvedEvents,quantizeEvents,captureSettings,trackTimed,trackLoopBeats,trackDelay,trackCompress,trackLowest,trackHighest,inZone,compressVelocity} from './model.js';
 
 // Chapter 19 of the manual: functions that change the stored notes themselves.
 // Each works on the notes in `ids`, or on the whole track without it, and returns
@@ -116,45 +116,70 @@ export function humanize(song, track, ids, most, end, random = Math.random) {
   }
   return count;
 }
+// NORMALIZE, 6-27: the settings go into the notes and back to neutral, and the track
+// sounds the same. LOOP, QUANTIZE and GROOVE stay, as on the Atari. So does whatever
+// would sound different from inside the notes: DELAY where QUANTIZE or GROOVE would pull
+// the notes back or LOOP cut them off, and the velocity settings where VEL has its say
+// before them. A track that others follow keeps both, for they go by its notes.
 const SETTINGS = {
-  QUANTIZE: (t, song) => trackQuantize(t) > 1 && !grooveOf(song, t), GROOVE: (t, song) => Boolean(grooveOf(song, t)) || hasLaneGrooves(t), VEL: t => Boolean(trackAccents(t)), DELAY: t => trackDelay(t) !== 0 && !trackLoopBeats(t),
-  TRANSPOSE: t => Boolean(t.transpose), LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
+  DELAY: t => trackDelay(t) !== 0, TRANSPOSE: t => Boolean(t.transpose),
+  LOWEST: t => trackLowest(t) !== null, HIGHEST: t => trackHighest(t) !== null,
   COMPRESS: t => trackCompress(t) !== 1, VELOCITY: t => Boolean(t.velocityOffset),
 };
-export const settingsInUse = (song, track) => Object.keys(SETTINGS).filter(name => SETTINGS[name](track, song));
-// The settings go into the notes and back to neutral, and the track sounds the
-// same. LOOP stays, and so does the DELAY of a looped track: written into the
-// notes it would push some of them out of the loop.
-export function fixSettings(song, track) {
-  fixQuantize(song, track, true);
-  const delay = trackLoopBeats(track) ? 0 : trackDelay(track), before = track.events.length;
+function staysPut(song, track) {
+  const led = homeOf(song, track)?.tracks.some(t => t !== track && [followedTrack(t), accentTrack(t)].includes(track.id));
+  return [...(led || trackTimed(song, track) || trackLoopBeats(track) ? ['DELAY'] : []), ...(led || trackAccents(track) ? ['COMPRESS', 'VELOCITY'] : [])];
+}
+export function normalizable(song, track) {
+  const stays = staysPut(song, track);
+  return Object.keys(SETTINGS).filter(name => SETTINGS[name](track) && !stays.includes(name));
+}
+export function normalize(song, track) {
+  const doing = normalizable(song, track), delay = doing.includes('DELAY') ? trackDelay(track) : 0, before = track.events.length;
+  const loud = doing.includes('COMPRESS') || doing.includes('VELOCITY'), up = track.transpose || 0;
   // What an early track plays before 1 1 1 1 cannot be stored there.
-  if (track.events.some(n => n.tick + delay < 0) || (track.controls || []).some(c => c.tick + delay < 0))
+  if ([...track.events, ...(track.controls || [])].some(e => e.tick >= 0 && e.tick + delay < 0))
     throw Error('DELAY starts some notes before 1 1 1 1, where they cannot be stored. Set DELAY to 0 first.');
   track.events = track.events.filter(n => inZone(track, n.pitch)).map(n => ({...n, tick: n.tick + delay,
-    pitch: Math.max(0, Math.min(127, n.pitch + (track.transpose || 0))),
-    velocity: compressVelocity(n.velocity, trackCompress(track), track.velocityOffset || 0)}));
+    pitch: Math.max(0, Math.min(127, n.pitch + up)),
+    velocity: loud ? compressVelocity(n.velocity, trackCompress(track), track.velocityOffset || 0) : n.velocity}));
   track.controls = (track.controls || []).map(c => ({...c, tick: c.tick + delay}));
-  Object.assign(track, {transpose: 0, lowest: null, highest: null, compress: 1, velocityOffset: 0});
+  // The groove of a single drum goes with its note.
+  if (up && track.laneGrooves) track.laneGrooves = Object.fromEntries(Object.entries(track.laneGrooves).map(([pitch, id]) => [Number(pitch) + up, id]).filter(([pitch]) => pitch >= 0 && pitch <= 127));
+  Object.assign(track, {transpose: 0, lowest: null, highest: null});
+  if (loud) Object.assign(track, {compress: 1, velocityOffset: 0});
   if (delay) track.delay = 0;
   return before - track.events.length;
 }
 
-// Freezes tracks: QUANTIZE, GROOVE, or with `all` every setting, goes into the notes. A
-// ghost becomes a real track first. What still plays one of them as a ghost gets the
-// changed notes, as on the Atari.
-export function freezeTracks(song, pattern, ids, all) {
-  const tracks = ids.map(id => trackOf(pattern, id));
-  for (const track of tracks) if (track.ghostOf) materialiseGhost(song, pattern, track.id);
-  const left = new Set(tracks);
-  let gone = 0;
+// FIX, 6-31: QUANTIZE and GROOVE go into the notes. VEL goes on by itself after that, and
+// is written in where it is the only one there is.
+export function fixTracks(song, pattern, ids) {
+  const left = new Set(ids.map(id => trackOf(pattern, id)));
   while (left.size) {
     // Those that follow another go before it, while it still stands where it stood.
     const next = [...left].find(t => ![...left].some(x => x !== t && [followedTrack(x), accentTrack(x)].includes(t.id))) || [...left][0];
     left.delete(next);
-    if (all) gone += fixSettings(song, next); else fixQuantize(song, next);
+    fixQuantize(song, next, !trackTimed(song, next));
   }
-  return {gone};
+}
+// QUANTIZE or GROOVE for a part of a track, 6-29. The notes are moved for good, and those
+// around them are written down as they are heard now, so nothing moves them again.
+export function quantizeInside(song, track, left, right, step) {
+  const heard = new Map(resolvedEvents(song, track, homeOf(song, track)).map(n => [n.id, n]));
+  const inside = track.events.filter(n => heard.get(n.id).tick >= left && heard.get(n.id).tick < right);
+  const mode = song.quantizeMode || 'musical2';
+  const placed = new Map(quantizeEvents(inside, {step, mode, ...captureSettings(song, mode)}).map(n => [n.id, n]));
+  const accents = track.accents;
+  let count = 0;
+  track.events = track.events.map(n => {
+    const now = heard.get(n.id), to = placed.get(n.id) || now;
+    if (placed.has(n.id) && (to.tick !== now.tick || to.length !== now.length)) count += 1;
+    return {...n, tick: to.tick, length: to.length};
+  });
+  clearTiming(track);
+  track.accents = accents === true ? false : accents;
+  return count;
 }
 export const playedByGhost = (song, track) => song.patterns.some(p => p.tracks.some(x => x.ghostOf && ghostSource(song, x) === track));
 

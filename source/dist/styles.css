@@ -217,8 +217,6 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 
 .track-row.empty .track-route{font-size:9px}
 .track-row .cell-edit{margin-top:1px;line-height:normal}
-.pattern-indicators{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink)}
-.pattern-indicators button{font-size:9px;padding:3px 0;min-height:22px;box-shadow:none;border:0;border-right:1px solid var(--ink);opacity:.65}
 .arrange-actions{justify-content:flex-end}
 .arr-cell{align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:25px;border-left:1px solid #ccd3c7}
 .arr-row{touch-action:pan-y;user-select:none;cursor:grab}
@@ -413,8 +411,7 @@ body.editor-expanded .matrix-scroll{height:auto;flex:1;min-height:0}
 .event-list tbody tr.control-row.selected td{color:var(--white)}
 .event-blip{position:absolute;top:25%;width:4px;height:50%;background:#b48736}
 .clock-cell output{font-variant-numeric:tabular-nums;white-space:nowrap}
-.pattern-indicators button:not(:disabled){opacity:1}
-.pattern-indicators button[aria-pressed=true]{border-right-color:var(--dim)}.pattern-indicators button[aria-pressed=true],.transport-group button[aria-pressed=true]{background:var(--ink);color:var(--white)}
+.transport-group button[aria-pressed=true]{background:var(--ink);color:var(--white)}
 .transport-group button.recording{background:#9d2f28;color:var(--white);border-color:#9d2f28}
 .rec-ticks{display:grid;gap:7px;font-size:13px;margin:4px 0 12px}.rec-ticks label{display:flex;flex-direction:row;gap:9px;align-items:flex-start;margin:0;font-size:12.5px;line-height:1.4}.rec-ticks input{flex:none;width:14px;height:14px;margin:2px 0 0;padding:0}
 .segmented button.active:hover{background:var(--accent);color:var(--white)}
@@ -636,8 +633,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 /* v69: DRUM MAPPER */
 #drumsDialog{max-width:560px;width:560px}
 #drumsDialog .confirm-body{max-width:none}
-#studioDrums,#drumsAdd{min-height:26px;height:26px;padding:0 10px;font-size:12px;flex:none}
-#studioDrums{margin-bottom:8px}
+#drumsAdd{min-height:26px;height:26px;padding:0 10px;font-size:12px;flex:none}
 #drumsList{max-height:62vh;overflow:auto}
 .drums-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;min-height:26px}
 .drums-foot p{margin:0}
@@ -764,3 +760,27 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 #eventWindow.of-ghost #levels .beam{--shade-from:#8fb5a9;--shade-to:#dcece5}
 #levels .beam.shaded.selected{--shade-from:#b48736;--shade-to:#f3d79c}
 #eventWindow #levels .beam.shaded{fill:color-mix(in srgb,var(--shade-to) var(--shade),var(--shade-from))}
+
+/* Port and channel are one address, last in the row. The bar between TRACK and SOUND is dragged. */
+.track-columns,.track-row{grid-template-columns:27px 23px minmax(60px,1fr) 52px 78px 14px 26px}
+.split .track-columns,.split .track-row{grid-template-columns:27px 23px var(--names) minmax(0,52fr) minmax(0,78fr) 14px 26px}
+.track-columns .channel-heading{grid-column:5/8}
+.track-row .track-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-row .track-label{font-size:10px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:8px;min-width:0;cursor:text}
+.track-row .track-label.unmapped{color:#8f4a00;font-style:italic}
+.track-row.selected .track-label{color:#cbdccf}
+.track-row.selected .track-label.unmapped{color:#ffc978}
+.track-row.selected .track-label:hover{box-shadow:inset 0 0 0 1px var(--amber)}
+.track-row .track-port{padding:0;text-align:right;overflow:visible}
+.track-port select.cell-edit{position:relative;left:-24px;width:40px}
+.tracks-panel{position:relative}
+.track-split{display:none;position:absolute;top:0;bottom:0;left:calc(50px + var(--names) - 4px);width:8px;cursor:col-resize;touch-action:none}
+.split .track-split{display:block}
+.track-split::after{content:'';position:absolute;top:0;bottom:0;left:4px;width:1px;background:var(--line)}
+.track-split:hover::after{background:var(--accent);width:2px}
+/* Switches in the editor's title bar: white is on. */
+.title-switch{height:24px;min-height:0;padding:0 9px;font-size:12px!important;font-weight:bold;box-shadow:none;background:transparent;color:var(--white);border:1px solid #ffffff80}
+.title-switch[aria-pressed=true]{background:var(--white);color:var(--ink);border-color:var(--white)}
+.son-lost{border-left:3px solid var(--alarm,#b3001b);padding:4px 0 4px 10px;font-size:13px;line-height:1.5}
+.track-row .track-route,.track-columns .sound-heading{text-align:left;padding-left:6px}
+.track-columns .channel-heading{text-align:left;padding-left:8px}

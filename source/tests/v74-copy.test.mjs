@@ -107,7 +107,7 @@ function app(run){
     press:key=>d.body.dispatchEvent(new w.KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true})),
     said:()=>$('transportMessage').textContent,
     choose:text=>{[...d.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith(text)).click();},
-    run:text=>{d.querySelector('.track-row.selected').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const find=()=>[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));let b=find();if(!b){[...d.querySelectorAll('.ask-menu button')].find(b=>b.textContent.includes('\u25b8')).click();b=find();}assert.ok(b,text);b.click();},
+    run:text=>{d.querySelector('.track-row.selected').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:50,clientY:50}));const find=()=>[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(text));let b=find();if(!b){[...d.querySelectorAll('.ask-menu button')].filter(b=>b.textContent.includes('\u25b8')).at(-1).click();b=find();}assert.ok(b,text);b.click();},
     drop:(from,to,ctrlKey=false)=>{const e=new w.Event('drop',{bubbles:true,cancelable:true});
       Object.assign(e,{ctrlKey,clientX:5,clientY:5,dataTransfer:{getData:()=>JSON.stringify({kind:'track',id:from})}});h.row(to).dispatchEvent(e);}};
   try{run(h);}finally{w.close();}

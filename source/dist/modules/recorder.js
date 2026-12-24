@@ -25,6 +25,7 @@ export class Recorder {
     this.takes = [];
     this.held = new Map();
     this.erased = [];      // folded ranges that PUNCH has gone over
+    this.settled = [];     // {pass, id}: takes that a hand edit has built upon
     this.wipes = [];       // {pass, from, to}: earlier takes a later pass replaced
     this.since = null;     // absolute tick of the open DROP, or null
     this.origin = 0;       // where recording can first begin
@@ -113,9 +114,10 @@ export class Recorder {
   // the port and channel, when they are not those of the track.
   control(at, {type, data1, data2 = 0, data, touch = false, own = {}}) {
     const spot = this.place(at, false);
-    if (!spot) return;
+    if (!spot) return false;
     this.takes.push({pass: spot.pass, touch, event: {id: uid('event'), tick: spot.tick, type, ...(type === 'sysex' ? {data} : {data1, data2}), ...own}});
     this.changed = true;
+    return true;
   }
 
   closeWipes(tick) {
@@ -134,6 +136,23 @@ export class Recorder {
     this.wipes = this.wipes.filter(w => w.pass !== last);
     this.changed = true;
     return true;
+  }
+
+  // The times round that something was played in: [{pass, ids}].
+  layers() {
+    const found = new Map();
+    for (const {pass, id} of [...this.settled, ...this.takes.map(t => ({pass: t.pass, id: t.event.id}))])
+      found.set(pass, [...(found.get(pass) || []), id]);
+    return [...found].sort((a, b) => a[0] - b[0]).map(([pass, ids]) => ({pass, ids}));
+  }
+  removeLayer(pass) {
+    const gone = new Set(this.settled.filter(t => t.pass === pass).map(t => t.id)), stays = event => !gone.has(event.id);
+    this.originals = {events: this.originals.events.filter(stays), controls: this.originals.controls.filter(stays)};
+    this.settled = this.settled.filter(t => t.pass !== pass);
+    this.takes = this.takes.filter(t => t.pass !== pass);
+    for (const [key, note] of this.held) if (note.pass === pass) this.held.delete(key);
+    this.wipes = this.wipes.filter(w => w.pass !== pass);
+    this.changed = true;
   }
 
   // The recording ends here. Keys still down end with it.
@@ -181,6 +200,7 @@ export class Recorder {
   // The track was edited by hand while recording: go on from how it is now.
   rebase({events = [], controls = []}) {
     this.originals = {events, controls};
+    this.settled.push(...this.takes.map(t => ({pass: t.pass, id: t.event.id})));
     this.takes = []; this.erased = []; this.wipes = [];
     this.clear = false; this.punch = false;
     this.changed = false;
