@@ -52,7 +52,7 @@ test('A clicked note is the place, the grid is the step, and a new track begins 
   hit('KeyA');assert.equal(rows().length,3,'the same note is not doubled');
   $('grid').value='96';$('grid').dispatchEvent(new w.Event('change',{bubbles:true}));
   hit('KeyD');hit('KeyD');
-  assert.deepEqual(rows().filter(r=>/E3/.test(r)),['1 1 2 E3 1 47','1 2 1 E3 1 47']);
+  assert.deepEqual(rows().filter(r=>/E3/.test(r)),['1 1 3 E3 1 47','1 2 1 E3 1 47']);
   w.document.querySelector('[data-track="10"]').click();hit('KeyA');
   assert.deepEqual(rows(),['1 1 1 C3 1 47']);
 }));

@@ -112,9 +112,9 @@ test('Events can be added, edited, hidden and deleted in the list',()=>{
   assert.equal($('[data-control] [data-edit="d2"]').textContent,'20','out of range is refused');
   const kind=text=>[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.includes(text)).click();
   $('#eventFilter').click();kind('Pan');assert.equal(rows(),0);kind('Show all');
-  assert.ok($('#deleteNote').disabled,'what was hidden is not selected any more');
+  assert.ok(!$('#eventRows tr.selected'),'what was hidden is not selected any more');
   $('[data-control] td:nth-child(6)').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
-  $('#deleteNote').click();
+  $('#eventRows tr').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));
   assert.equal(rows(),0);
   assert.equal(w.document.querySelectorAll('[data-note]').length,notes,'the notes are untouched');
   $('#undo').click();assert.equal(rows(),1);

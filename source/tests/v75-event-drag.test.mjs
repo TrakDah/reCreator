@@ -80,7 +80,7 @@ test('The selection is the same in the list and in the matrix, and the matrix co
   click(rows()[2]);assert.deepEqual(picked(),[[rows()[2].dataset.note],[rows()[2].dataset.note]]);
   click(rows()[4],{ctrlKey:true});assert.equal(picked()[0].length,2);assert.deepEqual(picked()[0].sort(),picked()[1].sort());
   click(rows()[2]);click(rows()[6],{shiftKey:true});assert.equal(picked()[0].length,5);assert.equal(picked()[1].length,5);
-  h.$('lowestC').value='84';h.$('lowestC').dispatchEvent(new w.Event('change'));
+  for(let i=0;i<20;i++)h.$('keyboard').dispatchEvent(new w.WheelEvent('wheel',{deltaY:100,cancelable:true}));
   assert.equal(d.querySelectorAll('#matrix [data-matrix-note]').length,0);
   click(rows()[0]);assert.equal(picked()[1].length,1);
 }));

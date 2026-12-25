@@ -67,7 +67,7 @@ test('Pointer dragging changes A–D without changing time and Escape cancels a 
 });
 test('Grid changes preserve Length/Info and editable velocity/length values commit',()=>{
   const a=app();try{
-    a.change('grid',96);assert.equal(a.$('#format').value,'96');
+    a.change('grid',96);assert.equal(a.$('#format').value,'48');
     assert.equal(a.$('#eventRows tr.selected [data-edit="len"]').textContent,'1 36');
     a.$('#eventRows tr.selected [data-edit="len"]').click();let input=a.$('.cell-edit');input.value='2 12';
     input.dispatchEvent(new a.w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));

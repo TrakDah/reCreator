@@ -49,7 +49,7 @@ test('A .SON can be opened and saved straight away',{skip:!existsSync(new URL('.
     answer=()=>{throw Object.assign(Error('x'),{name:'AbortError'});};
     key({shiftKey:true});await wait();assert.equal(said(),'Not saved.');
     // UNDO of an edit made before saving keeps the file.
-    $('selectAll').click();$('deleteNote').click();key();await wait();$('undo').click();key();await wait();assert.equal(asked.length,3);
+    $('selectAll').click();$('eventRows').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));key();await wait();$('undo').click();key();await wait();assert.equal(asked.length,3);
     // Another song never lands in that file, also by way of UNDO.
     $('undo').click();key();await wait();assert.equal(said(),'Not saved.');assert.equal(asked.length,4);
     const count=written.length;$('newSong').dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:5,clientY:5}));[...w.document.querySelectorAll('.ask-menu button')].find(b=>b.textContent.startsWith('Open the demo')).click();key();await wait();assert.equal(written.length,count);

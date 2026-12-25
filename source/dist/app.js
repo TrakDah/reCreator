@@ -48,7 +48,7 @@ try{
     localStorage.setItem(SEEN_STORE,String(saved));
   }
 }catch{/* no storage: the song is there all the same */}
-const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,levels:'note',hidden:new Set(),arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
+const state={file:{},song:createDemo(),patternId:'p1',trackId:1,entryId:null,noteId:null,scope:'arrange',follow:true,grid:48,format:48,insert:false,editor:true,starting:false,lowestC:48,lowerView:'matrix',snap:true,midiOut:true,levels:'note',hidden:new Set(),arrangeCatch:true,zoom:1,expanded:false,solo:false,delayMs:false};
 state.entryId=state.song.arrangement[0].id;
 const past=[],future=[];
 let caughtEntry=null;
@@ -96,10 +96,10 @@ function snapshot(){return {file:state.file,scope:state.scope,songLocators:state
 const room=(value,width)=>String(value).padStart(width,'\u00a0');
 const barText=bar=>bar<0?`-${pad(-bar)}`:pad(bar,3);
 function steadyPosition(tick,bar=null){
-  const p=positionParts(state.song,tick,state.grid);
+  const p=positionParts(state.song,tick,state.format);
   return [bar??room(p.bar,3),room(p.beat,String(state.song.beatsPerBar).length),
-    room(p.div,String(Math.ceil(beatTicks(state.song)/state.grid)).length),
-    room(p.tick,String(state.grid).length)].join('\u00a0');
+    room(p.div,String(Math.ceil(beatTicks(state.song)/state.format)).length),
+    room(p.tick,String(state.format).length)].join('\u00a0');
 }
 function message(text){$('transportMessage').textContent=text;}
 // `joined` continues the previous change, so that one UNDO takes back both.
@@ -189,14 +189,13 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
   if(stepping&&currentNote())stepTo(currentNote().tick);
   if(audition&&!engine.playing){const n=heardNotes().find(x=>x.id===id);if(n)soundNote(n);}
 }
+const HIGHEST_LEFT=68;   // sixty keys are on show, up to 127
 // Bring a note into the matrix: other octaves if need be, then its place in time.
 function revealInMatrix(id){
   if(state.lowerView==='hyper')return revealInHyper(id);
   const n=heardNotes().find(x=>x.id===id);if(!n||!matrixSpec)return;
   if(n.pitch<state.lowestC||n.pitch>state.lowestC+59){
-    const options=[...$('lowestC').options].map(o=>Number(o.value));
-    state.lowestC=options.reduce((best,c)=>Math.abs(n.pitch-c-30)<Math.abs(n.pitch-best-30)?c:best,options[0]);
-    $('lowestC').value=String(state.lowestC);renderMatrix();
+    state.lowestC=clamp(Math.round((n.pitch-30)/12)*12,0,HIGHEST_LEFT);renderMatrix();
   }
   const area=$('matrixScroll'),y=n.tick*matrixSpec.scale;
   if(y<area.scrollTop||y>area.scrollTop+area.clientHeight-20)area.scrollTop=Math.max(0,y-area.clientHeight/3);
@@ -209,7 +208,6 @@ function markSelection(){
     const on=selection.has(el.dataset.matrixNote);el.classList.toggle('selected',on);
     if(el.dataset.picked!==undefined)el.dataset.picked=on?'1':'0';}
   for(const el of $('levels').querySelectorAll('[data-beam]'))el.classList.toggle('selected',selection.has(el.dataset.beam));
-  $('deleteNote').disabled=!selection.size;
 }
 function resetEditorScroll(){$('hyper').scrollLeft=$('hyper').scrollTop=0;$('eventListScroll').scrollTop=0;$('matrixScroll').scrollTop=0;}
 function soundReady(){}
@@ -232,7 +230,7 @@ function renderArrange(){
     const cells=CHAINS.map(c=>c===e.chain
       ? `<span class="arr-cell on" data-chain-cell="${c}" data-pattern-edit>${pad(pat.number)}</span>`
       : `<span class="arr-cell" data-chain-cell="${c}"></span>`).join('');
-    return `<div class="arr-row ${stopper?'stopper':''} ${selected?.id===e.id?'selected':''}" data-entry="${e.id}" tabindex="0" role="option" aria-selected="${selected?.id===e.id}" title="${esc(name)} in chain ${e.chain}, bar ${Number(bar.toFixed(3))}, ${silenced} muted tracks${offset?`, ${offset>0?'cut: starts':'upbeat: starts'} at ${formatPosition(song,offset,state.grid)} of the pattern`:''}${e.transpose?`, transposed ${signed(e.transpose)}`:''}">`+
+    return `<div class="arr-row ${stopper?'stopper':''} ${selected?.id===e.id?'selected':''}" data-entry="${e.id}" tabindex="0" role="option" aria-selected="${selected?.id===e.id}" title="${esc(name)} in chain ${e.chain}, bar ${Number(bar.toFixed(3))}, ${silenced} muted tracks${offset?`, ${offset>0?'cut: starts':'upbeat: starts'} at ${formatPosition(song,offset,state.format)} of the pattern`:''}${e.transpose?`, transposed ${signed(e.transpose)}`:''}">`+
       `<span class="arr-bar" data-bar-edit data-offset="${offset?(offset>0?'+':'\u2212'):bar%1?'\u00b7':''}">${Math.floor(bar)}</span>`+
       `<span class="arr-name" data-name-edit>${esc(name)}${e.transpose?`<i>${signed(e.transpose)}</i>`:''}</span>`+
       `<span class="arr-len ${cutShort?'cut':''}">${stopper?'\u25a0':plays}</span>${cells}</div>`;
@@ -255,7 +253,7 @@ function renderArrange(){
   $('entryOffset').disabled=$('entryTranspose').disabled=!selected||patternOf(song,selected.patternId).number===0;
 }
 function lengthText(ticks){
-  const p=positionParts(state.song,ticks,state.grid);
+  const p=positionParts(state.song,ticks,state.format);
   return `${room(p.bar-1,3)} ${p.beat-1} ${p.div-1} ${p.tick-1}`;
 }
 const muteMark=(on,has)=>on?'\u00d7':`<i class="${has?'has':''}">\u00b7</i>`;
@@ -356,10 +354,12 @@ const gridTicks=(step,beat,end)=>{
   for(let t=0;t<end;t+=beat)at.add(t);
   return [...at].sort((a,b)=>a-b);
 };
+// A line for every step of the grid, or for every second or fourth where they would only be a grey haze.
+function lineStep(scale){let step=Math.max(1,state.grid);while(step*scale<5&&step<beatTicks(state.song))step*=2;return step;}
 function gridMarks(){
   const song=state.song;
   const bar=barTicks(song),beat=beatTicks(song);
-  return {marks:gridTicks(state.grid,beat,bar).slice(0,-1).map(tick=>({left:tick/bar*100,
+  return {marks:gridTicks(state.format,beat,bar).slice(0,-1).map(tick=>({left:tick/bar*100,
     kind:tick===0?'bar':tick%beat===0?'beat':'div',beat:tick%beat===0?tick/beat+1:null}))};
 }
 function timeBarHTML(note){
@@ -398,7 +398,7 @@ const heardNote=note=>note.type?note:heardNotes().find(n=>n.id===note.id)||note;
 const grooveName=track=>grooveOf(state.song,track)||hasLaneGrooves(track)?'GROOVE':'QUANTIZE';
 // A note that QUANTIZE or GROOVE has moved has a colour of its own.
 const elsewhere=n=>n.playedAt===undefined?'':' elsewhere';
-const playedText=n=>n.playedAt===undefined?'':` \u00b7 played at ${formatPosition(state.song,n.playedAt,state.grid)}`;
+const playedText=n=>n.playedAt===undefined?'':` \u00b7 played at ${formatPosition(state.song,n.playedAt,state.format)}`;
 // What the settings of the track make of a note, beside what is stored: TRANSPOSE, VELOCITY,
 // COMPRESS, VEL, LOWEST and HIGHEST, and the DRUM MAPPER. Only what differs is there.
 function soundsAs(track){
@@ -418,14 +418,14 @@ function renderEvents(){
   $('eventWindow').classList.toggle('of-ghost',Boolean(source));
   const scroll=$('eventListScroll').scrollTop;
   const sorted=(state.hidden.has('note')?[]:heardNotes(t).slice()).sort((a,b)=>a.tick-b.tick||a.pitch-b.pitch);
-  const divs=divisionsPerBar(song,state.grid);
+  const divs=divisionsPerBar(song,state.format);
   $('legendBeats').textContent=song.beatsPerBar;$('legendDivs').textContent=divs;$('legendTicks').textContent=barTicks(song);
   const grid=gridMarks();
   $('eventTimeRuler').innerHTML=grid.marks.map(m=>
     `<span class="tick ${m.kind}" style="left:${m.left}%"></span>`).join('');
   $('eventListScroll').style.setProperty('--barlines',1);
   $('eventListScroll').style.setProperty('--beatlines',song.beatsPerBar);
-  $('eventListScroll').style.setProperty('--divlines',barTicks(song)/state.grid);
+  $('eventListScroll').style.setProperty('--divlines',barTicks(song)/state.format);
   $('eventListScroll').style.setProperty('--beats',song.beatsPerBar);
   $('eventListScroll').style.setProperty('--divs',divs);
   const controls=source?controlsOf(song,t):t.controls||[],others=controls.filter(isListed);
@@ -436,13 +436,12 @@ function renderEvents(){
   const rows=others.length?[...others,...sorted].sort((a,b)=>a.tick-b.tick||(a.type?0:1)-(b.type?0:1)):sorted;
   const sounds=soundsAs(t);
   $('eventRows').innerHTML=rows.length?rows.map(n=>{
-    const pos=positionParts(song,n.tick,state.grid);
+    const pos=positionParts(song,n.tick,state.format);
     if(n.type)return controlRow(n,pos,t);
     const as=sounds(n);
-    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${elsewhere(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td${heardCell(as.channel)}>${t.channel+1}</td><td data-edit="d1"${heardCell(as.pitch,as.why)}><b>${noteName(n.pitch)}</b></td><td data-edit="d2"${heardCell(as.velocity)}>${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.grid)}</td></tr>`;
+    return `<tr data-note="${n.id}" tabindex="0" class="${selection.has(n.id)?'selected':''}${elsewhere(n)}" aria-selected="${selection.has(n.id)}" aria-label="${noteName(n.pitch)}, bar ${pos.bar}, beat ${pos.beat}"${n.playedAt===undefined?'':` title="${playedText(n).slice(3).replace('p','P')}"`}><td class="event-time-cell"><div class="event-time-lane" data-time-note="${n.id}">${timeBarHTML(n)}</div></td><td data-edit="bar">${pos.bar}</td><td data-edit="beat">${pos.beat}</td><td data-edit="div">${pos.div}</td><td data-edit="tick">${pos.tick}</td><td>NOTE</td><td${heardCell(as.channel)}>${t.channel+1}</td><td data-edit="d1"${heardCell(as.pitch,as.why)}><b>${noteName(n.pitch)}</b></td><td data-edit="d2"${heardCell(as.velocity)}>${n.velocity}</td><td data-edit="len">${formatLength(n.length,state.format)}</td></tr>`;
   }).join(''):`<tr class="empty-events"><td colspan="10">${without.length?'FILTER hides everything in this track.':'Nothing in this track.<br>Shift-click the matrix to add a note.'}</td></tr>`;
   $('eventListScroll').scrollTop=scroll;
-  $('deleteNote').disabled=!selection.size;
   renderMatrix();
 }
 // Where a note stands in the matrix: the note, the grip that changes its length,
@@ -464,7 +463,7 @@ function renderMatrix(){
   $('levelsPick').disabled=hyper;$('levels').closest('.matrix-panel').classList.toggle('with-levels',!hyper&&Boolean(state.levels));
   for(const [id,shown] of [['matrixScroll',!hyper],['hyper',hyper],['hyperTools',hyper]])$(id).hidden=!shown;
   if(hyper){
-    $('lowerHeading').textContent='HYPER EDIT';$('lowestC').disabled=true;$('keyboard').style.display='none';
+    $('lowerHeading').textContent='HYPER EDIT';$('keyboard').style.display='none';
     return renderHyper();
   }
   const p=currentPattern(),track=currentTrack(),tickEnd=editorTicks(state.song,p);
@@ -477,7 +476,7 @@ function renderMatrix(){
     if(black)content.push(`<rect x="${x}" width="${cell}" height="${height}" fill="#e3e8dc"/>`);
     content.push(`<path d="M${x} 0 V${height}" stroke="#c4cdbb" stroke-width=".5"/>`);
   }
-  const step=Math.max(1,state.grid),bar=barTicks(state.song),beat=beatTicks(state.song);
+  const step=lineStep(scale),bar=barTicks(state.song),beat=beatTicks(state.song);
   for(const tick of gridTicks(step,beat,tickEnd)){
     const y=tick*scale,onBar=tick%bar===0,onBeat=tick%beat===0;
     const stroke=onBar?'#4a5647':onBeat?'#8b9c84':'#c4cdbb';
@@ -500,7 +499,7 @@ function renderMatrix(){
   content.push('<rect id="matrixMarquee" class="matrix-marquee" x="0" y="0" width="0" height="0" visibility="hidden"/>');
   content.push(`<line id="matrixPlayhead" class="matrix-playhead" x1="${label}" x2="${width}" y1="0" y2="0" visibility="hidden"/>`);
   content.push(`<line id="matrixStep" class="matrix-step" x1="${label}" x2="${width}" visibility="hidden"/>`);
-  $('lowerHeading').textContent='MATRIX';$('lowestC').disabled=false;$('keyboard').style.display='block';
+  $('lowerHeading').textContent='MATRIX';$('keyboard').style.display='block';
   const scroll=$('matrixScroll').scrollTop,svg=$('matrix');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.setAttribute('height',String(height));svg.setAttribute('preserveAspectRatio','none');svg.innerHTML=content.join('');renderLevels(heard);$('matrixScroll').scrollTop=scroll;
   const keys=[`<rect width="${width}" height="30" fill="#d0d8c8"/>`];
   for(let pitch=min;pitch<=max;pitch++){
@@ -1050,9 +1049,9 @@ for(const button of document.querySelectorAll('[data-chain-mute]'))button.onclic
 };
 $('patPosition').onchange=e=>{
   const entry=currentEntry();if(!entry)return render();
-  const tick=parsePosition(state.song,e.target.value,state.grid);
+  const tick=parsePosition(state.song,e.target.value,state.format);
   if(tick===null){message('Enter bar beat division tick, for example 5 1 1 1.');return render();}
-  change(`Entry moved to ${formatPosition(state.song,tick,state.grid)}.`,()=>{
+  change(`Entry moved to ${formatPosition(state.song,tick,state.format)}.`,()=>{
     relocateEntry(state.song,entry.id,entry.chain,downbeatFor(entry,tick));state.entryId=entry.id;});
 };
 function offsetError(entry,offset){
@@ -1061,11 +1060,11 @@ function offsetError(entry,offset){
   if(entry.start+offset<MIN_START_BARS*bar)return 'The earliest allowed position has been reached.';
   return null;
 }
-const offsetLabel=offset=>offset>0?`Cut: this entry begins at ${formatPosition(state.song,offset,state.grid)} of its pattern.`
-  :offset?`Upbeat: this entry takes over at ${formatPosition(state.song,offset,state.grid)}.`:'No upbeat or cut.';
+const offsetLabel=offset=>offset>0?`Cut: this entry begins at ${formatPosition(state.song,offset,state.format)} of its pattern.`
+  :offset?`Upbeat: this entry takes over at ${formatPosition(state.song,offset,state.format)}.`:'No upbeat or cut.';
 $('entryOffset').onchange=e=>{
   const entry=currentEntry();if(!entry)return render();
-  const value=parsePosition(state.song,e.target.value,state.grid),why=value===null?'Enter bar beat division tick, for example 5 1 1 1.':offsetError(entry,value);
+  const value=parsePosition(state.song,e.target.value,state.format),why=value===null?'Enter bar beat division tick, for example 5 1 1 1.':offsetError(entry,value);
   if(why){message(why);return render();}
   if(value!==entryOffset(entry))change(offsetLabel(value),()=>setEntryOffset(currentEntry(),value));else render();
 };
@@ -1750,7 +1749,7 @@ $('studioRecording').addEventListener('change',e=>{
 // time. A step is one line of the grid, and a chord is one step: it is left when its last
 // key comes up. `done` holds the steps taken, so that they can be taken back.
 let stepping=null;
-const stepText=()=>`Next at ${formatPosition(state.song,stepping.at,state.grid)}.`;
+const stepText=()=>`Next at ${formatPosition(state.song,stepping.at,state.format)}.`;
 const stepOn=(tick,steps=1)=>(Math.floor(tick/state.grid)+steps)*state.grid;
 const freshSteps=at=>({track:state.trackId,pattern:state.patternId,at,held:new Set(),done:[],undone:[]});
 function toggleStep(){
@@ -1787,7 +1786,7 @@ function stepNote(e){
   if(!held.size)stepping.chord={ids:[],steps:1};
   const chord=stepping.chord,joined=chord.ids.length>0,note={id:uid('note'),pitch:e.pitch,tick:at,length:justShort(stepOn(at,chord.steps)-at),velocity:e.velocity};
   held.add(e.key);
-  change(`${noteName(e.pitch)} at ${formatPosition(state.song,at,state.grid)}.`,()=>{
+  change(`${noteName(e.pitch)} at ${formatPosition(state.song,at,state.format)}.`,()=>{
     const track=currentTrack();
     // The same key at the same place is played anew rather than doubled.
     track.events=[...track.events.filter(n=>n.tick!==at||n.pitch!==e.pitch),note].sort((a,b)=>a.tick-b.tick);
@@ -1983,7 +1982,7 @@ function applySignature(){
 }
 $('sigBeats').onchange=applySignature;
 $('sigUnit').onchange=applySignature;
-$('format').onchange=e=>{state.grid=Number(e.target.value);$('grid').value=e.target.value;renderEvents();render();};
+$('format').onchange=e=>{state.format=Number(e.target.value);renderEvents();render();};
 function parseLocator(text){
   const n=String(text).split(/[^0-9]+/).filter(Boolean).map(Number);
   if(!n.length)return null;
@@ -2092,8 +2091,10 @@ document.addEventListener('keydown',e=>{
   if(e.target.closest?.('input,select,textarea')||e.target.isContentEditable)return;
   if(document.querySelector('dialog[open]'))return;
   if(inEditor(e.target)){
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.key.toLowerCase()==='a'){e.preventDefault();return $('selectAll').click();}
     if(e.ctrlKey||e.metaKey||e.altKey)return;
-    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();$('deleteNote').click();}
+    if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteSelected();}
+    else if(e.shiftKey&&e.key.toLowerCase()==='i'){e.preventDefault();$('insertMode').click();}
     else if(e.key==='o'||e.key==='O'){e.preventDefault();$('soloTrack').click();}
     else if(e.key==='h'||e.key==='H'){e.preventDefault();toggleHide();}
     else if(e.key==='j'||e.key==='J'){e.preventDefault();setLowerView(state.lowerView==='hyper'?'matrix':'hyper');}
@@ -2407,7 +2408,7 @@ function noteMenu(id,place=null){
   return [
     [n?`${n} EVENT${n===1?'':'S'}`:'EVENT EDITOR',notes.length===1&&n===1?noteName(notes[0].pitch):''],
     ...(place?[[`Add ${noteName(place[0])} here`,'Shift-click',ghost,()=>createNote(...place)]]:[]),
-    ['Delete','Delete',place||!id?'nothing under the pointer':ghost||none,()=>$('deleteNote').click()],
+    ['Delete','Delete',place||!id?'nothing under the pointer':ghost||none,deleteSelected],
     ['Louder','velocity +10',loud,velocity(10)],
     ['Softer','velocity \u221210',loud,velocity(-10)],
     ...noteFunctionList(),
@@ -2461,7 +2462,7 @@ function putEntry(chain,at){
 function cutToClip(events){
   if(events&&ghostSource(state.song,currentTrack()))return message('A ghost has no events of its own. EDIT makes it a real track.');
   if(!copyToClip(events))return;
-  if(events)return $('deleteNote').click();
+  if(events)return deleteSelected();
   if(clip.kind==='tracks')return clearPicked('cut. Ctrl V puts them back anywhere.');
   change(`Track ${pad(state.trackId)} cut. Ctrl V puts it back anywhere.`,()=>clearTrack(state.song,currentPattern(),state.trackId));
 }
@@ -2475,7 +2476,7 @@ function pasteClip(x,y){
     // Each paste goes after the last one that is still there, so UNDO steps back.
     while(clip.pasted.length&&!track.events.some(n=>n.id===clip.pasted.at(-1))&&!track.controls?.some(n=>n.id===clip.pasted.at(-1)))clip.pasted.pop();
     const shift=home?(clip.pasted.length+1)*clip.span:0,first=Math.min(...clip.events.map(n=>n.tick))+shift;
-    change(`Pasted at ${formatPosition(state.song,first,state.grid)}.`,()=>{
+    change(`Pasted at ${formatPosition(state.song,first,state.format)}.`,()=>{
       const ids=pasteEvents(currentTrack(),clip.events,shift);
       selection=new Set(ids);state.noteId=ids[0];if(home)clip.pasted.push(ids[0]);
     });
@@ -2528,7 +2529,7 @@ function locatorRange(){
   if(right<=left)return {error:'The locators are not over this pattern.'};
   return {left,right};
 }
-const placeText=tick=>formatPosition(state.song,tick,state.grid).split(' ').slice(0,2).join(' ');
+const placeText=tick=>formatPosition(state.song,tick,state.format).split(' ').slice(0,2).join(' ');
 const rangeText=range=>range.error?'':`${placeText(range.left)} to ${placeText(range.right)}`;
 const eventsText=n=>`${n} event${n===1?'':'s'}`;
 function patternMenuRows(){
@@ -2752,7 +2753,7 @@ function drawMaps(matched,anew){
 }
 const eventText=e=>isMute(e)?muteName(e):isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
   :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
-const placeOf=e=>formatPosition(state.song,e.tick,state.grid);
+const placeOf=e=>formatPosition(state.song,e.tick,state.format);
 function tellTransform(anew=false){
   let note='',samples=[],able=false;
   try{
@@ -2920,7 +2921,7 @@ function entryFunctionList(){
     ['COPY ITS SETTINGS'],
     ['TRANSPOSE to the next entry',e?signed(e.transpose||0):'',shifted,()=>spread('transpose','TRANSPOSE copied.',false)],
     ['TRANSPOSE to all that follow','',shifted,()=>spread('transpose','TRANSPOSE copied.',true)],
-    ['UPBEAT / CUT to the next entry',e?formatPosition(song,entryOffset(e),state.grid):'',moved,()=>spread('offset','UPBEAT / CUT copied.',false)],
+    ['UPBEAT / CUT to the next entry',e?formatPosition(song,entryOffset(e),state.format):'',moved,()=>spread('offset','UPBEAT / CUT copied.',false)],
     ['UPBEAT / CUT to all that follow','',moved,()=>spread('offset','UPBEAT / CUT copied.',true)],
     ['WHOLE SONG'],
     more('Arrange list','all chains',arrangeListRows),
@@ -2950,7 +2951,7 @@ function muteFunctionList(only=state.trackId){
 // any other; several keep their numbers.
 let segmentPicked=new Set();
 function openSegment(){
-  const range=locatorRange(),end=patternTicks(state.song,currentPattern()),text=tick=>formatPosition(state.song,tick,state.grid);
+  const range=locatorRange(),end=patternTicks(state.song,currentPattern()),text=tick=>formatPosition(state.song,tick,state.format);
   const left=range.error?0:range.left,right=range.error?end:range.right;
   segmentPicked=new Set([state.trackId]);
   $('segmentTitle').textContent=`COPY BARS FROM PATTERN ${pad(currentPattern().number)}`;
@@ -2979,7 +2980,7 @@ $('segmentTracks').onclick=e=>{
   drawSegment();
 };
 $('segmentGo').onclick=()=>{
-  const read=id=>parsePosition(state.song,$(id).value,state.grid),whole=id=>Number($(id).value);
+  const read=id=>parsePosition(state.song,$(id).value,state.format),whole=id=>Number($(id).value);
   const [left,right,to]=['segmentLeft','segmentRight','segmentTo'].map(read),copies=whole('segmentCopies');
   const number=whole('segmentPattern'),track=whole('segmentTrack'),picked=[...segmentPicked].sort((a,b)=>a-b);
   const wrong=left===null||right===null||to===null||left<0?'Positions are written as bar, beat, division and tick, such as 5 1 1 1.'
@@ -3047,7 +3048,7 @@ onWheel($('patPosition'),steps=>{
   const entry=currentEntry(),bar=barTicks(state.song);if(!entry)return;
   const at=entryFrom(entry)+steps*bar;
   if(at<MIN_START_BARS*bar)return message('The earliest allowed position has been reached.');
-  wheelChange(`entry-position/${entry.id}`,`Entry moved to ${formatPosition(state.song,at,state.grid)}.`,()=>{
+  wheelChange(`entry-position/${entry.id}`,`Entry moved to ${formatPosition(state.song,at,state.format)}.`,()=>{
     relocateEntry(state.song,entry.id,entry.chain,downbeatFor(entry,at));state.entryId=entry.id;});
   $('patPosition').value=steadyPosition(at);
 });
@@ -3120,8 +3121,8 @@ onWheel($('rightLocator'),(steps,e)=>{
   render();$('rightLocator').value=locatorText(tick);
 });
 for(const id of ['segmentLeft','segmentRight','segmentTo'])onWheel($(id),(steps,e)=>{
-  const now=parsePosition(state.song,$(id).value,state.grid);if(now===null)return;
-  $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.grid);
+  const now=parsePosition(state.song,$(id).value,state.format);if(now===null)return;
+  $(id).value=formatPosition(state.song,stepWithin(now,steps,placeStep(e),t=>t>=0),state.format);
 });
 // Lengths go by sixteenths, or by ticks with Alt.
 onWheel($('noteValue'),(steps,e)=>{
@@ -3337,7 +3338,7 @@ onWheel($('tempo'),(steps,e)=>{
 const tempoRange=()=>{const {left=0,right=songTicks(state.song)}=songLocators();return [left,right];};
 function drawTempos(note=''){
   const song=state.song,focus=document.activeElement?.dataset?.tempo;
-  const row=(t,i)=>`<div class="tempo-row"><input data-tempo="${i}.at" value="${esc(formatPosition(song,t.tick,state.grid))}" aria-label="Position of change ${i+1}">`+
+  const row=(t,i)=>`<div class="tempo-row"><input data-tempo="${i}.at" value="${esc(formatPosition(song,t.tick,state.format))}" aria-label="Position of change ${i+1}">`+
     `<input data-tempo="${i}.bpm" value="${t.bpm}" aria-label="Tempo of change ${i+1}">`+
     `<select data-tempo="${i}.how" aria-label="How change ${i+1} comes"><option value="">at once</option><option value="glide"${t.glide?' selected':''}>gradually</option></select>`+
     `<button data-tempo-off="${i}" class="tf-off" aria-label="Remove change ${i+1}" title="Remove">\u00d7</button></div>`;
@@ -3377,7 +3378,7 @@ $('tempoRows').addEventListener('change',e=>{
     const bpm=cleanBpm(e.target.value);if(bpm===null)return drawTempos('Write a tempo such as 120 or 98.5.');
     change('Tempo changed.',()=>{if(i==='start')state.song.bpm=bpm;else state.song.tempos[i].bpm=bpm;});
   }else if(key==='at'){
-    const tick=parsePosition(state.song,e.target.value,state.grid);
+    const tick=parsePosition(state.song,e.target.value,state.format);
     if(tick===null)return drawTempos('Write a position such as 9 1.');
     if(tick===t.tick)return drawTempos();
     if(state.song.tempos.some(x=>x.tick===tick))return drawTempos('There is already a tempo change there.');
@@ -3464,7 +3465,20 @@ $('eventRows').addEventListener('click',e=>{
   else selectNote(r.dataset.note,true);
 });
 $('eventRows').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('.cell-edit')){const r=e.target.closest('[data-note]');if(r){e.preventDefault();selectNote(r.dataset.note,true);}}});
-$('lowestC').onchange=e=>{state.lowestC=Number(e.target.value);renderMatrix();};
+// The wheel over the keys goes up and down the keyboard. Over the matrix it does so with
+// Shift, or sideways on a trackpad. One notch is four keys.
+let keysWheel=0;
+function wheelKeys(e){
+  if(e.ctrlKey||e.metaKey||isDragging()||sliding)return;
+  const sideways=!e.shiftKey&&Math.abs(e.deltaX)>Math.abs(e.deltaY);
+  if(e.currentTarget===$('matrixScroll')&&!e.shiftKey&&!sideways)return;
+  e.preventDefault();
+  keysWheel+=(sideways?e.deltaX:-(e.deltaY||e.deltaX))*(e.deltaMode?33:1);
+  const by=Math.trunc(keysWheel/25);keysWheel-=by*25;
+  const next=clamp(state.lowestC+by,0,HIGHEST_LEFT);
+  if(next!==state.lowestC){state.lowestC=next;renderMatrix();}
+}
+for(const id of ['keyboard','matrixScroll'])$(id).addEventListener('wheel',wheelKeys,{passive:false});
 function setLowerView(view){state.lowerView=view;
   $('viewMatrix').setAttribute('aria-pressed',String(view==='matrix'));
   $('viewHyper').setAttribute('aria-pressed',String(view==='hyper'));renderMatrix();if(state.noteId)revealInMatrix(state.noteId);}
@@ -3488,6 +3502,8 @@ $('arrangeCatch').onclick=()=>{caughtEntry=null;state.arrangeCatch=!state.arrang
   message(state.arrangeCatch?'Arrange follows playback.':'Arrange catch is off.');};
 $('midiOut').onclick=()=>{state.midiOut=!state.midiOut;$('midiOut').setAttribute('aria-pressed',String(state.midiOut));
   message(state.midiOut?'MIDI OUT is on; editing auditions notes.':'MIDI OUT is off; editing is silent.');};
+$('insertMode').onclick=()=>{state.insert=!state.insert;$('insertMode').setAttribute('aria-pressed',String(state.insert));
+  message(state.insert?'INSERT: move an event in time, and all after it move along.':'INSERT is off; an event moves alone.');};
 $('chord').onclick=()=>{prefs.chord=!prefs.chord;savePrefs();$('chord').setAttribute('aria-pressed',String(prefs.chord));
   message(!prefs.chord?'CHORD is off; a note is heard alone.':state.midiOut?'CHORD: a note is heard together with the others in its chord.':'CHORD is on, but MIDI OUT is off, so nothing is heard.');};
 $('chord').setAttribute('aria-pressed',String(Boolean(prefs.chord)));
@@ -3536,7 +3552,8 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])$('keyboard
 window.addEventListener('blur',endSlide);
 $('snap').onclick=()=>{state.snap=!state.snap;$('snap').setAttribute('aria-pressed',String(state.snap));message(state.snap?'Snap to grid is on.':'Snap is off; drag freely.');};
 
-$('grid').onchange=e=>{state.grid=Number(e.target.value);$('format').value=e.target.value;renderEvents();};$('selectAll').onclick=()=>{
+$('grid').onchange=e=>{state.grid=Number(e.target.value);renderEvents();};
+$('selectAll').onclick=()=>{
   const track=currentTrack();
   // Notes, as always. With the notes hidden, whatever else the list shows.
   const all=state.hidden.has('note')?(track.controls||[]).filter(isListed):track.events;
@@ -3551,11 +3568,8 @@ function setZoom(next){
   const value=Math.max(ZOOM_MIN,Math.min(ZOOM_MAX,Math.round(next*10)/10));
   if(value===state.zoom)return;
   state.zoom=value;
-  $('zoomLevel').value=`${value.toFixed(1)}\u00d7`;
   renderEvents();
 }
-$('zoomIn').onclick=()=>setZoom(state.zoom*1.5);
-$('zoomOut').onclick=()=>setZoom(state.zoom/1.5);
 // Ctrl and the wheel over the matrix, rather than the browser's own zoom.
 $('matrixScroll').addEventListener('wheel',e=>{
   if(!e.ctrlKey&&!e.metaKey)return;
@@ -3573,7 +3587,7 @@ $('expandEditor').onclick=()=>{
   else $('eventWindow').scrollIntoView({behavior:'auto',block:'nearest'});
   renderEvents();
 };
-$('deleteNote').onclick=()=>{
+function deleteSelected(){
   const ids=new Set(selection);if(!ids.size)return;
   const what=[...ids].some(id=>currentControl(id))?'event':'note';
   change(`${ids.size} ${what}${ids.size===1?'':'s'} deleted.`,()=>{
@@ -3581,7 +3595,7 @@ $('deleteNote').onclick=()=>{
     currentTrack().events=currentTrack().events.filter(n=>!ids.has(n.id));
     selection=new Set();state.noteId=null;
   });
-};
+}
 // Every value of a controller, bend, program or pressure event but its kind.
 // With several selected, a typed value goes to all of its kind.
 function applyControlEdit(event,kind,text){
@@ -3608,8 +3622,8 @@ function applyControlEdit(event,kind,text){
     return change('Event changed.',()=>{for(const c of alike)c[kind==='d1'?'data1':'data2']=number;});
   }
   if(number<1)return renderEvents();
-  const q=positionParts(state.song,event.tick,state.grid);q[kind]=number;
-  const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
+  const q=positionParts(state.song,event.tick,state.format);q[kind]=number;
+  const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.format);
   if(tick===null)return renderEvents();
   moveHeld(event,tick);
 }
@@ -3675,7 +3689,7 @@ dropDown($('eventFilter'),()=>{
 });
 // A typed place moves the whole selection as far as this event goes.
 function moveHeld(event,tick){
-  const end=editorTicks(state.song,currentPattern()),held=heldEvents(event.id),ticks=held.map(n=>n.tick);
+  const end=editorTicks(state.song,currentPattern()),held=movedEvents(event.id),ticks=held.map(n=>n.tick);
   const by=clamp(tick-held.find(n=>n.id===event.id).tick,-Math.max(0,Math.min(...ticks)),end-1-Math.max(...ticks));
   commitEvents(held.length>1?`${held.length} events moved.`:event.type?'Event moved.':'Note start changed.',held,
     held.map(n=>n.type?{...n,tick:n.tick+by}:{...n,tick:n.tick+by,length:Math.min(n.length,end-n.tick-by)}));
@@ -3697,11 +3711,11 @@ function applyEdit(id,kind,text){
     return change(label('Velocity changed.','velocities changed.'),()=>{for(const n of all)n.velocity=clamp(Math.round(v),1,127);});}
   if(kind==='bar'||kind==='beat'||kind==='div'||kind==='tick'){
     const v=Math.round(Number(text));if(!Number.isFinite(v)||v<1)return renderEvents();
-    const q=positionParts(state.song,heardNote(note).tick,state.grid);q[kind]=v;
-    const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.grid);
+    const q=positionParts(state.song,heardNote(note).tick,state.format);q[kind]=v;
+    const tick=parsePosition(state.song,`${q.bar} ${q.beat} ${q.div} ${q.tick}`,state.format);
     if(tick===null)return renderEvents();
     return moveHeld(note,tick);}
-  const len=parseLength(text,state.grid);if(len===null)return renderEvents();
+  const len=parseLength(text,state.format);if(len===null)return renderEvents();
   change(label('Note length changed.','note lengths changed.'),()=>{for(const n of all)n.length=clamp(len,1,end-n.tick);});
 }
 function beginEdit(cell,id){
@@ -3726,13 +3740,13 @@ function previewEvents(moved){
   for(const n of moved){
     const row=$('eventRows').querySelector(`[data-note="${n.id}"]`);
     if(row){
-      const q=positionParts(state.song,n.tick,state.grid);
+      const q=positionParts(state.song,n.tick,state.format);
       ['bar','beat','div','tick'].forEach((key,i)=>{row.cells[i+1].textContent=q[key];});
       if(n.type)row.querySelector('.event-blip').style.left=`${n.tick%barTicks(state.song)/barTicks(state.song)*100}%`;
       else{
         row.querySelector('.event-time-lane').innerHTML=timeBarHTML(n);
         if(row.cells[7].textContent!==noteName(n.pitch)){row.cells[7].innerHTML=`<b>${noteName(n.pitch)}</b>`;delete row.cells[7].dataset.heard;}
-        row.cells[9].textContent=formatLength(n.length,state.grid);
+        row.cells[9].textContent=formatLength(n.length,state.format);
       }
     }
     if(n.type||state.lowerView!=='matrix'||!matrixSpec)continue;
@@ -3754,14 +3768,14 @@ function commitEvents(label,before,after){
       const own=n.type?track.controls.find(x=>x.id===n.id):track.events.find(x=>x.id===n.id);
       if(!own)continue;
       // One that did not move in time keeps the place it was played at.
-      if(n.tick!==before[i].tick)own.tick=n.tick;
+      if(n.tick!==before[i].tick)own.tick=n.follows?own.tick+n.tick-before[i].tick:n.tick;
       if(!n.type){own.length=n.length;own.pitch=n.pitch;}
     }
   });
   // QUANTIZE or GROOVE may want it somewhere else than where it was put.
   const at=after.findIndex(n=>n.id===state.noteId&&!n.type),put=after[at],now=put&&currentNote()&&heardNote(currentNote());
   if(now&&put.tick!==before[at].tick&&now.tick!==put.tick)
-    message(`${label} ${grooveName(currentTrack())} puts it at ${formatPosition(state.song,now.tick,state.grid)}.`);
+    message(`${label} ${grooveName(currentTrack())} puts it at ${formatPosition(state.song,now.tick,state.format)}.`);
   revealSelectedRow();
 }
 function commitLengths(held,after){
@@ -3773,6 +3787,13 @@ function heldEvents(id){
   const track=currentTrack(),all=[...heardNotes(track),...(track.controls||[])];
   const ids=selection.has(id)?selection:new Set([id]);
   return all.filter(n=>ids.has(n.id)).map(n=>({...n}));
+}
+// What a move takes along: the selected events and, with INSERT, all that begin where
+// they do or later. Those only move in time.
+function movedEvents(id){
+  const held=heldEvents(id);if(!state.insert)return held;
+  const track=currentTrack(),mine=new Set(held.map(n=>n.id)),from=Math.min(...held.map(n=>n.tick));
+  return [...held,...[...heardNotes(track),...(track.controls||[])].filter(n=>n.tick>=from&&!mine.has(n.id)).map(n=>({...n,follows:true}))];
 }
 const isDragging=()=>Boolean(stroke||laneDrag?.moved||beamDrag||timeDrag||dragNote||lenDrag||marquee);
 // Less than half a step is no movement, so changing only the pitch of a note that
@@ -3786,7 +3807,7 @@ $('eventRows').addEventListener('pointerdown',e=>{
   const id=lane.dataset.timeNote,bounds=lane.getBoundingClientRect();
   const resize=Boolean(e.target.closest('[data-time-resize]'));
   if(!selection.has(id))selection=new Set([id]);
-  const held=heldEvents(id),original=held.find(n=>n.id===id);if(!original||!bounds.width)return;
+  const held=resize?heldEvents(id):movedEvents(id),original=held.find(n=>n.id===id);if(!original||!bounds.width)return;
   e.preventDefault();
   state.noteId=id;
   timeDrag={id,pointer:e.pointerId,x:e.clientX,width:bounds.width,original,held,pending:held,mode:resize?'resize':'move',lane,moved:false};
@@ -3804,7 +3825,8 @@ window.addEventListener('pointermove',e=>{
   const to=still?d.original:editEvent({length:1,...d.original},delta,d.mode,barTicks(state.song),editorTicks(state.song,currentPattern()),step);
   if(d.mode==='resize')d.pending=resizeHeld(d.held,d.original,to.length,step,editorTicks(state.song,currentPattern()));
   else{
-    const dt=Math.max(to.tick-d.original.tick,-Math.max(0,Math.min(...d.held.map(n=>n.tick))));
+    const ticks=d.held.map(n=>n.tick),room=editorTicks(state.song,currentPattern())-1-Math.max(...ticks);
+    const dt=clamp(to.tick-d.original.tick,-Math.max(0,Math.min(...ticks)),Math.max(0,room));
     d.pending=d.held.map(n=>({...n,tick:n.tick+dt}));
   }
   previewEvents(d.pending);
@@ -3876,14 +3898,14 @@ $('matrix').addEventListener('pointerdown',e=>{
   const n=currentNote();
   if(!fresh||!n)return;
   $('matrix').setPointerCapture(e.pointerId);
-  const held=heldEvents(id);
+  const held=movedEvents(id);
   dragNote={pointer:e.pointerId,id,start,pitch:n.pitch,tick:held.find(x=>x.id===id).tick,moved:false,sounded:n.pitch,held,pending:held};
 fresh.classList.add('dragging');
 });
 $('matrix').addEventListener('pointermove',e=>dragInMatrix(e));
 function dragInMatrix(e){
   if(e.pointerId!==undefined&&[lenDrag,marquee,dragNote].some(d=>d?.pointer===e.pointerId))
-    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey};
+    lastDrag={pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey,altKey:e.altKey};
   if(lenDrag&&lenDrag.pointer===e.pointerId){
     const {original,start}=lenDrag,delta=(matrixPoint(e).y-start.y)/matrixSpec.scale,step=state.snap?state.grid:1;
     const length=Math.abs(delta)<step/2?original.length:justShort(Math.max(Math.min(24,step),Math.round((original.length+delta)/step)*step),step);
@@ -3913,14 +3935,14 @@ function dragInMatrix(e){
   }
   if(Math.abs(dx)+Math.abs(dy)>3)dragNote.moved=true;
   if(!dragNote.moved)return;
-  const {held}=dragNote,notes=held.filter(n=>!n.type);
-  const pitches=notes.map(n=>n.pitch),ticks=held.map(n=>n.tick);
+  const {held}=dragNote,notes=held.filter(n=>!n.type&&!n.follows);
+  const pitches=notes.map(n=>n.pitch),ticks=(e.altKey?held.filter(n=>!n.follows):held).map(n=>n.tick);
   // The note under the pointer stays on show; the others only have to be notes.
   const dp=clamp(clamp(Math.round(dx/matrixSpec.cell),Math.min(0,matrixSpec.min-dragNote.pitch),Math.max(0,matrixSpec.max-dragNote.pitch)),
     -Math.min(...pitches),127-Math.max(...pitches));
   const dt=clamp(snapMove(dragNote.tick,dy/matrixSpec.scale,state.snap?state.grid:1),-Math.max(0,Math.min(...ticks)),matrixSpec.tickEnd-1-Math.max(...ticks));
-  dragNote.pending=held.map(n=>n.type?{...n,tick:n.tick+dt}
-    :{...n,pitch:n.pitch+dp,tick:n.tick+dt,length:Math.min(n.length,matrixSpec.tickEnd-n.tick-dt)});
+  dragNote.pending=held.map(n=>n.follows&&e.altKey?n:n.type?{...n,tick:n.tick+dt}
+    :{...n,pitch:n.follows?n.pitch:n.pitch+dp,tick:n.tick+dt,length:Math.min(n.length,matrixSpec.tickEnd-n.tick-dt)});
   if(dragNote.pitch+dp!==dragNote.sounded){dragNote.sounded=dragNote.pitch+dp;
     if(!engine.playing){
       const moving=new Map(dragNote.pending.map(n=>[n.id,n])),mine=moving.get(dragNote.id);
@@ -3969,6 +3991,7 @@ $('matrix').addEventListener('pointerup',e=>{
   if(!dragNote||dragNote.pointer!==e.pointerId)return;const drag=dragNote;dragNote=null;
   try{$('matrix').releasePointerCapture(e.pointerId);}catch{}
   if(!drag.moved){selection=new Set([drag.id]);renderEvents();return;}
+  if(e.altKey)for(const key of ['held','pending'])drag[key]=drag[key].filter(n=>!n.follows);
   const many=drag.held.length>1?`${drag.held.length} events`:'';
   if(!e.altKey)return commitEvents(many?`${many} moved.`:'Note moved.',drag.held,drag.pending);
   if(sameEvents(drag.held,drag.pending))return renderEvents();
@@ -4507,9 +4530,9 @@ rightClick($('mixerSnaps'),e=>{
 function frame(now){
   requestAnimationFrame(frame);scrollWhileDragging();scrollTimelineDrag();if(now-lastFrame<45)return;lastFrame=now;
   const tick=engine.getPosition(),pos=position(state.song,tick);
-  const parts=positionParts(state.song,tick,state.grid);
+  const parts=positionParts(state.song,tick,state.format);
   $('position').value=steadyPosition(tick,barText(parts.bar));
-  $('positionLegend').textContent=positionLegend(state.song,state.grid);
+  $('positionLegend').textContent=positionLegend(state.song,state.format);
   showTempo();
   const seconds=tempoMap(state.song,state.scope==='pattern'?patternTempo():null).seconds(tick);
   const ms=Math.floor(Math.abs(seconds)*1000);
@@ -4621,7 +4644,7 @@ $('matrix').addEventListener('pointermove',e=>{
   const held=dragNote?.moved?dragNote.pending.find(n=>n.id===dragNote.id):null,step=state.snap?state.grid:1;
   const pitch=held?.pitch??clamp(matrixSpec.min+Math.floor((at.x-matrixSpec.label)/matrixSpec.cell),matrixSpec.min,matrixSpec.max);
   const tick=held?.tick??clamp(Math.floor(at.y/matrixSpec.scale/step)*step,0,matrixSpec.tickEnd-1);
-  $('matrixRange').textContent=`${noteName(pitch)} at ${formatPosition(state.song,tick,state.grid)}`;
+  $('matrixRange').textContent=`${noteName(pitch)} at ${formatPosition(state.song,tick,state.format)}`;
   const key=$('keyboard').querySelector(`[data-key="${pitch}"]`);
   if(key?.classList.contains('over'))return;
   $('keyboard').querySelector('.over')?.classList.remove('over');key?.classList.add('over');
@@ -4783,7 +4806,7 @@ function strokeTo(point,level=false){
   s.show(s);s.readout(point,s);
 }
 function hyperReadout(point,s=null){
-  const place=formatPosition(state.song,Math.floor(point.tick/laneGrid(point.lane))*laneGrid(point.lane),state.grid);
+  const place=formatPosition(state.song,Math.floor(point.tick/laneGrid(point.lane))*laneGrid(point.lane),state.format);
   $('matrixRange').textContent=s?.mode==='raise'?`${laneName(point.lane)}: all ${signed(s.by)}`:`${laneName(point.lane)} at ${place}: ${s?.mode==='wipe'?'delete':point.value}`;
 }
 $('hyperLanes').addEventListener('pointermove',e=>{
@@ -4868,7 +4891,7 @@ function renderLevels(events){
   const {height,scale,tickEnd}=matrixSpec,lane=levelsLane(),bar=barTicks(state.song),beat=beatTicks(state.song),out=[`<rect width="${levelsWide}" height="${height}" fill="#f5f6ef"/>`];
   levelSpec={lane,height,scale,tickEnd};
   for(const value of [32,64,96])out.push(`<path class="${value===levelsRest(lane.key)?'lane-beat':'lane-fine'}" d="M${levelsAt(value)} 0V${height}"/>`);
-  for(const tick of gridTicks(Math.max(1,state.grid),beat,tickEnd))out.push(`<path class="${tick%bar===0?'lane-bar':tick%beat===0?'lane-beat':'lane-fine'}" d="M0 ${tick*scale}H${levelsWide}"/>`);
+  for(const tick of gridTicks(lineStep(scale),beat,tickEnd))out.push(`<path class="${tick%bar===0?'lane-bar':tick%beat===0?'lane-beat':'lane-fine'}" d="M0 ${tick*scale}H${levelsWide}"/>`);
   svg.setAttribute('viewBox',`0 0 ${levelsWide} ${height}`);svg.setAttribute('height',String(height));
   svg.innerHTML=out.join('')+`<g data-beams>${levelBeams({...heardContents(),events},lane)}</g><line id="levelsPlayhead" class="matrix-playhead" x1="0" x2="${levelsWide}" visibility="hidden"/>`;
 }
@@ -4891,7 +4914,7 @@ function levelUnder(point){
 }
 function levelsReadout(point,s=null){
   const step=laneGrid(point.lane),name=levelsName(point.lane);
-  $('matrixRange').textContent=s?.mode==='raise'?`${name}: ${s.chosen?'selected':'all'} ${signed(s.by)}`:`${name} at ${formatPosition(state.song,Math.floor(point.tick/step)*step,state.grid)}: ${s?.mode==='wipe'?'delete':point.value}`;
+  $('matrixRange').textContent=s?.mode==='raise'?`${name}: ${s.chosen?'selected':'all'} ${signed(s.by)}`:`${name} at ${formatPosition(state.song,Math.floor(point.tick/step)*step,state.format)}: ${s?.mode==='wipe'?'delete':point.value}`;
 }
 $('levels').addEventListener('pointerdown',e=>{
   if(stroke||!levelSpec||e.button!==0&&e.button!==2)return;

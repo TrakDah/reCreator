@@ -24,7 +24,7 @@ test('v31 note click contract: toggle, add, single delete, group delete and undo
   send(hit(a),'pointerdown');send(matrix,'pointerup');assert.equal(picked().length,1);
   send(hit(b),'pointerdown',{ctrlKey:true});assert.equal(picked().length,2);
   send(hit(b),'pointerdown',{ctrlKey:true});assert.equal(picked().length,1);assert.equal(picked()[0].dataset.matrixNote,a);
-  send(hit(a),'pointerdown',{metaKey:true});assert.equal(picked().length,0);assert.equal($('#deleteNote').disabled,true);
+  send(hit(a),'pointerdown',{metaKey:true});assert.equal(picked().length,0);
   send(hit(a),'pointerdown',{ctrlKey:true});send(hit(b),'pointerdown',{ctrlKey:true});
   const menu=(id,label)=>{send(hit(id),'contextmenu',{button:2,clientX:9,clientY:9});[...d.querySelectorAll('.ask-menu button')].find(x=>x.textContent.startsWith(label)).click();};
   menu(a,'Delete');assert.equal(notes().length,count-2,'a right-click inside the selection acts on all of it');$('#undo').click();
@@ -32,11 +32,11 @@ test('v31 note click contract: toggle, add, single delete, group delete and undo
   assert.equal(send(matrix,'contextmenu',{button:2}).defaultPrevented,true);
   $('#undo').click();assert.equal(notes().length,count);
   send(hit(a),'pointerdown');send(matrix,'pointerup');send(hit(b),'pointerdown',{ctrlKey:true});assert.equal(picked().length,2);
-  $('#deleteNote').click();assert.equal(notes().length,count-2);
+  $('#eventRows tr').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));assert.equal(notes().length,count-2);
   $('#undo').click();assert.equal(notes().length,count);
   send(matrix,'pointerdown',{shiftKey:true,clientX:300,clientY:220});assert.equal(notes().length,count+1);assert.equal(picked().length,1);
   send(matrix,'pointerdown',{clientX:400,clientY:400});send(matrix,'pointerup',{clientX:400,clientY:400});
-  assert.equal(picked().length,0);assert.equal($('#deleteNote').disabled,true);
-  assert.equal($('#deleteNote').textContent,'DELETE SELECTED');assert.deepEqual(errors,[]);
+  assert.equal(picked().length,0);
+  assert.deepEqual(errors,[]);
  }finally{w.close();}
 });

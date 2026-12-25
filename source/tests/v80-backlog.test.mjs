@@ -213,11 +213,12 @@ test('Delete after a click in the matrix takes the note, whatever had the focus'
 
 test('FORMAT and Grid have the triplets, and the beats keep their lines',()=>app(null,async({w,$})=>{
   const pick=(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('change',{bubbles:true}));};
-  for(const id of ['format','grid'])assert.deepEqual([...$(id).options].map(o=>o.textContent),['1/32','1/24','1/16','1/12','1/8','1/6','1/4']);
+  assert.deepEqual([...$('format').options].map(o=>o.textContent),['1/32','1/24','1/16','1/12','1/8','1/6','1/4']);
+  assert.deepEqual([...$('grid').options].map(o=>o.textContent),['1/96 (64T)','1/64','1/48 (32T)','1/32','1/24 (16T)','1/16','1/12 (8T)','1/8','1/6 (4T)','1/4']);
   const marks=()=>[...$('eventTimeRuler').children].map(m=>m.className.replace('tick ','')).join(' ');
-  pick('format','64');assert.equal($('grid').value,'64');
+  pick('format','64');assert.equal($('grid').value,'48','Grid is its own');
   assert.equal(marks(),'bar div div beat div div beat div div','3/4 in 1/12');
-  pick('grid','128');assert.equal($('format').value,'128');
+  pick('grid','8');assert.equal($('format').value,'64');pick('format','128');
   assert.equal(marks(),'bar div beat div beat div'.replace('beat div beat div','beat div beat div'),'1/6 goes across the beats');
 }));
 
@@ -286,9 +287,9 @@ test('FILTER hides kinds of event from the list, and nothing unseen is deleted',
   const [notes]=count();add('control:1:0');add('bend:0:64');assert.deepEqual(count(),[notes,2]);
   $('eventFilter').click();assert.ok(!row('Volume'),'only what is in the track');
   row('Pitch bend').click();assert.deepEqual(count(),[notes,1]);assert.ok($('eventFilter').classList.contains('on'));
-  assert.ok($('deleteNote').disabled,'the hidden bend is not selected any more');
+  assert.ok(!w.document.querySelector('#eventRows tr.selected'),'the hidden bend is not selected any more');
   row('Notes').click();assert.deepEqual(count(),[0,1],'the menu stays for the next choice');
-  $('selectAll').click();$('deleteNote').click();assert.deepEqual(count(),[0,0]);
+  $('selectAll').click();$('eventRows').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true}));assert.deepEqual(count(),[0,0]);
   if(!w.document.querySelector('.ask-menu'))$('eventFilter').click();
   row('Show all').click();assert.deepEqual(count(),[notes,1]);assert.ok(!$('eventFilter').classList.contains('on'));
 }));

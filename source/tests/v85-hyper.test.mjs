@@ -130,7 +130,7 @@ test('The lanes change height by their edge and by the wheel, and keep it',()=>{
   assert.equal(high(),50);assert.equal(p.w.localStorage.getItem('recreator.laneHeight'),'50');
   const wheel=(target,deltaY,more={})=>target.dispatchEvent(new p.w.WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY,ctrlKey:true,...more}));
   wheel(all('.lane-name')[0],100);assert.equal(high(),43);wheel(p.$('hyperLanes'),-100,{shiftKey:true});assert.equal(high(),49);
-  const zoom=p.$('zoomLevel').value;wheel(p.$('hyperLanes'),-100);assert.equal(high(),49);assert.notEqual(p.$('zoomLevel').value,zoom);
+  const zoom=p.$('hyperRuler').getAttribute('width');wheel(p.$('hyperLanes'),-100);assert.equal(high(),49);assert.notEqual(p.$('hyperRuler').getAttribute('width'),zoom);
   for(let i=0;i<20;i++)wheel(all('.lane-name')[0],100);assert.equal(high(),24);
   assert.equal(open({'recreator.laneHeight':'50'}).$('viewHyper').click(),undefined);
 });
