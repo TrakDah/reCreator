@@ -208,9 +208,9 @@ button#ghostOf{cursor:pointer;text-align:left;padding-left:8px;font-size:13px}
 .track-columns .channel-heading{grid-column:5/7;font-size:9px;text-align:center}
 .track-list{background:linear-gradient(90deg,#182b65 0 27px,var(--panel) 27px);}
 .track-row{border-bottom:0;height:25px;line-height:25px;align-items:stretch}
-/* TrakDah 260910: meter reads from the left edge */
+/* meter reads from the left edge */
 .track-row .track-status{background:#182b65;display:flex;align-items:center;justify-content:flex-start;padding-left:1px;border-right:1px solid var(--ink)}
-/* TrakDah 260910: a wider, borderless meter reading from the left */
+/* a wider, borderless meter reading from the left */
 .track-row .track-meter{width:25px;height:14px;border:0;background:transparent}
 .track-row .track-meter.exists{border:0;background:transparent}
 .track-row .track-meter i{background:#f1e8b2}
@@ -800,7 +800,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v113</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v114</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.bon,.BON,.mid,.midi,.MID,.bid,.BID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -3802,7 +3802,7 @@ function readSong(bytes, filename) {
   else if (severe) confidence = 'partial';
 
   return {
-    format_profile: 'CYBER.SON research profile v0.2 (best-effort)',
+    format_profile: 'SON research profile v0.2 (best-effort)',
     status: 'INCOMPLETE: arrangement mute bit packing is unverified',
     confidence,
     source_name: filename || 'unknown.SON',

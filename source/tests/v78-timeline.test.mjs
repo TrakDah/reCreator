@@ -1,16 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {createDemo} from '../dist/modules/demo.js';
 import {inspectSon} from '../dist/modules/son.js';
 import {effectiveEnd,entryPoint,entryFrom,songStop,songTicks,barTicks,clone,compile,addEntry,setOccurrenceLength} from '../dist/modules/model.js';
 import {openRson,saveRson} from '../dist/modules/rson.js';
 import {moveEntry,startsAt,insertTime,setEntryOffset} from '../dist/modules/arrange.js';
 import {spans,layout,rulerStep,timelineHTML} from '../dist/modules/timeline.js';
-const file=new URL('./CYBER.SON',import.meta.url);
+const file=new URL('./TEST.SON',import.meta.url);
 
 test('The timeline shows exactly what is heard',()=>{
-  const songs=[createDemo(),inspectSon(new Uint8Array(readFileSync(file)),'CYBER.SON').song];
+  const songs=[createDemo(),...(existsSync(file)?[inspectSon(new Uint8Array(readFileSync(file)),'TEST.SON').song]:[])];
   for(const song of songs){
     const where=spans(song);assert.equal(where.size,song.arrangement.length);
     for(const e of song.arrangement){

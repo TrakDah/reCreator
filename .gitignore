@@ -2,3 +2,6 @@ node_modules/
 .test-build*/
 .selection-check/
 __pycache__/
+# Songs belong to those who made them.
+*.[Ss][Oo][Nn]
+*.[Bb][Oo][Nn]

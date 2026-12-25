@@ -13,7 +13,7 @@ import {MidiOut} from '../dist/modules/midiout.js';
 import {Recorder} from '../dist/modules/recorder.js';
 import {lanesOf} from '../dist/modules/hyper.js';
 
-const FILE=new URL('./CYBER.SON',import.meta.url),RESET='4110421240007f0041';
+const FILE=new URL('./TEST.SON',import.meta.url),RESET='4110421240007f0041';
 const songWith=(data=RESET,loop=0)=>{const song=createDemo(),track=trackOf(song.patterns[0],1);
   track.loop=loop;track.controls=[{id:'sx',tick:0,type:'sysex',data}];return song;};
 

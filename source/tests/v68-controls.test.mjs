@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {JSDOM} from 'jsdom';
@@ -12,12 +12,12 @@ import {compile,swapTracks,clearTrack,studioRows,trackOf} from '../dist/modules/
 import {MidiOut} from '../dist/modules/midiout.js';
 import {AudioEngine} from '../dist/modules/audio.js';
 
-const cyber=()=>inspectSon(new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),'CYBER.SON');
+const real=()=>inspectSon(new Uint8Array(readFileSync(new URL('./TEST.SON',import.meta.url))),'TEST.SON');
 const at=(song,number,id)=>song.patterns.find(p=>p.number===number).tracks[id-1];
 const cc=(id,tick,data1,data2,more={})=>({id,tick,type:'control',data1,data2,...more});
 
-test('A .SON brings its controllers, each on the channel it was meant for',()=>{
-  const {song}=cyber();
+test('A .SON brings its controllers, each on the channel it was meant for',{skip:!existsSync(new URL('./TEST.SON',import.meta.url))},()=>{
+  const {song}=real();
   assert.deepEqual(at(song,1,5).controls.slice(0,2).map(c=>[c.tick,c.type,c.data1,c.data2]),
     [[48,'control',10,127],[144,'control',10,0]]);
   const setup=at(song,6,9);                       // no notes at all, four channels in one track
@@ -29,8 +29,8 @@ test('A .SON brings its controllers, each on the channel it was meant for',()=>{
   assert.deepEqual(at(reopened,6,9).controls,setup.controls);
 });
 
-test('Folding to one synth takes the controllers along',()=>{
-  const {song,report}=cyber(),plan=report.portPlan;
+test('Folding to one synth takes the controllers along',{skip:!existsSync(new URL('./TEST.SON',import.meta.url))},()=>{
+  const {song,report}=real(),plan=report.portPlan;
   applyPortPlan(song,plan);
   const setup=at(song,6,9);
   assert.equal(setup.port,'A');

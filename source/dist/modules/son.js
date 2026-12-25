@@ -340,7 +340,7 @@ function readSong(bytes, filename) {
   else if (severe) confidence = 'partial';
 
   return {
-    format_profile: 'CYBER.SON research profile v0.2 (best-effort)',
+    format_profile: 'SON research profile v0.2 (best-effort)',
     status: 'INCOMPLETE: arrangement mute bit packing is unverified',
     confidence,
     source_name: filename || 'unknown.SON',

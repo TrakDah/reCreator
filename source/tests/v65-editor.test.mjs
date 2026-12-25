@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {JSDOM} from 'jsdom';
@@ -56,8 +56,8 @@ test('Notes can be shorter than 1/32, down to one tick with SNAP off',()=>{
   a.w.close();
 });
 
-test('The .SON report counts the events that are left out',()=>{
-  const {report}=inspectSon(new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),'CYBER.SON');
+test('The .SON report counts the events that are left out',{skip:!existsSync(new URL('./TEST.SON',import.meta.url))},()=>{
+  const {report}=inspectSon(new Uint8Array(readFileSync(new URL('./TEST.SON',import.meta.url))),'TEST.SON');
   assert.deepEqual(report.otherEvents,[{name:'pan',count:538},{name:'volume',count:11}]);
   assert.equal(report.otherTotal,549);
 });

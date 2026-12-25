@@ -6,11 +6,11 @@ import {inspectSon,applyPortPlan} from '../dist/modules/son.js';
 import {saveRson,openRson} from '../dist/modules/rson.js';
 import {channelLabel,setChannelLabel,channelUnmapped,setPortOutput,repatchChannel,compile,songTicks,songStop,barTicks,validateSong,patternOf} from '../dist/modules/model.js';
 
-const FILE=new URL('./CYBER.SON',import.meta.url);
+const FILE=new URL('./TEST.SON',import.meta.url);
 const bytes=()=>new Uint8Array(readFileSync(FILE));
 
 test('A real song reads into a valid project',{skip:!existsSync(FILE)},()=>{
-  const {song,report}=inspectSon(bytes(),'CYBER.SON');
+  const {song,report}=inspectSon(bytes(),'TEST.SON');
   assert.doesNotThrow(()=>validateSong(song),'the result is a project the app can hold');
   assert.equal(report.confidence,'high','the file matches the format profile');
   assert.equal(report.warnings.length,0);
@@ -23,7 +23,7 @@ test('A real song reads into a valid project',{skip:!existsSync(FILE)},()=>{
 });
 
 test('It plays back as the decoder said it should',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(bytes(),'CYBER.SON');
+  const {song}=inspectSon(bytes(),'TEST.SON');
   const built=compile(song);
   assert.equal(songTicks(song),89088,'the song ends where the stop marker is');
   assert.equal(songStop(song),89088);
@@ -39,7 +39,7 @@ test('It plays back as the decoder said it should',{skip:!existsSync(FILE)},()=>
 });
 
 test('Per-occurrence mutes come across, which is the whole point',{skip:!existsSync(FILE)},()=>{
-  const {song,report}=inspectSon(bytes(),'CYBER.SON');
+  const {song,report}=inspectSon(bytes(),'TEST.SON');
   assert.equal(report.mutes.verdict,'corroborated');
   assert.equal(report.mutes.all_on,0,
     'not one entry plays every track, which is the bug this format has always had');
@@ -52,7 +52,7 @@ test('Per-occurrence mutes come across, which is the whole point',{skip:!existsS
 });
 
 test('It reports what it could not read, rather than inventing it',{skip:!existsSync(FILE)},()=>{
-  const {song,report}=inspectSon(bytes(),'CYBER.SON');
+  const {song,report}=inspectSon(bytes(),'TEST.SON');
   assert.deepEqual(report.unmapped,['GROOVE']);
   // Eight bass tracks have COMPRESS 1:2, and the track they were taken from is hidden.
   const all=song.patterns.flatMap(p=>p.tracks);
@@ -72,7 +72,7 @@ test('A file that is not a Notator song is refused or flagged',()=>{
 });
 
 test('Ports and channels arrive as they were, with their names',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(bytes(),'CYBER.SON');
+  const {song}=inspectSon(bytes(),'TEST.SON');
   const heard=new Set(compile(song).notes.map(n=>`${n.port}${n.channel+1}`));
   for(const at of ['A1','B1','D1','B14'])assert.ok(heard.has(at),`${at} is still ${at}`);
   assert.equal(channelLabel(song,'B',13),'E-Snare');
@@ -82,7 +82,7 @@ test('Ports and channels arrive as they were, with their names',{skip:!existsSyn
 });
 
 test('An imported name is marked until its channel is mapped',{skip:!existsSync(FILE)},()=>{
-  const fresh=()=>inspectSon(bytes(),'CYBER.SON').song;
+  const fresh=()=>inspectSon(bytes(),'TEST.SON').song;
   let song=fresh();
   assert.equal(channelUnmapped(song,'B',13),true);
   assert.equal(channelUnmapped(openRson(saveRson(song)).song,'B',13),true,'the mark is saved');
@@ -100,7 +100,7 @@ test('An imported name is marked until its channel is mapped',{skip:!existsSync(
 });
 
 test('On one synth, each port and channel gets a channel of its own',{skip:!existsSync(FILE)},()=>{
-  const {song,report}=inspectSon(bytes(),'CYBER.SON');
+  const {song,report}=inspectSon(bytes(),'TEST.SON');
   const plan=report.portPlan;
   assert.equal(plan.fits,true);
   assert.equal(plan.pairs,16);
@@ -125,14 +125,14 @@ test('Names are found when the block before them has grown',{skip:!existsSync(FI
   assert.equal(song.patterns.find(p=>p.number===2).name,'Drums');
 });
 test('The notepad comes along, in its lines of 64, and a block that is no notepad does not',{skip:!existsSync(FILE)},()=>{
-  const {song,report}=inspectSon(bytes(),'CYBER.SON'),lines=song.notes.split('\n');
-  assert.match(lines[0],/^"Cyber" +1993-12-01$/);assert.equal(lines[0].length,64);
+  const {song,report}=inspectSon(bytes(),'TEST.SON'),lines=song.notes.split('\n');
+  assert.match(lines[0],/^".+" +\d{4}-\d\d-\d\d$/);assert.equal(lines[0].length,64);
   assert.match(lines[1],/^Musik: .*\u00f6/);assert.equal(lines.length,2);assert.equal(report.notepad,true);
   const odd=new Uint8Array(bytes());odd[0x2f20]=0;
   assert.equal(inspectSon(odd,'x.SON').song.notes,undefined);
 });
 test('Hyper Sets come along, and drum channels get their lanes from them',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(bytes(),'CYBER.SON'),sets=song.hyperSets,list=key=>song.lanes[key].list;
+  const {song}=inspectSon(bytes(),'TEST.SON'),sets=song.hyperSets,list=key=>song.lanes[key].list;
   assert.deepEqual(sets.map(s=>s.lanes.length),[15,16,16,15,3]);
   assert.deepEqual(sets[2].lanes[0],{key:'note:42',name:'Lo O-Hat',grid:48,length:20,tied:true});
   assert.ok(sets.every(s=>!s.lanes.at(-1).tied),'joined to the one below, so never the last');
@@ -144,12 +144,12 @@ test('Hyper Sets come along, and drum channels get their lanes from them',{skip:
   const track=song.patterns.flatMap(p=>p.tracks).find(t=>t.port==='A'&&t.channel===14&&t.events.length);
   addSet(song,track,sets[0]);const after=lanesOf(song,track);assert.equal(after.length,19);assert.equal(after[2].name,'HH-1');assert.ok(setIsThere(song,track,sets[0]));
   const odd=new Uint8Array(bytes());odd[0x3f0e+9]=0;assert.equal(inspectSon(odd,'x.SON').song.hyperSets,undefined);
-  const one=inspectSon(bytes(),'CYBER.SON');applyPortPlan(one.song,one.report.portPlan);
+  const one=inspectSon(bytes(),'TEST.SON');applyPortPlan(one.song,one.report.portPlan);
   assert.ok(Object.keys(one.song.lanes).every(k=>k.startsWith('A:')));assert.equal(Object.keys(one.song.lanes).length,5);
 });
 
 test('TRANSPOSE and VELOCITY stay settings of the track, and a ghost has its own',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(bytes(),'CYBER.SON'),p=song.patterns.find(x=>x.number===1),drill=p.tracks[1];
+  const {song}=inspectSon(bytes(),'TEST.SON'),p=song.patterns.find(x=>x.number===1),drill=p.tracks[1];
   assert.equal(drill.transpose,24);assert.equal(p.tracks[3].velocityOffset,38);
   const ghost=p.tracks[12];ghost.ghostOf={patternId:p.id,trackId:2};
   const heard=id=>compile(song,{scope:'pattern',patternId:p.id}).notes.filter(n=>n.trackId===id).map(n=>n.pitch);
@@ -171,13 +171,13 @@ test('Ghosts, DELAY, LOWEST and HIGHEST come over from the track header',{skip:!
 });
 
 test('The tempo is the one the song was saved with',{skip:!existsSync(FILE)},()=>{
-  assert.equal(inspectSon(bytes(),'CYBER.SON').song.bpm,110,'not the 120 that stands in every file');
+  assert.equal(inspectSon(bytes(),'TEST.SON').song.bpm,110,'not the 120 that stands in every file');
   const data=bytes();data.set([0,0x13,0xda,0x08],0x3f0);
   assert.equal(inspectSon(data,'X.SON').song.bpm,130.1);
 });
 
 test('Notes from the count-in open, and sound once when the entry has an UPBEAT',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(bytes(),'CYBER.SON'),pattern=song.patterns.find(p=>p.tracks[0].events.length),track=pattern.tracks[0];
+  const {song}=inspectSon(bytes(),'TEST.SON'),pattern=song.patterns.find(p=>p.tracks[0].events.length),track=pattern.tracks[0];
   Object.assign(track,{events:[{id:'early',tick:-90,length:20,pitch:36,velocity:100},{id:'one',tick:0,length:20,pitch:40,velocity:100}],controls:[],loop:4,quantize:16,delay:0,hidden:false,groove:null});
   song.arrangement=[{id:'x',chain:'A',patternId:pattern.id,start:1536,muted:pattern.tracks.slice(1).map(t=>t.id)}];
   const played=()=>compile(song).notes.map(n=>n.tick-1536);

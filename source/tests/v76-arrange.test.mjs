@@ -111,9 +111,9 @@ test('Copying settings, copying beside, duplicating and closing the gap',()=>{
   removeAndClose(song,d);assert.equal(c.start,8*BAR);
   setEntryName(song,a,' Verse ');assert.equal(a.name,'Verse');setEntryName(song,a,'');assert.equal('name' in a,false);
 });
-const FILE=new URL('./CYBER.SON',import.meta.url);
+const FILE=new URL('./TEST.SON',import.meta.url);
 test('Cuts come across from a .SON, with every downbeat on a bar line',{skip:!existsSync(FILE)},()=>{
-  const {song}=inspectSon(new Uint8Array(readFileSync(FILE)),'CYBER.SON');
+  const {song}=inspectSon(new Uint8Array(readFileSync(FILE)),'TEST.SON');
   const cut=song.arrangement.filter(e=>e.offset);
   assert.deepEqual(cut.map(e=>[e.start/BAR+1,e.offset/BAR]),[[58,.875],[58,.875],[111,.5],[119,.5]]);
   for(const e of cut)assert.ok(effectiveEnd(song,e)>entryPoint(e));

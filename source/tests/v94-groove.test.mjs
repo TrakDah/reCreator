@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {createDemo} from '../dist/modules/demo.js';
 import {GROOVES,swapTracks,quantizeEvents,resolvedEvents,setLaneGroove,materialiseGhost,trackTimed} from '../dist/modules/model.js';
 import {fixQuantize,fixTracks} from '../dist/modules/notes.js';
@@ -70,8 +70,8 @@ test('VEL without a track to follow accents the beat, and can be written in',()=
   fixQuantize(s,t);assert.deepEqual(resolvedEvents(s,t).map(n=>n.velocity),[100,70,85,70,100]);assert.equal(t.accents,'beat','VEL goes on by itself');
   fixTracks(s,s.patterns.find(p=>p.tracks.includes(t)),[t.id]);assert.equal(t.accents,false);assert.deepEqual(t.events.map(n=>n.velocity),[100,70,85,70,100]);
 });
-test('QUANTIZE comes with an Atari song where it moves nothing',()=>{
-  const {song:s}=inspectSon(new Uint8Array(readFileSync(new URL('./CYBER.SON',import.meta.url))),'CYBER.SON');
+test('QUANTIZE comes with an Atari song where it moves nothing',{skip:!existsSync(new URL('./TEST.SON',import.meta.url))},()=>{
+  const {song:s}=inspectSon(new Uint8Array(readFileSync(new URL('./TEST.SON',import.meta.url))),'TEST.SON');
   const tracks=s.patterns.flatMap(p=>p.tracks);
   assert.equal(s.patterns.find(p=>p.number===3).tracks[0].quantize,48);
   assert.ok(tracks.filter(t=>t.quantize>1).length>=20);
