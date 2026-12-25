@@ -27,7 +27,8 @@ The **?** button explains the rest. The functions are on right-click, wherever y
 | | |
 |---|---|
 | **Windows** | Tested here |
-| **Mac and Linux** | Should work in Chrome, not tested yet |
+| **Mac** | An early version worked. Tell us how this one does |
+| **Linux** | Should work in Chrome, not tested yet |
 | **Safari** | Has no Web MIDI, so it cannot reach synths or VSTs |
 
 ## What it does
