@@ -303,7 +303,7 @@ function renderTracks(){
   const picks=pickedTracks(),mutes=heardMutes();
   $('trackList').innerHTML=p.tracks.map(t=>{
     const muted=mutes.includes(t.id),exists=eventsOf(state.song,t).length>0||controlsOf(state.song,t).length>0;
-    return `<div class="track-row ${state.trackId===t.id?'selected':picks.includes(t.id)?'picked':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name title="${esc(t.name||'')}">${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span>${labelCell(t)}<span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}">${t.port||'A'}</span><span class="track-channel" data-edit-channel title="Click selected row to edit MIDI channel">${t.channel+1}</span></div>`;
+    return `<div class="track-row ${state.trackId===t.id?'selected':picks.includes(t.id)?'picked':''} ${muted?'muted':''} ${exists?'':'empty'} ${t.ghostOf?'ghost':''}" data-track="${t.id}" draggable="true" tabindex="0" role="button" aria-label="Select track ${t.id}, ${esc(t.name||'empty')}"><span class="track-status" data-hide="${t.id}" title="${trackHidden(t)?`Hidden`:`Click to hide`}">${trackHidden(t)?`<b class=hide-mark>●</b>`:``}<span class="track-meter ${exists?'exists':''}" title="${t.ghostOf?'Ghost track':exists?'Track contains events':'Empty track'}"><i data-meter="${t.id}"></i></span></span><span class="track-num">${t.id}</span><span class="track-title" data-edit-name title="${esc(t.name||'')}">${esc(t.name||'')}</span><span class="track-route" data-edit-sound>${esc(t.channel===DRUM_CHANNEL?'Drum Kit':GM_PROGRAMS[channelProgram(state.song,t.port,t.channel)])}</span>${labelCell(t)}<span class="track-port" data-edit-port title="${esc(`Port ${t.port||'A'} \u2014 ${PORT_NOTES[t.port||'A']}`)}">${t.port||'A'}</span><span class="track-channel" data-edit-channel title="Port and channel. Click on the selected track, then type or turn the wheel, from A1 to F16">${t.channel+1}</span></div>`;
   }).join('');
 }
 function renderSettings(){
@@ -933,45 +933,10 @@ $('trackList').addEventListener('click',e=>{
     if(soundCell)return editTrackSound(soundCell);
     const labelAt=e.target.closest('[data-edit-label]');
     if(labelAt)return editChannelLabel(labelAt);
-    const portCell=e.target.closest('[data-edit-port]');
-    if(portCell)return editTrackPort(portCell);
-    const channelCell=e.target.closest('[data-edit-channel]');
-    if(channelCell)return editTrackChannel(channelCell);
+    if(e.target.closest('[data-edit-port],[data-edit-channel]'))return editTrackPlace(row);
   }
   selectTrack(id);
 });
-function editTrackPort(cell){
-  if(cell.querySelector('select'))return;
-  const track=currentTrack(),original=track.port||'A';
-  cell.innerHTML=`<select class="cell-edit" aria-label="MIDI port">${PORTS.map(p=>
-    `<option value="${p}"${p===original?' selected':''}>${p}</option>`).join('')}</select>`;
-  const select=cell.firstChild;select.focus();
-  let settled=false;
-  const finish=save=>{
-    if(settled)return;settled=true;
-    if(!save||select.value===original)return render();
-    const channel=track.channel,to=select.value;
-    change(`${original}${channel+1} re-patched to ${to}${channel+1}.`,()=>{
-      const moved=repatchChannel(state.song,original,channel,to);
-      message(`${original}${channel+1} re-patched to ${to}${channel+1}: ${moved} track${moved===1?'':'s'} followed.`);
-    });
-  };
-  select.addEventListener('change',()=>finish(true));
-  select.addEventListener('blur',()=>finish(true));
-  select.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();finish(false);}});
-  // A turn past a port in use leaves that port as it was, so each notch starts from where
-  // the turn began.
-  onWheel(select,steps=>{
-    const from=PORTS.indexOf(original),to=PORTS[clamp(from+steps,0,PORTS.length-1)];if(to===original)return;
-    settled=true;
-    wheelChange('port','Port changed.',joined=>{
-      if(joined)state.song=clone(past.at(-1).before.song);
-      const first=currentTrack().port||'A';repatchChannel(state.song,first,track.channel,to);
-    });
-    message(`Port ${to}, channel ${track.channel+1}.`);
-    editTrackPort($('trackList').querySelector('.track-row.selected [data-edit-port]'));
-  });
-}
 function editChannelLabel(cell){
   if(cell.querySelector('input'))return;
   const track=currentTrack(),port=track.port||'A';
@@ -1029,26 +994,38 @@ function openSoundPicker(track){
   $('soundDialog').showModal();
 }
 
-function editTrackChannel(cell){
-  if(cell.querySelector('input'))return;
-  const track=currentTrack(),original=track.channel+1;
-  cell.innerHTML=`<input class="cell-edit" type="number" min="1" max="16" value="${original}" aria-label="MIDI channel">`;
+// Port and channel are one place, from A1 to F16, as in the DRUM MAPPER. Only this track moves.
+function editTrackPlace(row){
+  const cell=row.querySelector('[data-edit-channel]');if(cell.querySelector('input'))return;
+  const track=currentTrack(),here=()=>({port:track.port||'A',channel:track.channel}),original=placeName(here());
+  row.classList.add('placing');
+  cell.innerHTML=`<input class="cell-edit" value="${original}" maxlength="4" aria-label="MIDI port and channel">`;
   const input=cell.firstChild;input.focus();input.select();let settled=false;
-  const finish=save=>{if(settled)return;settled=true;const value=Number(input.value);
-    if(!save||value===original)return render();
-    if(!Number.isInteger(value)||value<1||value>16){render();message('MIDI channel must be 1–16.');return;}
-    change('MIDI channel changed.',()=>{track.channel=value-1;});};
+  // A number alone keeps the port, and a letter alone keeps the channel.
+  const read=()=>{const t=input.value.trim(),now=here();return readPlace(/^\d+$/.test(t)?now.port+t:/^[a-f]$/i.test(t)?t+(now.channel+1):t);};
+  const put=to=>()=>{track.port=to.port;track.channel=to.channel;};
+  const finish=save=>{if(settled)return;settled=true;const to=read();
+    if(!save||input.value.trim()===original)return render();
+    if(!to){render();message('Write a port and a channel, from A1 to F16.');return;}
+    if(placeName(to)===original)return render();
+    change(`Track ${pad(track.id)} plays on ${placeName(to)}.`,put(to));};
   // Each step is applied at once, which redraws the list, so the field is reopened.
   onWheel(input,steps=>{
-    const typed=Number(input.value),from=Number.isInteger(typed)&&typed>=1&&typed<=16?typed:original;
-    const value=clamp(from+steps,1,16);if(value===original)return;
+    const to=stepPlace(read()||here(),steps);if(placeName(to)===original)return;
     settled=true;
-    wheelChange('channel',`MIDI channel ${value}.`,()=>{track.channel=value-1;});
-    editTrackChannel($('trackList').querySelector('.track-row.selected [data-edit-channel]'));
+    wheelChange('channel',`Track ${pad(track.id)} plays on ${placeName(to)}.`,put(to));
+    editTrackPlace($('trackList').querySelector('.track-row.selected'));
   });
   input.addEventListener('blur',()=>finish(true));input.addEventListener('keydown',e=>{
     if(e.key==='Enter'){e.preventDefault();e.stopPropagation();finish(true);}
     else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false);}});
+}
+// A synth that has moved to another port: its name, its sound and every track go with it.
+function portRows(){
+  const {port='A',channel}=currentTrack();
+  return PORTS.filter(p=>p!==port).map(p=>[`Port ${p}`,'','',()=>{
+    let moved=0;change('Port changed.',()=>{moved=repatchChannel(state.song,port,channel,p);});
+    message(`${port}${channel+1} is now ${p}${channel+1}: ${moved} track${moved===1?'':'s'} followed.`);}]);
 }
 $('muteStrip').addEventListener('click',e=>{
   const cell=e.target.closest('[data-mute]');if(!cell)return;
@@ -2409,6 +2386,8 @@ function trackMenu(){
     ['Extract All Lines','each voice to its own track',none,()=>{
       let made;change('Chords split.',()=>{made=extractAllLines(state.song,currentPattern(),state.trackId);});
       if(made)message(`Chords split. The highest voice stays, the others are in ${made.map(n=>pad(n)).join(', ')}.`);}],
+    ['WHOLE SONG'],
+    more(`Everything on ${t.port||'A'}${t.channel+1} to`,'another port',portRows),
     ['WHOLE PATTERN'],
     more(`Pattern ${pad(currentPattern().number)}`,'all 16 tracks',patternMenuRows),
   ];

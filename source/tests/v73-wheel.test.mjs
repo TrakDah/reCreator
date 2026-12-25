@@ -55,9 +55,17 @@ test('CHANNEL of the selected track follows the wheel while it is open',()=>app(
   const cell=()=>w.document.querySelector('.track-row.selected [data-edit-channel]');
   const before=Number(cell().textContent);
   cell().click();
-  for(let i=1;i<=3;i++){wheel(cell().querySelector('input'),-100);assert.equal(Number(cell().querySelector('input').value),before+i);}
+  for(let i=1;i<=3;i++){wheel(cell().querySelector('input'),-100);assert.equal(cell().querySelector('input').value,`A${before+i}`);}
   cell().querySelector('input').blur();
   assert.equal(Number(cell().textContent),before+3);
   $('undo').click();
   assert.equal(Number(cell().textContent),before);
+  // On past 16 comes the next port, up to F16, and one UNDO takes the whole turn back.
+  cell().click();const value=()=>cell().querySelector('input').value;
+  for(let i=before;i<16;i++)wheel(cell().querySelector('input'),-100);
+  assert.equal(value(),'A16');wheel(cell().querySelector('input'),-100);assert.equal(value(),'B1');
+  wheel(cell().querySelector('input'),100);assert.equal(value(),'A16');
+  wheel(cell().querySelector('input'),-90000);assert.equal(value(),'F16');
+  cell().querySelector('input').blur();$('undo').click();
+  assert.equal(Number(cell().textContent),before);assert.equal(w.document.querySelector('.track-row.selected [data-edit-port]').textContent,'A');
 }));

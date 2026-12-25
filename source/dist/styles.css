@@ -772,7 +772,6 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .track-row.selected .track-label.unmapped{color:#ffc978}
 .track-row.selected .track-label:hover{box-shadow:inset 0 0 0 1px var(--amber)}
 .track-row .track-port{padding:0;text-align:right;overflow:visible}
-.track-port select.cell-edit{position:relative;left:-24px;width:40px}
 .tracks-panel{position:relative}
 .track-split{display:none;position:absolute;top:0;bottom:0;left:calc(50px + var(--names) - 4px);width:8px;cursor:col-resize;touch-action:none}
 .split .track-split{display:block}
@@ -788,3 +787,5 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .track-row .track-route:not(:has(+.track-label)){grid-column:4/6}
 
 #oldScreen{width:fit-content;max-width:none;max-height:none;padding:0;cursor:pointer;background:#fff}#oldScreen::backdrop{background:#000}#oldScreen img{display:block;width:auto;max-width:96vw;height:min(94vh,1318px);object-fit:contain}
+
+.track-row.placing .track-port{display:none}.track-row.placing .track-channel{grid-column:6/8;padding:0}.track-row.placing .cell-edit{width:100%;font-size:13px;font-weight:bold;padding-right:3px}
