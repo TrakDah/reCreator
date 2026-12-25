@@ -783,6 +783,8 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .title-switch[aria-pressed=true]{background:var(--white);color:var(--ink);border-color:var(--white)}
 .son-lost{border-left:3px solid var(--alarm,#b3001b);padding:4px 0 4px 10px;font-size:13px;line-height:1.5}
 .track-row .track-route,.track-columns .sound-heading{text-align:left;padding-left:6px}
-.track-columns .channel-heading{text-align:left;padding-left:8px}
+.track-columns .channel-heading{text-align:right;padding-right:4px;white-space:nowrap}
+.track-row .track-port{grid-column:6}.track-row .track-channel{grid-column:7}
+.track-row .track-route:not(:has(+.track-label)){grid-column:4/6}
 
 #oldScreen{width:fit-content;max-width:none;max-height:none;padding:0;cursor:pointer;background:#fff}#oldScreen::backdrop{background:#000}#oldScreen img{display:block;width:auto;max-width:96vw;height:min(94vh,1318px);object-fit:contain}

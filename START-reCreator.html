@@ -798,7 +798,9 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 .title-switch[aria-pressed=true]{background:var(--white);color:var(--ink);border-color:var(--white)}
 .son-lost{border-left:3px solid var(--alarm,#b3001b);padding:4px 0 4px 10px;font-size:13px;line-height:1.5}
 .track-row .track-route,.track-columns .sound-heading{text-align:left;padding-left:6px}
-.track-columns .channel-heading{text-align:left;padding-left:8px}
+.track-columns .channel-heading{text-align:right;padding-right:4px;white-space:nowrap}
+.track-row .track-port{grid-column:6}.track-row .track-channel{grid-column:7}
+.track-row .track-route:not(:has(+.track-label)){grid-column:4/6}
 
 #oldScreen{width:fit-content;max-width:none;max-height:none;padding:0;cursor:pointer;background:#fff}#oldScreen::backdrop{background:#000}#oldScreen img{display:block;width:auto;max-width:96vw;height:min(94vh,1318px);object-fit:contain}
 </style>
@@ -807,7 +809,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v114</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v115</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.bon,.BON,.mid,.midi,.MID,.bid,.BID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -6955,6 +6957,8 @@ function renderMuteStrip(){
 // What is on the channel. The name is that of the channel, so every track on it shows it.
 function labelCell(t){
   const name=channelLabel(state.song,t.port||'A',t.channel),loose=channelUnmapped(state.song,t.port,t.channel);
+  // Without a name, the sound has the room.
+  if(!name)return '';
   return `<span class="track-label${loose?' unmapped':''}" data-edit-label title="${esc(name)}${loose?'. Name from the .SON, not mapped yet':''}">${esc(name)}</span>`;
 }
 function renderTracks(){
@@ -10102,7 +10106,7 @@ const SPLIT_STORE='recreator.nameWidth';
 let nameWidth=null;try{nameWidth=Number(localStorage.getItem(SPLIT_STORE))||null;}catch{/* the usual width */}
 function placeSplit(){
   const list=$('trackList'),row=list.clientWidth,panel=list.closest('.tracks-panel');if(!row)return;
-  const usual=row-220,width=clamp(nameWidth??usual,60,row-115);
+  const usual=row-220,width=clamp(nameWidth??usual,60,row-132);
   panel.style.setProperty('--names',`${width}px`);panel.classList.add('split');
   $('trackSplit').style.top=`${list.offsetTop-28}px`;$('trackSplit').style.bottom='0';
 }
@@ -10111,7 +10115,7 @@ $('trackSplit').addEventListener('pointerdown',e=>{
   if(e.button)return;
   e.preventDefault();$('trackSplit').setPointerCapture(e.pointerId);
   const from=e.clientX,was=parseFloat($('trackList').closest('.tracks-panel').style.getPropertyValue('--names'))||0;
-  const move=ev=>{nameWidth=clamp(was+ev.clientX-from,60,$('trackList').clientWidth-115);placeSplit();};
+  const move=ev=>{nameWidth=clamp(was+ev.clientX-from,60,$('trackList').clientWidth-132);placeSplit();};
   const end=()=>{$('trackSplit').removeEventListener('pointermove',move);try{localStorage.setItem(SPLIT_STORE,String(Math.round(nameWidth??0)));}catch{/* kept until the page closes */}};
   $('trackSplit').addEventListener('pointermove',move);
   $('trackSplit').addEventListener('pointerup',end,{once:true});$('trackSplit').addEventListener('pointercancel',end,{once:true});

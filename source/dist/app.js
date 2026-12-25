@@ -290,6 +290,8 @@ function renderMuteStrip(){
 // What is on the channel. The name is that of the channel, so every track on it shows it.
 function labelCell(t){
   const name=channelLabel(state.song,t.port||'A',t.channel),loose=channelUnmapped(state.song,t.port,t.channel);
+  // Without a name, the sound has the room.
+  if(!name)return '';
   return `<span class="track-label${loose?' unmapped':''}" data-edit-label title="${esc(name)}${loose?'. Name from the .SON, not mapped yet':''}">${esc(name)}</span>`;
 }
 function renderTracks(){
@@ -3437,7 +3439,7 @@ const SPLIT_STORE='recreator.nameWidth';
 let nameWidth=null;try{nameWidth=Number(localStorage.getItem(SPLIT_STORE))||null;}catch{/* the usual width */}
 function placeSplit(){
   const list=$('trackList'),row=list.clientWidth,panel=list.closest('.tracks-panel');if(!row)return;
-  const usual=row-220,width=clamp(nameWidth??usual,60,row-115);
+  const usual=row-220,width=clamp(nameWidth??usual,60,row-132);
   panel.style.setProperty('--names',`${width}px`);panel.classList.add('split');
   $('trackSplit').style.top=`${list.offsetTop-28}px`;$('trackSplit').style.bottom='0';
 }
@@ -3446,7 +3448,7 @@ $('trackSplit').addEventListener('pointerdown',e=>{
   if(e.button)return;
   e.preventDefault();$('trackSplit').setPointerCapture(e.pointerId);
   const from=e.clientX,was=parseFloat($('trackList').closest('.tracks-panel').style.getPropertyValue('--names'))||0;
-  const move=ev=>{nameWidth=clamp(was+ev.clientX-from,60,$('trackList').clientWidth-115);placeSplit();};
+  const move=ev=>{nameWidth=clamp(was+ev.clientX-from,60,$('trackList').clientWidth-132);placeSplit();};
   const end=()=>{$('trackSplit').removeEventListener('pointermove',move);try{localStorage.setItem(SPLIT_STORE,String(Math.round(nameWidth??0)));}catch{/* kept until the page closes */}};
   $('trackSplit').addEventListener('pointermove',move);
   $('trackSplit').addEventListener('pointerup',end,{once:true});$('trackSplit').addEventListener('pointercancel',end,{once:true});
