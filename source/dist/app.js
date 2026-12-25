@@ -167,6 +167,13 @@ function sound(pitch,velocity,length,instrument){
     program:channelProgram(state.song,to.port,to.channel)},channelSound(state.song,to))
     .then(()=>soundReady()).catch(e=>message(e.message));
 }
+// CHORD, the manual 9-31: a note is heard together with all that begin where it does.
+// `now` is how the notes stand at the moment, also in the middle of a drag.
+function soundNote(note,now=heardNotes(),velocity=note.velocity){
+  const track=currentTrack(),chord=prefs.chord?now.filter(n=>n.id!==note.id&&!n.type&&n.tick===note.tick):[];
+  sound(note.pitch+track.transpose,velocity+track.velocityOffset,note.length,track.instrument);
+  for(const n of chord)sound(n.pitch+track.transpose,n.velocity+track.velocityOffset,note.length,track.instrument);
+}
 function revealSelectedRow(){
   const row=$('eventRows').querySelector(`[data-note="${state.noteId}"].selected`)||$('eventRows').querySelector('tr.selected'),area=$('eventListScroll');
   if(!row)return;
@@ -180,7 +187,7 @@ function selectNote(id,audition=false,preserveSelection=false,inMatrix=false){
   if(!inMatrix)revealInMatrix(id);
   renderEvents();revealSelectedRow();if(!inMatrix)revealInMatrix(id);
   if(stepping&&currentNote())stepTo(currentNote().tick);
-  if(audition&&!engine.playing){const n=currentNote(),t=currentTrack();if(n)sound(n.pitch+t.transpose,n.velocity+t.velocityOffset,n.length,t.instrument);}
+  if(audition&&!engine.playing){const n=heardNotes().find(x=>x.id===id);if(n)soundNote(n);}
 }
 // Bring a note into the matrix: other octaves if need be, then its place in time.
 function revealInMatrix(id){
@@ -1252,7 +1259,7 @@ $('ghostCopyYes').onclick=()=>{
 // ---- MIDI in, thru and recording ------------------------------------------
 // These belong to the room rather than to the song, so the browser keeps them.
 const prefs={editorSplit:null,levelsWide:null,timeline:false,timelineZoom:12,input:ALL_INPUTS,thru:true,countIn:1,clickRec:true,clickPlay:false,click:'speaker',clickPort:'A',
-  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:'',sysex:false};
+  clickChannel:9,clickNote:76,overdub:true,punchOverdub:false,push:true,clockOut:'',clockIn:'',clockDelay:0,skip:[],liveRules:'',sysex:false,chord:false};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('recreator.recording')||'{}'));}catch{/* no storage: defaults */}
 function savePrefs(){try{localStorage.setItem('recreator.recording',JSON.stringify(prefs));}catch{/* kept until the page closes */}}
 
@@ -3481,6 +3488,9 @@ $('arrangeCatch').onclick=()=>{caughtEntry=null;state.arrangeCatch=!state.arrang
   message(state.arrangeCatch?'Arrange follows playback.':'Arrange catch is off.');};
 $('midiOut').onclick=()=>{state.midiOut=!state.midiOut;$('midiOut').setAttribute('aria-pressed',String(state.midiOut));
   message(state.midiOut?'MIDI OUT is on; editing auditions notes.':'MIDI OUT is off; editing is silent.');};
+$('chord').onclick=()=>{prefs.chord=!prefs.chord;savePrefs();$('chord').setAttribute('aria-pressed',String(prefs.chord));
+  message(!prefs.chord?'CHORD is off; a note is heard alone.':state.midiOut?'CHORD: a note is heard together with the others in its chord.':'CHORD is on, but MIDI OUT is off, so nothing is heard.');};
+$('chord').setAttribute('aria-pressed',String(Boolean(prefs.chord)));
 // The keys under the matrix play like a real keyboard: a note lasts while the
 // button is down, and dragging runs over the keys. Along the bottom edge, below
 // the black keys, only the white ones sound. It records like any other playing.
@@ -3912,7 +3922,11 @@ function dragInMatrix(e){
   dragNote.pending=held.map(n=>n.type?{...n,tick:n.tick+dt}
     :{...n,pitch:n.pitch+dp,tick:n.tick+dt,length:Math.min(n.length,matrixSpec.tickEnd-n.tick-dt)});
   if(dragNote.pitch+dp!==dragNote.sounded){dragNote.sounded=dragNote.pitch+dp;
-    if(!engine.playing)sound(dragNote.sounded+currentTrack().transpose,90,PPQ/4,currentTrack().instrument);}
+    if(!engine.playing){
+      const moving=new Map(dragNote.pending.map(n=>[n.id,n])),mine=moving.get(dragNote.id);
+      if(prefs.chord)soundNote({...mine,length:Math.max(mine.length,PPQ/2)},heardNotes().map(n=>moving.get(n.id)||n));
+      else sound(dragNote.sounded+currentTrack().transpose,90,PPQ/4,currentTrack().instrument);
+    }}
   previewEvents(dragNote.pending);
 }
 // Near the top or bottom edge the matrix scrolls along, so that a note can be
