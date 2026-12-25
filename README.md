@@ -81,6 +81,10 @@ The last command builds `START-reCreator.html` from the source. Copy it to the t
 
 </details>
 
+## License
+
+Copyright © 2026 TrakDah. Free software under the [GNU GPL, version 3](LICENSE) or later: use it, share it and change it, and pass on the source when you share your version. The music you make with it is yours.
+
 ---
 
 <sub>reCreator is an independent project, not connected to C-Lab or its successors. Creator and Notator are named only to say what it recreates.</sub>
