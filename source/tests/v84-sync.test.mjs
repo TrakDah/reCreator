@@ -102,12 +102,16 @@ test('MIDI STUDIO chooses the clock, START sends it, and a clock from outside st
     sent.two=[];$('play').click();await wait(120);assert.ok(sent.two.includes(0xfa)&&sent.two.includes(0xf8));assert.ok(!sent.one.includes(0xf8));
     $('stop').click();assert.equal(sent.two.at(-1),0xfc);
     put('clockIn','three');assert.equal($('syncMode').textContent,'MIDI');
+    // What the clock uses is seen where the ports get their cables.
+    const cables=()=>[...d.querySelector('[data-port-out="B"]').options].slice(1).map(o=>`${o.textContent}${o.disabled?' -':''}`);
+    assert.deepEqual(cables(),['one','two (SYNC goes out here)','three (SYNC comes in here) -']);
+    assert.deepEqual([...$('clockOut').options].slice(1).map(o=>`${o.textContent}${o.disabled?' -':''}`),['one (port A)','two','three (followed) -']);
     $('play').click();await wait(20);assert.match($('transportMessage').textContent,/Following the clock from three/);
     const go=async n=>{for(let i=0;i<n;i++){tell('three',0xf8);await wait(20);}};
     tell('three',0xfa);await go(8);assert.match($('transportMessage').textContent,/Started by three/);
     tell('three',0xfc);assert.match($('transportMessage').textContent,/Stopped by three/);
     $('record').click();await wait(10);assert.match($('transportMessage').textContent,/Ready to record/);
     tell('three',0xfa);await go(5);assert.match($('transportMessage').textContent,/Recording track/);tell('three',0xfc);await wait(10);
-    put('clockIn','');assert.equal($('syncMode').textContent,'INTERNAL');
+    put('clockIn','');assert.equal($('syncMode').textContent,'INTERNAL');assert.deepEqual(cables(),['one','two (SYNC goes out here)','three']);
   }finally{w.close();}
 });

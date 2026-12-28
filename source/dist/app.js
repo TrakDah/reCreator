@@ -1173,7 +1173,9 @@ function drawStudio(){
   const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
   $('studioPorts').innerHTML=resolved.map(p=>{
     const options=['<option value="">\u2014 not connected</option>'].concat(
-      studioDevices.map(d=>`<option value="${esc(d.name)}"${d.name===p.output?' selected':''}>${esc(d.name)}</option>`));
+      // A cable whose clock is followed cannot be played into. One that the clock goes out on
+      // can: a drum machine often gets both on the same cable. So that one is only marked.
+      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${name===prefs.clockIn?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
     const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
       :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
@@ -1324,10 +1326,11 @@ function bindSync(){
   $('syncMode').textContent=following()?'MIDI':'INTERNAL';
   $('syncMode').title=following()?clockText():syncOut.device?`START and STOP also go to ${syncOut.device.name}`:'';
 }
+const playedInto=name=>{const ports=PORTS.filter(p=>portOutput(state.song,p)===name);return ports.length?` (port ${ports.join(', ')})`:'';};
 function drawSync(){
   const busy=busyCables(),names=(kind,chosen)=>[...new Set([...midiOut[kind]().map(d=>d.name),...(chosen?[chosen]:[])])];
   if(prefs.clockOut)busy.add(prefs.clockOut);
-  $('clockOut').innerHTML='<option value="">\u2014 nothing</option>'+names('list',prefs.clockOut).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('clockOut').innerHTML='<option value="">\u2014 nothing</option>'+names('list',prefs.clockOut).map(n=>`<option value="${esc(n)}"${n===prefs.clockIn?' disabled':''}>${esc(n)}${n===prefs.clockIn?' (followed)':playedInto(n)}</option>`).join('');
   $('clockIn').innerHTML='<option value="">\u2014 nothing, INTERNAL</option>'+names('inputs',prefs.clockIn).map(n=>
     `<option value="${esc(n)}"${busy.has(n)?' disabled':''}>${esc(n)}${busy.has(n)?' (used for output)':''}</option>`).join('');
   $('clockOut').value=prefs.clockOut;$('clockIn').value=prefs.clockIn;$('clockDelay').value=prefs.clockDelay;
@@ -1340,7 +1343,7 @@ $('studioSync').addEventListener('change',e=>{
   if(e.target.id==='clockOut')prefs.clockOut=e.target.value;
   else if(e.target.id==='clockIn'){prefs.clockIn=e.target.value;if(engine.playing)engine.pause();}
   else if(e.target.id==='clockDelay')prefs.clockDelay=clamp(Math.round(Number(e.target.value.replace('\u2212','-')))||0,-100,500);
-  savePrefs();bindSync();drawSync();
+  savePrefs();bindSync();drawSync();drawStudio();
 });
 syncIn.onplace=tick=>{if(!rec&&!engine.playing)engine.seek(tick);};
 syncIn.onstop=()=>{if(!engine.playing)return;engine.pause();message(`Stopped by ${syncIn.input?.name||'the clock'}.`);};

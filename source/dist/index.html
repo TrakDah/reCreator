@@ -19,7 +19,7 @@
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v120</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v121</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.bon,.BON,.mid,.midi,.MID,.bid,.BID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -123,15 +123,15 @@
 <div class="confirm-actions"><button id="sonCancel">CANCEL</button><button id="sonOpen" class="confirm-go">OPEN AS PROJECT</button></div></div></dialog>
 <dialog id="studioDialog" aria-labelledby="studioTitle"><div class="dialog-header"><h2 id="studioTitle">MIDI STUDIO</h2><button id="closeStudio" aria-label="Close">×</button></div>
 <div class="studio-body">
-<p class="small-note">A port is a cable. Tick GM only for a General MIDI device — program changes are sent to those ports and nowhere else, so a synth with its own patches is left alone.</p>
-<h3 class="studio-heading">PORTS OUT</h3>
-<div id="studioPorts"></div>
-<div class="rec-ticks"><label title="The browser asks first"><input type="checkbox" id="studioSysex"> Send and record SysEx, such as sound dumps</label></div>
 <div id="studioSync">
 <h3 class="studio-heading">SYNC</h3>
 <div class="timing-row"><label>START ALSO STARTS<select id="clockOut"></select></label><label title="Makes up for a program that is slow to react. Minus is earlier">DELAY, MS<input id="clockDelay" size="5" inputmode="numeric"></label><label>FOLLOW THE CLOCK FROM<select id="clockIn"></select></label></div>
 <p id="clockNote" class="small-note" role="status"></p>
 </div>
+<h3 class="studio-heading">PORTS OUT</h3>
+<p class="small-note">A port is a cable. Tick GM only for a General MIDI device — program changes are sent to those ports and nowhere else, so a synth with its own patches is left alone.</p>
+<div id="studioPorts"></div>
+<div class="rec-ticks"><label title="The browser asks first"><input type="checkbox" id="studioSysex"> Send and record SysEx, such as sound dumps</label></div>
 <div id="studioRecording">
 <h3 class="studio-heading">MIDI IN</h3>
 <div class="timing-row"><label>MIDI INPUT<select id="recInput"></select></label></div>
