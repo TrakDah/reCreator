@@ -1173,9 +1173,9 @@ function drawStudio(){
   const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
   $('studioPorts').innerHTML=resolved.map(p=>{
     const options=['<option value="">\u2014 not connected</option>'].concat(
-      // A cable whose clock is followed cannot be played into. One that the clock goes out on
-      // can: a drum machine often gets both on the same cable. So that one is only marked.
-      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${name===prefs.clockIn?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
+      // The cables of SYNC are not for notes. A drum machine that wants both on one cable
+      // gets it the other way round: the port first, and then START ALSO STARTS.
+      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${[prefs.clockIn,prefs.clockOut].includes(name)?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
     const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
       :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+

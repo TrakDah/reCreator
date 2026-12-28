@@ -813,7 +813,7 @@ body.editor-expanded .event-main .event-list-scroll{height:auto;flex:0 0 calc(10
 <main class="desktop">
   
   <header class="window topbar" id="topbar">
-    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v121</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
+    <nav class="menubar" aria-label="Song tools"><div class="brand"><b class="brand-icon">r</b><h1>reCreator</h1><span class="version" id="build" title="Build number">v122</span><span id="sessionName" class="version">ELISE SESSIONS / DEMO</span></div><div class="menu-actions">
       <div class="menu-group"><button id="undo" disabled>Undo <kbd>⌘/Ctrl Z</kbd></button><button id="redo" disabled title="Redo">Redo</button></div>
       <div class="menu-group" role="group" aria-label="Song"><button id="newSong" title="Start a new song. Right-click chooses what it starts with.">New</button><button id="openSong" title="Open a reCreator song or a .SON from the Atari, or bring a MIDI file into this pattern. You can also drop the file on the window, or on a track.">Open</button><input id="songFile" type="file" accept=".rson,.son,.SON,.bon,.BON,.mid,.midi,.MID,.bid,.BID,application/json,audio/midi" hidden><button id="saveRson" title="Save in the same file (Ctrl S)">Save</button><button id="saveAs" title="Save in a new file (Ctrl Shift S)">Save As…</button><button id="exportMidi" title="Export as a MIDI file">MIDI ↓</button></div>
     </div></nav>
@@ -7864,9 +7864,9 @@ function drawStudio(){
   const resolved=resolveOutputs(state.song,studioDevices.map(d=>d.name));
   $('studioPorts').innerHTML=resolved.map(p=>{
     const options=['<option value="">\u2014 not connected</option>'].concat(
-      // A cable whose clock is followed cannot be played into. One that the clock goes out on
-      // can: a drum machine often gets both on the same cable. So that one is only marked.
-      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${name===prefs.clockIn?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
+      // The cables of SYNC are not for notes. A drum machine that wants both on one cable
+      // gets it the other way round: the port first, and then START ALSO STARTS.
+      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${[prefs.clockIn,prefs.clockOut].includes(name)?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
     const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
       :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
