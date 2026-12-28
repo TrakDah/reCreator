@@ -40,7 +40,7 @@ export function keepBefore(store, {name, at, text}) {
 // ---- from one song into another -------------------------------------------
 // The manual's Load System: how the studio is set up, and none of the music. Cables that
 // are connected here stay connected.
-const SETUP = {channelSounds: 'sounds', plays: 'DRUM MAPPER', drumsByName: '', lanes: 'HYPER EDIT lanes', hyperSets: 'Hyper Sets', mix: 'MIXER', mixes: 'MIXER snapshots'};
+const SETUP = {channelSounds: 'sounds', plays: 'DRUM MAPPER', drumsByName: '', lanes: 'HYPER EDIT lanes', hyperSets: 'Hyper Sets', controllers: 'controller names', mix: 'MIXER', mixes: 'MIXER snapshots'};
 const holds = value => Boolean(value) && (typeof value !== 'object' || Object.keys(value).length > 0);
 export function takeSetup(song, from) {
   const taken = [];

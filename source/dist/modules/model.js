@@ -626,7 +626,7 @@ export function repatchChannel(song, fromPort, channel, toPort) {
   // Its place in the mixer, and the movements recorded for it from there.
   for (const track of song.patterns.flatMap(p => p.tracks)) for (const event of track.controls || [])
     if (event.port === fromPort && event.channel === channel) event.port = toPort;
-  for (const kept of [song.lanes, song.plays, song.mix, ...(song.mixes || []).map(m => m.mix)]) if (kept?.[from]) {
+  for (const kept of [song.lanes, song.plays, song.controllers, song.mix, ...(song.mixes || []).map(m => m.mix)]) if (kept?.[from]) {
     if (!kept[to]) kept[to] = kept[from];
     delete kept[from];
   }
@@ -1000,6 +1000,21 @@ export function muteSpans(song, pattern, entry, until = Infinity) {
 export function mutesAt(song, pattern, entry, tick) {
   const spans = muteSpans(song, pattern, entry, tick + 1);
   return pattern.tracks.map(t => t.id).filter(id => spans.has(id) ? spans.get(id).some(s => tick >= s.from && tick < s.to) : entry.muted.includes(id));
+}
+// What a synth calls its controllers, by channel:
+//   song.controllers = {'A:1': {113: 'Filter'}}
+export const CONTROLLER_NAME_MAX = 24;
+export const controllerName = (song, port, channel, number) => song.controllers?.[channelKey(port, channel)]?.[number] || '';
+export function setControllerName(song, port, channel, number, name) {
+  const key = channelKey(port, channel), all = song.controllers ||= {}, names = all[key] ||= {}, clean = String(name).trim().slice(0, CONTROLLER_NAME_MAX);
+  if (clean && clean !== CONTROLLER_NAMES[number]) names[number] = clean; else delete names[number];
+  if (!Object.keys(names).length) delete all[key];
+  if (!Object.keys(all).length) delete song.controllers;
+}
+// '113 Filter' or only '113'.
+export function readController(text) {
+  const found = /^(\d{1,3})(?:[\s:=,]+(.*))?$/.exec(String(text).trim());
+  return found && Number(found[1]) <= 127 ? {number: Number(found[1]), name: (found[2] || '').trim().slice(0, CONTROLLER_NAME_MAX)} : null;
 }
 export function controlName(event) {
   if (isMute(event)) return muteName(event);

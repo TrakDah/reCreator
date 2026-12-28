@@ -2,7 +2,7 @@ import {saveRson,openRson,isAutoload,wrapAutoload,plainRson} from './modules/rso
 import {MidiOut} from './modules/midiout.js';
 import {inspectSon,applyPortPlan} from './modules/son.js';
 import {TimingRun,expectedControlSd} from './modules/timing.js';
-import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,resolvedEvents,inZone,songStart,compressVelocity,CONTROL_TYPES,isMute,muteName,mutesAt,controlName,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
+import {GROOVES,laneGroove,setLaneGroove,hasLaneGrooves,trackAccents,accentSources,grooveOffered,followable,followedTrack,grooveOf,trackTimed,resolvedEvents,inZone,songStart,compressVelocity,CONTROL_TYPES,isMute,muteName,mutesAt,controlName,controllerName,setControllerName,readController,controlsOf,trackHasEvents,channelUnmapped,orderedChain,loopOwner,channelLabel,setChannelLabel,PORTS,PORT_NOTES,repatchChannel,portIsGM,setPortGM,portOutput,setPortOutput,studioRows,portsInUse,resolveOutputs,portRouting,sendsProgram,QUANTIZE_STEPS,trackHidden,toggleHidden,COMPRESS_STEPS,trackCompress,compressLabel,trackLowest,trackHighest,QUANTIZE_MODES,quantizeLabel,trackQuantize,trackGroove,captureSettings,delayAllowed,materialiseGhost,trackDelay,formatDelay,parseDelay,trackLoopBeats,editorTicks,editorBars,GM_PROGRAMS,GM_FAMILIES,DRUM_CHANNEL,programName,channelProgram,setChannelProgram,channelSound,reserveSongIds,clearTrack,initTrack,swapTracks,positionParts,PPQ,CHAINS,INSTRUMENTS,uid,clone,barTicks,patternOf,entryOf,trackOf,patternTicks,entryEnd,entryFrom,entryPoint,entryOffset,entryName,nextInChain,duplicateEntry,setChannelFixed,effectiveEnd,songTicks,noteName,noteNumber,position,positionLegend,playsAs,channelKey,CONTROLLER_NAMES,formatPosition,parsePosition,formatLength,parseLength,divisionsPerBar,chainMuted,toggleChainMute,songStop,MIN_START_BARS,ensurePattern,ghostCandidates,setSignature,setOccurrenceLength,patternBars,ghostSource,eventsOf,canGhost,beatTicks,addEntry,relocateEntry,toggleMute} from './modules/model.js';
 import {DRUM_NAMES,DRUM_KIT,isNoteLane,lanePitch,laneHas,laneTitle,laneNote,hasUsualDrums,addSet,setIsThere,valueOf,isDrums,splitsNotes,lanesOf,setSplit,setLane,addLanes,drumKit,removeLane,placeLane,groupOf,contents,inLane,paint,wipe,raise,shift,copyLane,convertLane,clearClashes,howMany,isLaneKey} from './modules/hyper.js';
 import {setPlays,tradePlays,isDrumChannel,drumsOf,drumKey,placeName,readPlace,stepPlace} from './modules/drums.js';
 import {createDemo} from './modules/demo.js';
@@ -366,8 +366,21 @@ function timeBarHTML(note){
   const g=eventBar(note,barTicks(state.song));
   return `<span class="event-time-bar ${g.continues?'continues':''}" data-time-body style="left:${g.left}%;width:${g.width}%" title="${noteName(note.pitch)} · ${Number((note.length/PPQ).toFixed(3))} quarter notes${g.continues?' · continues into the next bar':''}. Drag the body to move in time."><span class="event-resize" data-time-resize title="Drag the right edge to change length" aria-hidden="true"></span>${g.continues?'<span class="event-continuation" aria-hidden="true">›</span>':''}</span>`;
 }
+// A controller goes by what it was called for its channel, or else by its usual name.
+const controllerOf=(event,track)=>controllerName(state.song,event.port||track.port||'A',event.channel??track.channel,event.data1);
+const calledOn=track=>Object.entries(state.song.controllers?.[channelKey(track.port||'A',track.channel)]||{}).map(([n,name])=>[Number(n),name]);
+function laneTitled(key,drums=false){
+  const track=currentTrack(),[type,number]=key.split(':');
+  return type==='control'&&controllerName(state.song,track.port||'A',track.channel,Number(number))||laneTitle(key,drums);
+}
+function nameController(track,number,name){
+  setControllerName(state.song,track.port||'A',track.channel,number,name);
+}
+const CONTROLLER_HELP='The number of the controller, 0 to 127, and a name if you like: 113 Filter.';
+const askController=(run,value='')=>askLine({title:'Controller',text:`${CONTROLLER_HELP} The name goes with channel ${placeName({port:currentTrack().port||'A',channel:currentTrack().channel})}.`,
+  label:'NUMBER, NAME',value,read:readController,hint:'Write a number from 0 to 127, and then the name.',run,max:28});
 function controlRow(c,pos,track){
-  const sys=isSysex(c),mute=isMute(c),type=sys?{label:'SYSEX'}:mute?{label:c.data2?'MUTE':'DEMUTE'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):controlName(c);
+  const sys=isSysex(c),mute=isMute(c),type=sys?{label:'SYSEX'}:mute?{label:c.data2?'MUTE':'DEMUTE'}:CONTROL_TYPES[c.type],chosen=selection.has(c.id),name=sys?sysexInfo(c.data):c.type==='control'&&controllerOf(c,track)||controlName(c);
   const at=c.tick%barTicks(state.song)/barTicks(state.song)*100;
   return `<tr data-note="${c.id}" data-control tabindex="0" class="control-row ${chosen?'selected':''}" aria-selected="${chosen}" aria-label="${esc(name)}, bar ${pos.bar}, beat ${pos.beat}">`+
     `<td class="event-time-cell"><div class="event-time-lane" data-time-note="${c.id}"><span class="event-blip" data-time-body style="left:${at}%"></span></div></td>`+
@@ -376,7 +389,7 @@ function controlRow(c,pos,track){
     mute?`<td data-edit="mute" title="Click to change between MUTE and DEMUTE">${type.label}</td><td></td><td data-edit="d1">${c.data1}</td><td></td><td>${esc(trackOf(currentPattern(),c.data1)?.name||name)}</td></tr>`:
     `<td>${type.label}</td><td data-edit="chan"${c.port&&c.port!==(track.port||'A')?` title="On port ${c.port}"><small>${c.port} </small>`:'>'}${(c.channel??track.channel)+1}</td>`+
     `<td data-edit="d1">${c.type==='keypressure'?noteName(c.data1):c.data1}</td>`+
-    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}<td>${esc(name)}</td></tr>`);
+    `${type.bytes===2?`<td data-edit="d2">${c.data2}</td>`:'<td></td>'}${c.type==='control'?`<td data-edit="name" title="Click to name CC ${c.data1} on this channel">`:'<td>'}${esc(name)}</td></tr>`);
 }
 // The manual, 17-3: what QUANTIZE and GROOVE do to the time of a note is seen in the editor.
 // So the list, the matrix and the lanes show every note where it sounds. The place it was
@@ -418,6 +431,7 @@ function renderEvents(){
   $('eventWindow').classList.toggle('of-ghost',Boolean(source));
   const scroll=$('eventListScroll').scrollTop;
   const sorted=(state.hidden.has('note')?[]:heardNotes(t).slice()).sort((a,b)=>a.tick-b.tick||a.pitch-b.pitch);
+  offerEvents();
   const divs=divisionsPerBar(song,state.format);
   $('legendBeats').textContent=song.beatsPerBar;$('legendDivs').textContent=divs;$('legendTicks').textContent=barTicks(song);
   const grid=gridMarks();
@@ -458,8 +472,8 @@ function noteBoxes(n){
 }
 function renderMatrix(){
   const hyper=state.lowerView==='hyper';
-  $('levelsHeading').textContent=hyper||!state.levels?'':(state.levels==='note'?'Velocity':laneTitle(state.levels)).toUpperCase();
-  $('levelsPick').textContent=`${!state.levels?'OFF':state.levels==='note'?'Velocity':laneTitle(state.levels)} \u25bc`;
+  $('levelsHeading').textContent=hyper||!state.levels?'':(state.levels==='note'?'Velocity':laneTitled(state.levels)).toUpperCase();
+  $('levelsPick').textContent=`${!state.levels?'OFF':state.levels==='note'?'Velocity':laneTitled(state.levels)} \u25bc`;
   $('levelsPick').disabled=hyper;$('levels').closest('.matrix-panel').classList.toggle('with-levels',!hyper&&Boolean(state.levels));
   for(const [id,shown] of [['matrixScroll',!hyper],['hyper',hyper],['hyperTools',hyper]])$(id).hidden=!shown;
   if(hyper){
@@ -2707,7 +2721,7 @@ function drawTransform(){
   const numbered=[...used].filter(k=>k.startsWith('control:')).sort((a,b)=>a.split(':')[1]-b.split(':')[1]);
   const kinds=[...new Set(['note',...numbered,...(numbered.length?['control']:[]),...[...used].filter(k=>!k.startsWith('control:')),tf.kind,'any'])];
   const list=(names,chosen)=>names.map(([value,name])=>`<option value="${value}"${value===chosen?' selected':''}>${esc(name)}</option>`).join('');
-  $('tfKind').innerHTML=list(kinds.map(k=>[k,kindName(k)]),tf.kind);
+  $('tfKind').innerHTML=list(kinds.map(k=>[k,kindCalled(k)]),tf.kind);
   const box=(part,i,key,label,hintText='')=>`<input data-tf="${part}.${i}.${key}" value="${esc(tf[part][i][key]??'')}" aria-label="${esc(label)}" placeholder="${esc(hintText)}">`;
   const off=(part,i)=>`<button class="tf-off" data-tf-off="${part}.${i}" aria-label="Remove this line" title="Remove">\u00d7</button>`;
   $('tfRules').innerHTML=tf.rules.map((r,i)=>`<div class="tf-row"><span>${i?'and':'where'}</span>`+
@@ -2727,7 +2741,7 @@ function drawTransform(){
   $('tfAddChange').disabled=tf.changes.length>=8;
   $('tfIntoLine').hidden=tf.kind==='any';
   const into=[...new Set([...intoKinds,...(tf.into?[tf.into]:[])])].filter(k=>k!==tf.kind);
-  $('tfInto').innerHTML=list([['','nothing else, keep the kind'],...into.map(k=>[k,kindName(k)])],tf.into);
+  $('tfInto').innerHTML=list([['','nothing else, keep the kind'],...into.map(k=>[k,kindCalled(k)])],tf.into);
   for(const input of $('transformDialog').querySelectorAll('input[data-tf]'))onWheel(input,(steps,e)=>{
     const [part,i,key]=input.dataset.tf.split('.'),row=tf[part][i],op=part==='rules'?row.is:row.op;
     const now=readValue(row.field,tf.kind,op,input.value),size=valueStep(row.field,op)>40&&e.altKey?1:valueStep(row.field,op);
@@ -2751,7 +2765,8 @@ function drawMaps(matched,anew){
       return `<label><b>${esc(name)}</b><small>\u00d7${count}</small>\u2192<input data-tf-to="${i}.${n}" value="${esc(change.map?.[n]??'')}" placeholder="${esc(name)}" aria-label="${esc(name)} becomes"></label>`;}).join('')||'<small>Nothing fits yet.</small>';
   }
 }
-const eventText=e=>isMute(e)?muteName(e):isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindName(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
+const kindCalled=kind=>{const [type,n]=kind.split(':');return type==='control'&&n!==undefined&&calledOn(currentTrack()).some(([x])=>x===Number(n))?`${laneTitled(kind)} (${n})`:kindName(kind);};
+const eventText=e=>isMute(e)?muteName(e):isSysex(e)?`SysEx ${sysexInfo(e.data)}`:e.pitch===undefined?`${kindCalled(kindOf(e))} ${e.type==='program'||e.type==='pressure'?e.data1:e.type==='keypressure'?`${noteName(e.data1)} ${e.data2}`:e.data2}`
   :`${noteName(e.pitch)}  velocity ${e.velocity}  length ${formatLength(e.length)}`;
 const placeOf=e=>formatPosition(state.song,e.tick,state.format);
 function tellTransform(anew=false){
@@ -3602,6 +3617,11 @@ function applyControlEdit(event,kind,text){
   const all=(currentTrack().controls||[]).filter(c=>c===event||(selection.has(event.id)&&selection.has(c.id)));
   const alike=all.filter(c=>c.type===event.type);
   const number=Math.round(Number(text));
+  if(kind==='name'){
+    const track=currentTrack(),name=text.trim();
+    return change(name?`CC ${event.data1} is called ${name.slice(0,24)}.`:`CC ${event.data1} has its usual name.`,
+      ()=>setControllerName(state.song,event.port||track.port||'A',event.channel??track.channel,event.data1,name));
+  }
   if(kind==='d1'&&event.type==='keypressure'){
     const pitch=/^\s*\d+\s*$/.test(text)?Number(text):noteNumber(text);
     if(pitch===null||!(pitch>=0&&pitch<=127))return renderEvents();
@@ -3628,19 +3648,27 @@ function applyControlEdit(event,kind,text){
   moveHeld(event,tick);
 }
 // A new event lands where the selected one is, or at the start of the pattern.
+const usualEvents=$('addControl').innerHTML;
+function offerEvents(){
+  const named=calledOn(currentTrack()).map(([n,name])=>`<option value="control:${n}:64">${esc(name)}</option>`).join('');
+  const html=usualEvents.replace('</option>',`</option>${named}`);
+  if($('addControl').dataset.named!==named){$('addControl').innerHTML=html;$('addControl').dataset.named=named;}
+}
 $('addControl').onchange=e=>{
   const [type,data1,data2]=e.target.value.split(':');e.target.value='';
   if(!type)return;
   if(isGhost())return message(ghostText);
   if(type==='sysex')return editSysex(null);
+  if(type==='other')return askController(({number,name})=>addControlEvent({type:'control',data1:number,data2:64},name));
   addControlEvent({type,data1:Number(data1),data2:Number(data2)});
 };
-function addControlEvent(what){
+function addControlEvent(what,name=''){
   const picked=currentNote()||currentControl(),at=picked?heardNote(picked).tick:0;
   state.hidden.delete(listKind(what));
   change(isSysex(what)?'SysEx added.':'Event added. Click its values to change them.',()=>{
     const track=currentTrack(),event={id:uid('event'),tick:at,...what};
     track.controls=[...(track.controls||[]),event];
+    if(name)nameController(track,what.data1,name);
     if(!track.name)track.name=`Track ${pad(track.id)}`;
     state.noteId=event.id;selection=new Set([event.id]);
   });
@@ -3659,7 +3687,7 @@ function editSysex(event){
 // FILTER. It offers the kinds of event that are in the track, so it stays short however
 // many controllers there are. What it hides from the list still plays.
 const listKind=event=>event.type==='control'?`control:${event.data1}`:event.type||'note';
-const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx',mute:'Mutes'})[kind]||laneTitle(kind);
+const listKindName=kind=>kind==='note'?'Notes':({keypressure:'Key pressure',program:'Program change',sysex:'SysEx',mute:'Mutes'})[kind]||laneTitled(kind);
 const isListed=event=>!state.hidden.has(listKind(event));
 function kindsIn(track){
   const {events,controls}=heardContents(track),found=new Map(events.length?[['note',events.length]]:[]);
@@ -4390,19 +4418,22 @@ function showMixer(open){
 }
 $('openMixer').onclick=()=>showMixer($('mixer').hidden);
 $('closeMixer').onclick=()=>showMixer(false);
+// The same number can be called different things on different channels. The first name is shown.
+const everyName=()=>Object.values(state.song.controllers||{}).flatMap(Object.entries).map(([n,name])=>[Number(n),name]);
+const faderName=n=>everyName().find(([x])=>x===n)?.[1]||mixName(n);
 function renderMixer(){
   if($('mixer').hidden)return;
   const strips=mixStrips(state.song);
   for(const key of mixGroup)if(!strips.some(s=>s.key===key))mixGroup.delete(key);
-  const choices=[...new Set([...MIX_CONTROLS,...mixOthers,mixControl])];
-  $('mixerControl').innerHTML=choices.map(n=>`<option value="${n}"${n===mixControl?' selected':''}>${mixName(n)}</option>`).join('')+'<option value="other">Other\u2026</option>';
+  const choices=[...new Set([...MIX_CONTROLS,...everyName().map(([n])=>n),...mixOthers,mixControl])];
+  $('mixerControl').innerHTML=choices.map(n=>`<option value="${n}"${n===mixControl?' selected':''}>${esc(faderName(n))}</option>`).join('')+'<option value="other">Other\u2026</option>';
   $('mixerSnaps').innerHTML=(state.song.mixes||[]).map((m,i)=>`<button data-snap="${i}" title="Right-click to rename, replace or delete">${esc(m.name)}</button>`).join('')+
     `<button id="addSnap" class="quiet-button" title="Keep where ${mixGroup.size?'the grouped faders stand':'all faders stand'}">+ SNAPSHOT</button>`;
   const shape=JSON.stringify([mixControl,strips.map(stripTitle)]);
   mixSpec={strips,shape,timeline:null,moves:null,drawn:mixSpec?.shape===shape};
   if(!mixSpec.drawn&&!faderStroke){
     $('mixerStrips').innerHTML=strips.map(s=>`<div class="strip" data-strip="${s.key}"><button class="strip-group" title="Click to move it together with others">${s.port} ${s.channel+1}</button><span class="strip-moves" title="The song moves this fader"></span>`+
-      `<input type="range" min="0" max="127" aria-label="${mixName(mixControl)}, ${esc(stripTitle(s))}"><input class="strip-value" inputmode="numeric" aria-label="${mixName(mixControl)} of ${esc(stripTitle(s))}, 0 to 127">`+
+      `<input type="range" min="0" max="127" aria-label="${esc(faderName(mixControl))}, ${esc(stripTitle(s))}"><input class="strip-value" inputmode="numeric" aria-label="${esc(faderName(mixControl))} of ${esc(stripTitle(s))}, 0 to 127">`+
       `<span class="strip-name" title="${esc(stripTitle(s))}">${esc(channelLabel(state.song,s.port,s.channel))||'&nbsp;'}</span></div>`).join('')||'<p class="mixer-none">A channel gets its fader when a track plays on it.</p>';
     for(const el of $('mixerStrips').querySelectorAll('.strip')){
       const key=el.dataset.strip,field=el.querySelector('.strip-value');
@@ -4448,7 +4479,7 @@ function strokeFader(key,value,alone=false){
 function endFaderStroke(turned=false){
   const s=faderStroke;faderStroke=null;if(!s?.now.size)return;
   const strip=mixSpec.strips.find(x=>x.key===s.key),changes=[...s.now].map(([key,value])=>({key,number:s.number,value}));
-  const label=`${mixName(s.number)} ${s.now.get(s.key)}: ${changes.length>1?`${changes.length} channels`:strip?stripTitle(strip):s.key}.`;
+  const label=`${faderName(s.number)} ${s.now.get(s.key)}: ${changes.length>1?`${changes.length} channels`:strip?stripTitle(strip):s.key}.`;
   settle(label,changes,turned&&`mix/${s.key}/${s.number}`);
   const silent=engine.sink?[...new Set(changes.map(c=>c.key.slice(0,1)))].filter(port=>!portConnected(port)):[];
   if(silent.length)message(`${label} ${silentText(silent)}`);
@@ -4489,10 +4520,10 @@ rightClick($('mixerStrips'),e=>{
   const key=e.target.closest('.strip')?.dataset.strip,strip=mixSpec.strips.find(s=>s.key===key);if(!strip)return [];
   const number=mixControl,value=faderValue(key,number),track=currentTrack(),moves=(track.controls||[]).filter(movesFader(track,key,number)).length;
   const everyone=mixSpec.strips.map(s=>({key:s.key,number,value}));
-  return [[stripTitle(strip),mixName(number)],
-    ['All faders like this one',String(value??''),value===undefined?'not set':'',()=>{for(const c of everyone)sendFader(c.key,number,value);settle(`${mixName(number)} ${value} on every channel.`,everyone);}],
+  return [[stripTitle(strip),faderName(number)],
+    ['All faders like this one',String(value??''),value===undefined?'not set':'',()=>{for(const c of everyone)sendFader(c.key,number,value);settle(`${faderName(number)} ${value} on every channel.`,everyone);}],
     ['Do not set it','the synth decides',state.song.mix?.[key]?.[number]===undefined?'not set':'',()=>{faderHeld.delete(`${key}/${number}`);
-      change(`${stripTitle(strip)}: ${mixName(number)} is not set.`,()=>setMix(state.song,[{key,number,value:null}]),false,true);}],
+      change(`${stripTitle(strip)}: ${faderName(number)} is not set.`,()=>setMix(state.song,[{key,number,value:null}]),false,true);}],
     ['Delete its movements',`${moves} in track ${pad(track.id)}`,moves?'':'none',()=>change(`${moves} movements deleted from track ${pad(track.id)}.`,()=>{
       const t=currentTrack(),mine=movesFader(t,key,number);t.controls=t.controls.filter(c=>!mine(c));},false,true)]];
 });
@@ -4668,7 +4699,7 @@ const HYPER_GRIDS=[24,32,48,64,96,128,192];
 let hyperSpec=null,stroke=null,laneDrag=null;
 const laneGrid=lane=>lane?.grid||state.grid;
 const laneLength=lane=>lane?.length||24;
-const laneName=lane=>lane.name||laneTitle(lane.key,hasUsualDrums(state.song,currentTrack()));
+const laneName=lane=>lane.name||laneTitled(lane.key,hasUsualDrums(state.song,currentTrack()));
 const continuous=key=>!isNoteLane(key);
 function laneBeams(held,lane,index){
   const {scale,laneHeight:h,tickEnd}=hyperSpec,events=inLane(held,lane.key).sort((a,b)=>a.tick-b.tick);
@@ -4702,8 +4733,8 @@ function renderHyper(){
   $('hyperNames').innerHTML=lanes.map((lane,i)=>{
     const name=laneName(lane),note=laneNote(lane.key),grid=laneGrid(lane),steps=[...new Set([...HYPER_GRIDS,grid])].sort((a,b)=>a-b);
     return `<div class="lane-head${lane.tied&&i<lanes.length-1?' tied':''}${i&&lanes[i-1].tied?' tied-up':''}" data-lane="${esc(lane.key)}" style="height:${laneHeight}px">`+
-      `<button class="lane-name" title="Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
-      `<span class="lane-note" title="${esc(note+lanePlays(track,lane)+laneFeel(track,lane))}">${name===note?'':esc(note)}${lanePlays(track,lane)}${laneFeel(track,lane).slice(0,2)}</span>`+
+      `<button class="lane-name" title="${esc(name===note||!note?name:`${name}, ${note}`)}. Click selects these events. Drag onto another lane to copy them there, or between lanes to change the order. Double-click renames.">${esc(name)}</button>`+
+      `<span class="lane-note" title="${esc(note+lanePlays(track,lane)+laneFeel(track,lane))}">${name===note||name.length>9&&lane.key.startsWith('control:')?'':esc(note)}${lanePlays(track,lane)}${laneFeel(track,lane).slice(0,2)}</span>`+
       `<select class="lane-grid" aria-label="Grid of ${esc(name)}" title="Grid for new events. What is there already stays.">${steps.map(t=>`<option value="${t}"${t===grid?' selected':''}>${quantizeText(t)}</option>`).join('')}</select><span class="lane-size" title="Drag for the height of the lanes, or Ctrl and the wheel here. Double-click: as usual"></span></div>`;
   }).join('')||`<div class="lane-none">${split?'No lanes yet.':'Nothing in this track.'}<br>+ LANE makes one.</div>`;
   const bar=barTicks(song),beat=beatTicks(song),ruler=[],ground=[];
@@ -4963,7 +4994,7 @@ dropDown($('levelsPick'),()=>{
   const mark=(key,name)=>`${state.levels===key?'\u2713':'\u2007'} ${name}`,held=heardContents(),count=key=>inLane(held,key).length;
   const own=lanesOf(state.song,{...currentTrack(),...held}).map(lane=>lane.key).filter(key=>!isNoteLane(key)&&count(key));
   return [[mark(null,'\u2013 OFF \u2013'),'only the matrix','',()=>showLevels(null)],[mark('note','Velocity'),'','',()=>showLevels('note')],
-    ['IN THIS TRACK'],...own.map(key=>[mark(key,key.startsWith('keypressure')?laneTitle(key):listKindName(key)),String(count(key)),'',()=>showLevels(key)]),
+    ['IN THIS TRACK'],...own.map(key=>[mark(key,key.startsWith('keypressure')?laneTitled(key):listKindName(key)),String(count(key)),'',()=>showLevels(key)]),
     ['ANOTHER'],...laneChoices(showLevels,false).filter(([text])=>!own.some(key=>listKindName(key)===text))];
 });
 // A note and its bar belong together: with the pointer on one, both light up.
@@ -5099,15 +5130,23 @@ const readWhole=(low,high)=>text=>{const n=Number(text.replace('\u2212','-'));re
 const readPitch=text=>/^\d+$/.test(text)?readWhole(0,127)(text):noteNumber(text);
 
 function renameLane(lane){
-  askLine({title:'Name of the lane',text:`${laneNote(lane.key)||laneTitle(lane.key)} on ${currentTrack().port||'A'} ${currentTrack().channel+1}, in every pattern. Leave it empty for the usual name.`.trim(),
-    label:'NAME',value:lane.name||'',read:text=>text.slice(0,24),hint:'',
-    run:name=>change(name?`Lane named ${name}.`:'The lane has its usual name.',()=>setLane(state.song,currentTrack(),lane.key,{name}))});
+  const {type,number}=(([type,number])=>({type,number:Number(number)}))(lane.key.split(':')),track=currentTrack();
+  askLine({title:'Name of the lane',text:`${laneNote(lane.key)||laneTitled(lane.key)} on ${currentTrack().port||'A'} ${currentTrack().channel+1}, in every pattern. Leave it empty for the usual name.`.trim(),
+    label:'NAME',value:lane.name||(type==='control'?controllerName(state.song,track.port||'A',track.channel,number):''),read:text=>text.slice(0,24),hint:'',
+    run:name=>change(name?`Lane named ${name}.`:'The lane has its usual name.',()=>{
+      // A controller is called the same in every list, so its name is not the lane's own.
+      if(type==='control')nameController(currentTrack(),number,name);
+      setLane(state.song,currentTrack(),lane.key,{name:type==='control'?'':name});
+    })});
 }
 // Every kind of lane there can be, as menus: `use` gets the key that was chosen.
 function laneChoices(use,notes=true){
   const drum=()=>Object.entries(DRUM_NAMES).map(([n,name])=>[name,noteName(Number(n)),'',()=>use(`note:${n}`,name)]);
-  const controller=()=>[...Object.entries(CONTROLLER_NAMES).map(([n,name])=>[name,`CC ${n}`,'',()=>use(`control:${n}`)]),
-    ['Other\u2026','','',()=>askLine({title:'Controller',text:'The number of the controller, 0 to 127.',label:'NUMBER',read:readWhole(0,127),hint:'Write a number from 0 to 127.',run:n=>use(`control:${n}`)})]];
+  const named=calledOn(currentTrack()),isNamed=n=>named.some(([x])=>x===Number(n));
+  const controller=()=>[...named.map(([n,name])=>[name,`CC ${n}`,'',()=>use(`control:${n}`)]),...Object.entries(CONTROLLER_NAMES).filter(([n])=>!isNamed(n)).map(([n,name])=>[name,`CC ${n}`,'',()=>use(`control:${n}`)]),
+    ['Other\u2026','','',()=>askController(({number,name})=>{
+      if(name)change(`CC ${number} is called ${name}.`,()=>nameController(currentTrack(),number,name));
+      use(`control:${number}`);})]];
   return [
     ...(notes?[more('Drum sound','by its usual place',drum),
       ['Note\u2026','such as C1','',()=>askLine({title:'Note',text:'A note such as C1, or its number.',label:'NOTE',read:readPitch,hint:'Write a note such as C1, or a number up to 127.',run:n=>use(`note:${n}`)})]]:[]),
@@ -5131,7 +5170,7 @@ dropDown($('addLane'),()=>{
     ['Whole drum kit',`${DRUM_KIT.length} lanes, usual places`,missing?'':'all there',()=>addLane(drumKit().map(x=>({...x,name:drumLaneName(x.key)})),'Drum kit laid out.')],
     ...(state.song.hyperSets||[]).map(set=>[`Hyper Set ${set.number}`,`${set.lanes.slice(0,3).map(l=>l.name).join(', ')}${set.lanes.length>3?'\u2026':''}`,setIsThere(state.song,track,set)?'all there':'',
       ()=>change(`Hyper Set ${set.number} laid out.`,()=>addSet(state.song,currentTrack(),set))]),
-    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitle(key,hasUsualDrums(state.song,track))} has a lane.`)),
+    ...laneChoices((key,drum)=>addLane([drum?{key,name:drumLaneName(key)}:{key}],`${drum||laneTitled(key,hasUsualDrums(state.song,track))} has a lane.`)),
   ];
 });
 $('eachNote').onclick=()=>{
@@ -5159,7 +5198,7 @@ rightClick($('hyperNames'),e=>{
       read:readWhole(-768,768),hint:'Write a number from -768 to 768.',run:n=>{if(n)change(`${laneName(lane)} moved ${signed(n)} ticks.`,()=>writeLanes(shift(contents(currentTrack()),lane.key,n,end)));}})],
     more('Turn into','the events, not the lane',()=>laneChoices(key=>{
       if(key===lane.key)return;
-      change(`${count} turned into ${laneTitle(key,hasUsualDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
+      change(`${count} turned into ${laneTitled(key,hasUsualDrums(state.song,currentTrack()))}.`,()=>writeLanes(convertLane(contents(currentTrack()),lane.key,key,laneLength(lane))));},lane.key!=='note')).map((x,i)=>i===2?none:x),
     ['Remove the lane','',count?'has events':'',()=>change('Lane removed.',()=>{removeLane(state.song,currentTrack(),lane.key);if(single)setLaneGroove(currentTrack(),lanePitch(lane.key),null);})],
   ];
 });
