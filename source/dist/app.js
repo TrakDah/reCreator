@@ -1175,7 +1175,7 @@ function drawStudio(){
     const options=['<option value="">\u2014 not connected</option>'].concat(
       // The cables of SYNC are not for notes. A drum machine that wants both on one cable
       // gets it the other way round: the port first, and then START ALSO STARTS.
-      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${[prefs.clockIn,prefs.clockOut].includes(name)?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC comes in here)':name===prefs.clockOut?' (SYNC goes out here)':''}</option>`));
+      studioDevices.map(({name})=>`<option value="${esc(name)}"${name===p.output?' selected':''}${[prefs.clockIn,prefs.clockOut].includes(name)?' disabled':''}>${esc(name)}${name===prefs.clockIn?' (SYNC IN)':name===prefs.clockOut?' (SYNC OUT)':''}</option>`));
     const state_=p.state==='unused'?'':p.state==='bound'?'<span class="port-state">bound</span>'
       :`<span class="port-state${p.silent||p.state==='missing'?' missing':''}">${p.state==='missing'?'not found, ':''}${p.silent?'silent':'built-in synth'}</span>`;
     return `<div class="port-row ${p.used?'':'unused'}"><b>${p.port}</b>`+
